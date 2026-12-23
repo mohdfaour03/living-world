@@ -215,3 +215,45 @@ Expectations, written before the run and after trying the script on two tiny wor
 4. In droughts and just after, at least two thirds of the hungry face an empty shop, in towns of every size.
 
 ### What the sixth look showed
+
+40 worlds. Shares of the hungry, counted once a day at noon.
+
+| | Under 80, ordinary times | Under 80, droughts and after | Larger, ordinary times | Larger, droughts and after |
+|---|---|---|---|---|
+| Had already eaten since, still weak | 47.9% | 68.0% | 59.5% | 70.4% |
+| Nothing in the shop | 2.9% | 21.3% | 3.6% | 25.0% |
+| Food at home, or someone there could buy it | 26.1% | 6.8% | 23.2% | 3.5% |
+| Cannot pay, nobody at home fit to work | 1.0% | 0.1% | 1.1% | 0.1% |
+| Cannot pay, everyone fit to work has a job | 15.1% | 3.4% | 6.7% | 0.7% |
+| Cannot pay, a jobless hand and a farm with room | 6.8% | 0.5% | 5.2% | 0.3% |
+| Cannot pay, a jobless hand but no farm with room | 0.1% | 0.1% | 0.8% | 0.0% |
+
+1. **Held.** Work for grain could have reached 6.8% (range 5.2% to 8.3%) of the hungry in small towns in ordinary times.
+2. **Held.** 15.1% were in homes where everyone fit to work has a job, against 6.9% with someone jobless.
+3. **Held.** In those working homes a full day's pay buys 1.38 meals for each person in small towns and 1.21 in larger ones, before days off.
+4. **Failed as counted here.** 21% to 25% faced an empty shop, because those who had eaten since were sorted out first. Counting the empty shop
+   first, as in the second famine run, it is 84%.
+
+**What "starving" means here.** Hunger is checked at midnight, and an empty stomach then marks someone as starving until a later midnight finds
+them fed. That takes about a day without food, so these figures are closer to "went a day without eating" than to starvation as doctors
+use the word. Death by hunger takes far longer and is rare: 0.17 per 100 people a year.
+
+Leaving out those who had eaten since, **half of the hungry in ordinary times had food within reach.** That is the largest group by far.
+
+## Seventh look: why does food within reach not reach them?
+Two rules could explain it.
+- A grown-up who is not hungry shops for the home only with the price of three loaves in hand. A hungry child at home makes no difference.
+- A hungry grown-up with an empty pantry and enough coin eats at the tavern, whoever is waiting at home.
+
+What-ifs: `notice` lets anyone who can pay for one loaf shop when the pantry is empty. `bread` sends someone who shares a home to the market
+instead of the tavern. `family` is both.
+
+Expectations, written before the 40 worlds. One tiny world of three years had been tried: hunger there went from 1.3% to 0.2% with
+`notice`, 1.9% with `bread` and 1.0% with `family`.
+1. At least 60% of those with food within reach are under 5, who cannot shop, and in most cases there is money at home but no meal.
+2. `notice` lowers hunger in ordinary times by at least a quarter, and the 95% range leaves out zero.
+3. `bread` alone makes no change larger than chance, and `family` is no better than `notice`.
+4. In and after droughts `notice` changes hunger by less than 10%.
+5. In towns under 80 `notice` lowers hunger by at least a fifth.
+
+### What the seventh look showed
