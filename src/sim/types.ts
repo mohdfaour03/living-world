@@ -1,4 +1,5 @@
 import type { Work } from './works.ts';
+import type { Order } from './tools.ts';
 
 export const TICKS_PER_HOUR = 6; // one tick = 10 simulated minutes
 export const TICKS_PER_DAY = 144;
@@ -66,6 +67,12 @@ export interface Building extends Rect {
   work?: Work; // what is being built or mended here
   site?: number; // the building this workshop has taken on, by id
   field?: Rect;
+  // tools.ts
+  tools?: number; // usable sets of tools kept at a workplace: 1 is enough for one worker
+  keen?: number; // the share of them with hardened edges
+  carts?: number; // usable carts kept here: 1 is a new one, 0.4 one with four tenths of its days left
+  making?: Order[]; // tools and carts being made here, the first one being worked on now
+  asked?: number; // 1 when a merchant wanted a cart yesterday and there was none
 }
 
 export interface Traits {

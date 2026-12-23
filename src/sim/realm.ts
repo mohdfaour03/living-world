@@ -16,6 +16,7 @@ import { chooseCharter, install, seat, under } from './law.ts';
 import { spread, townMedian } from './polity.ts';
 import { HOUSE_PRICE } from './economy.ts';
 import { KINDS, WORKS, ownHouse } from './works.ts';
+import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 
 export interface Party {
   id: number;
@@ -32,6 +33,7 @@ export interface Party {
   goods: number;
   coin: number;
   war: number;
+  cart?: { b: number; life: number }; // whose cart it is, and what will be left of it when it is home again
 }
 export interface Tie {
   v: number; // -100 (hatred) .. 100 (friendship)
@@ -323,8 +325,9 @@ export class Realm {
   }
   private homeward(p: Party, extra: Partial<Party> = {}) {
     p.people = p.people.filter((e) => this.towns[e.w].people[e.id].alive);
+    if (!p.people.length && p.cart) leaveCart(this.towns[p.to], p.cart.life);
     if (!p.people.length && !extra.coin && !extra.food) return;
-    this.send({ kind: p.kind, from: p.to, to: p.from, people: p.people, group: [], food: 0, goods: 0, coin: 0, war: p.war, ...extra, back: true }, this.route(p.from, p.to).days);
+    this.send({ kind: p.kind, from: p.to, to: p.from, people: p.people, group: [], food: 0, goods: 0, coin: 0, war: p.war, ...(p.cart && { cart: p.cart }), ...extra, back: true }, this.route(p.from, p.to).days);
   }
   /** Travellers and locals swap talk and, sometimes, whatever they are coughing with. */
   private mingle(host: Simulation, guest: Person, home: Simulation, n: number) {
@@ -374,6 +377,8 @@ export class Realm {
     for (const f of sim.world.byType.farm) stock.food += f.stockFood;
     for (const w of sim.world.byType.workshop) stock.goods += w.stockGoods;
     const spare = { food: stock.food - S.pop * 0.8, goods: stock.goods - S.pop * 0.03 };
+    const cart = TOOLS.carts ? cartAt(sim) : null;
+    const load = !TOOLS.carts || cart ? { food: 420, goods: 26 } : BACK; // what goes on a cart, or on one back
     let best: { j: number; kind: 'food' | 'goods'; gain: number; q: number; buy: number; carry: number } | null = null;
     for (const j of this.live()) {
       if (j === i || this.warBetween(i, j) || (this.links.trade && this.tie(i, j).v < -45)) continue;
@@ -396,7 +401,7 @@ export class Realm {
         for (const p of this.parties) if (!p.back && p.to === j && p.from === i) coming += p[kind];
         const depth = kind === 'food' ? T.pop * 9 * FOOD_PAR : T.pop * 0.55 * GOODS_PAR;
         const room = depth * (1 / land - 1 / there) - coming;
-        const q = Math.min(spare[kind] * 0.6, room, kind === 'food' ? 420 : 26);
+        const q = Math.min(spare[kind] * 0.6, room, load[kind]);
         if (q < (kind === 'food' ? 20 : 2)) continue;
         const gain = (there - land) * 0.65 * q + r.range(-3, 3);
         if (gain > 3 && (!best || gain > best.gain)) best = { j, kind, gain, q, buy: here * 0.65, carry };
@@ -416,6 +421,7 @@ export class Realm {
       }
     }
     if (!merchant) return;
+    if (TOOLS.carts && !cart && best.q >= load[best.kind]) askCart(sim);
     const q = Math.min(best.q, (merchant.money * 0.75) / (best.buy * (1 + best.carry)));
     if (q < (best.kind === 'food' ? 15 : 1.5)) return;
     const makers = best.kind === 'food' ? sim.world.byType.farm : sim.world.byType.workshop;
@@ -427,16 +433,19 @@ export class Realm {
     }
     // carters, fodder and tolls are paid at home, and end up in the farms' tills
     const haul = q * best.buy * best.carry;
-    for (const f of sim.world.byType.farm) f.cash += haul / sim.world.byType.farm.length;
+    const days = this.route(i, best.j).days;
+    const fee = cart ? Math.min(haul, hire(sim, days)) : 0; // out of which whoever owns the cart is paid for the wear
+    if (cart) cart.cash += fee;
+    for (const f of sim.world.byType.farm) f.cash += (haul - fee) / sim.world.byType.farm.length;
     const cost = q * best.buy + haul;
     merchant.money -= cost;
     merchant.earned -= cost;
     merchant.incomeYear -= cost;
     merchant.trips++;
     if (merchant.trips === 1) sim.milestone(merchant, 'merchant', { s: this.towns[best.j].townName });
-    else sim.log(merchant, 'caravan', { s: this.towns[best.j].townName });
+    else sim.log(merchant, TOOLS.carts && !cart ? 'on_foot' : 'caravan', { s: this.towns[best.j].townName });
     this.totals.caravans++;
-    this.send({ kind: 'caravan', from: i, to: best.j, people: [{ w: i, id: merchant.id }], group: [], food: best.kind === 'food' ? q : 0, goods: best.kind === 'goods' ? q : 0, coin: 0 }, this.route(i, best.j).days);
+    this.send({ kind: 'caravan', from: i, to: best.j, people: [{ w: i, id: merchant.id }], group: [], food: best.kind === 'food' ? q : 0, goods: best.kind === 'goods' ? q : 0, coin: 0, ...(cart && { cart: { b: cart.id, life: Math.max(0, lend(cart) - roadWear(days)) } }) }, days);
   }
   payMerchant(d: Depot, amount: number) {
     if (amount <= 0) return;
@@ -457,6 +466,7 @@ export class Realm {
     const host = this.towns[p.to];
     if (p.news) this.heard.set(p.to * 64 + p.from, p.news);
     if (p.back) {
+      if (p.cart && !this.ruined[p.to]) { const b = host.world.buildings[p.cart.b]; b.carts = (b.carts ?? 0) + p.cart.life; }
       for (const e of p.people) {
         const s = this.towns[e.w];
         const q = s.people[e.id];
@@ -471,6 +481,7 @@ export class Realm {
       if (this.ruined[p.to]) {
         // home is gone: whoever comes back to an empty town goes on to the nearest one that is not
         const near = this.live().sort((a, b) => this.route(p.to, a).days - this.route(p.to, b).days)[0];
+        if (p.cart) leaveCart(this.towns[near], p.cart.life);
         const left = p.people.filter((e) => e.w === p.to).map((e) => host.people[e.id]).filter((q) => q.alive && !q.away);
         if (left.length) this.emigrate(host, left, near);
         return;
@@ -501,6 +512,7 @@ export class Realm {
         remember(home, lead, 'robbed', -1, -0.9, 6);
         this.event(seized ? 'seized' : 'robbed', p.from, { b: p.to, p: p.people[0], n: Math.round(p.food || p.goods), s: p.food ? 'food' : 'goods' });
         if (seized) this.incident(p.to, p.from, 6, 'a seized cargo', p.people[0]);
+        if (seized && p.cart && !this.ruined[p.to]) { leaveCart(host, p.cart.life); p.cart = undefined; } // cart and all
         if (thief) this.loot(thief.s, thief.p, home, p.food * this.stats[p.to].price + p.goods * this.stats[p.to].goods, p.food);
         if (r.chance(0.08)) home.die(lead, 'bandits on the road');
         return this.homeward(p);
@@ -516,6 +528,7 @@ export class Realm {
       this.mingle(host, lead, home, 7);
       return this.homeward(p);
     }
+    if (p.cart && !this.ruined[p.to]) leaveCart(host, p.cart.life); // whoever drove it died on the way
     if (p.kind === 'aid' && !this.ruined[p.to]) {
       const m = host.world.byType.market;
       for (const b of m) b.stockFood += p.food / m.length;

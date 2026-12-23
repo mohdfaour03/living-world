@@ -27,6 +27,7 @@ import { enterBuilding, leaveBuilding, updatePerson } from './mind.ts';
 import { holds, remember, setGoal, yearEnd } from './psyche.ts';
 import { firstArts, pickUp, practise, tillage } from './arts.ts';
 import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
+import { dailyTools } from './tools.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
 import { creedShares, dailyCreed } from './creed.ts';
 import { AXES, allLinks, applyValues, firstHabits, firstValues, inherit, type Links } from './culture.ts';
@@ -1079,6 +1080,7 @@ export class Simulation {
       const a = this.age(p);
       if (p.alive && !p.away && !p.sick && p.jobId < 0 && a >= 16 && a < 65 && p.jailUntil <= this.tick) this.tryHire(p);
     }
+    dailyTools(this);
     if (day % DAYS_PER_SEASON === DAYS_PER_SEASON - 1) this.holdFestival();
     if (day % 3 === 0) this.maybeFound();
     if (day >= this.nextElection) seat(this);
