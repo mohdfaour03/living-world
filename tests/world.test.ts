@@ -9,6 +9,10 @@ const DAY = 144, YEAR = 48;
 const days = (R: Realm, n: number) => { for (let i = 0; i < n * DAY; i++) R.step(); };
 const make = (seed: string, towns = 3, population = 80) => new Realm({ seed, towns, population });
 
+/** A saved world with its fields in alphabetical order. A field that was emptied and filled again moves to the end of the text, which changes nothing in the world. */
+const inOrder = (v: unknown): unknown => (Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, inOrder(x)])) : v);
+const content = (R: Realm) => JSON.stringify(inOrder(JSON.parse(saveRealm(R))));
+
 /** Walks everything in a town and lists what cannot be true. */
 function impossible(R: Realm): string[] {
   const bad: string[] = [];
@@ -64,7 +68,7 @@ test('a saved world carries on exactly as it would have', () => {
   for (let i = 0; i < 20; i++) a.step();
   const b = loadRealm(saveRealm(a));
   days(a, 25); days(b, 25);
-  assert.equal(saveRealm(a), saveRealm(b));
+  assert.equal(content(a), content(b));
 });
 
 test('nothing impossible happens in six years', () => {
