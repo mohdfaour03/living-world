@@ -477,12 +477,16 @@ export function cart(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' |
 /** The same cart seen from behind or from in front, for roads that run up and down the map. */
 export function cartEnd(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' | 'cover', spin: number) {
   const wood = WALL.wood;
-  for (const a of [x, x + 14]) { g.rect(a, y - 8, 2, 9, BEAM); g.rect(a, y - 6 + spin * 2, 2, 1, wood[2]); }
+  for (const a of [x, x + 14]) { g.rect(a, y - 9, 2, 10, BEAM); g.rect(a, y - 7 + spin * 3, 2, 1, wood[2]); g.rect(a, y - 2 + spin, 2, 1, wood[1]); }
+  // the bed, looked into from above: floor boards between two raves, and the tailboard
+  g.rect(x + 2, y - 17, 12, 9, wood[0]);
+  for (let k = 0; k < 4; k++) g.rect(x + 4 + k * 2, y - 16, 1, 8, wood[1]);
+  for (const a of [x + 2, x + 13]) g.rect(a, y - 18, 1, 10, wood[2]);
+  g.rect(x + 2, y - 18, 12, 1, wood[1]);
+  if (load === 'food') { g.rect(x + 3, y - 20, 5, 7, LIME[1]); g.rect(x + 8, y - 19, 5, 6, LIME[1]); g.rect(x + 5, y - 15, 6, 6, LIME[2]); g.rect(x + 3, y - 20, 4, 1, LIME[2]); g.rect(x + 8, y - 19, 4, 1, LIME[2]); g.rect(x + 7, y - 19, 1, 5, LIME[0]); g.rect(x + 5, y - 10, 6, 1, LIME[0]); }
+  else if (load === 'goods') { g.rect(x + 4, y - 20, 8, 11, NEW[1]); g.rect(x + 4, y - 20, 8, 4, NEW[2]); g.rect(x + 4, y - 16, 8, 1, NEW[0]); g.rect(x + 4, y - 12, 8, 1, NEW[0]); }
   g.rect(x + 2, y - 9, 12, 5, wood[1]);
   g.rect(x + 2, y - 9, 12, 1, wood[2]);
   g.rect(x + 2, y - 5, 12, 1, wood[0]);
-  for (const a of [x + 2, x + 13]) g.rect(a, y - 12, 1, 4, wood[0]);
-  if (load === 'food') { g.rect(x + 3, y - 14, 5, 5, LIME[1]); g.rect(x + 8, y - 13, 5, 4, LIME[1]); g.rect(x + 3, y - 14, 4, 1, LIME[2]); g.rect(x + 8, y - 13, 4, 1, LIME[2]); g.rect(x + 7, y - 13, 1, 4, LIME[0]); }
-  else if (load === 'goods') { g.rect(x + 4, y - 15, 8, 6, NEW[1]); g.rect(x + 4, y - 15, 8, 1, NEW[2]); g.rect(x + 4, y - 12, 8, 1, NEW[0]); }
-  else if (load === 'cover') for (let k = 0; k < 12; k++) { const up = Math.round(Math.sin(((k + 0.5) / 12) * Math.PI) * 5) + 4; g.rect(x + 2 + k, y - 9 - up, 1, up, LIME[k < 7 ? 2 : 1]); }
+  if (load === 'cover') for (let k = 0; k < 12; k++) { const up = Math.round(Math.sin(((k + 0.5) / 12) * Math.PI) * 5) + 6; g.rect(x + 2 + k, y - 9 - up, 1, up, LIME[k < 7 ? 2 : 1]); if (k > 3 && k < 8) g.rect(x + 2 + k, y - 15, 1, 5, LIME[0]); }
 }

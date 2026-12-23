@@ -475,7 +475,7 @@ export class Renderer {
       const X = Math.round(fx / u) * u;
       const Y = Math.round(fy / u) * u;
       const pull = () => { // the cart behind them
-        const back = dir === 2 ? -6 : dir === 3 ? -20 : -13, low = dir === 0 ? -27 : dir === 1 ? -11 : -20;
+        const back = dir === 2 ? -6 : dir === 3 ? -20 : -13, low = dir === 0 ? -34 : dir === 1 ? -5 : -20;
         g.drawImage(f.cart!, X + back * u, Y + low * u, f.cart!.width * u, f.cart!.height * u);
       };
       if (pose !== 'lie') {
