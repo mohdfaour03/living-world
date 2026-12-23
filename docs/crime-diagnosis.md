@@ -179,3 +179,39 @@ Predictions, written before the 40 worlds were run and after trying one tiny one
 6. With half or double the pay (`grainhalf`, `graindouble`), starving in small towns still falls. If it only falls at the going wage, it is tuning.
 
 ### What the test showed
+
+The same 40 worlds of twenty years, each run with and without the rule. Changes are with their 95% range.
+
+| | As it is | Work for grain | Change | At half pay | At double pay |
+|---|---|---|---|---|---|
+| Starving, towns under 80 | 1.80% | 1.32% | -0.48 (-1.05 to +0.06) | 1.28% | 1.51% |
+| Starving, towns of 180 or more | 0.61% | 0.51% | -0.10 (-0.28 to +0.05) | 0.48% | 0.69% |
+| Starving, all towns | 0.92% | 0.82% | -0.10 (-0.29 to +0.09) | 0.73% | 1.00% |
+| Hunger theft per 100 a year, under 80 | 15.5 | 9.9 | -5.7 (-10.7 to -1.3) | 11.2 | 12.0 |
+| Power of all offences | 0.23 | 0.25 | +0.02 (-0.17 to +0.19) | 0.32 | 0.21 |
+
+1. **Failed.** Starving fell by 11% over all towns, not a quarter, and that could be chance. Droughts were not measured apart in this run.
+2. **Failed.** In towns under 80 it fell by 27%, not a third, and the range includes zero.
+3. **Held.** Hunger theft in towns under 80 fell by 36%, and the range leaves out zero.
+4. **Failed.** The power did not move.
+5. **Held.** The share with no job rose by less than one point in small towns (11.4% to 12.1%).
+6. **Not shown.** Starving in small towns was lower at half and at double pay too, but neither is clear of chance.
+
+On the exams' ten worlds two answers got worse. Marriage goes with 76% less crime instead of 64% (about 35% in reality), a change larger
+than chance: the rule mostly ends thefts by married people. The link between growth and size also worsened, which could be chance.
+
+So the rule was **not** adopted. It stays on its branch. Farms short of money are real, but they are not shown to be what keeps people hungry.
+The mistake was to fix a barrier before counting how many of the hungry stood behind it. That count is the next step.
+
+## Sixth look: whom could work have fed?
+`scripts/famine.mjs` now sorts the hungry by what the hands at home are doing: whether there was food to buy, whether anyone could pay, and
+if not, whether someone fit to work had no job and a farm had room.
+
+Expectations, written before the run and after trying the script on two tiny worlds:
+1. In towns under 80 in ordinary times, at most 15% of the hungry are in a home with a jobless hand and a farm with room. That is all that
+   work for grain could ever have reached.
+2. Of homes that cannot pay, more have every fit person in a job than have someone jobless.
+3. In those working homes a full day's pay buys less than the 1.65 meals a day a grown-up needs, for each person at home.
+4. In droughts and just after, at least two thirds of the hungry face an empty shop, in towns of every size.
+
+### What the sixth look showed
