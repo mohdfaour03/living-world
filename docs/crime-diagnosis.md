@@ -291,3 +291,40 @@ Decided in advance: `family` is built as a rule, and put through the tests, both
 holds. If it does not, both are dropped.
 
 ### What the eighth look showed
+
+160 new worlds of twenty years, 3.1 million person-years. Changes with their 95% range.
+
+| | `notice` | `family` |
+|---|---|---|
+| Hunger in ordinary times | **-17.0%** (-26.1 to -7.2) | **-18.0%** (-25.7 to -9.8) |
+| All hunger | -21.4% (-30.5 to -11.6) | -19.0% (-28.1 to -8.6) |
+| Hunger in towns under 80 | -15.7% (-28.3 to -1.0) | -10.7% (-24.4 to +5.6) |
+| Hungry with food in reach, per 1000 people a day in ordinary times (1.12 now) | 0.76 | 0.70 |
+| Starved to death, per 100 a year (0.20 now) | 0.13 | 0.13 |
+
+1. **Held.** `family` lowers hunger in ordinary times by 18%, and the range leaves out zero.
+2. **Held.** Hungry people with food within reach fell by 38%.
+3. **Held in name only.** `notice` did less than `family`, by one point, which means nothing.
+4. **Failed.** In and after droughts `notice` lowered hunger by 12% (8.6% to 7.6% of people). No range was worked out for this.
+
+**One departure from what was decided in advance.** The plan was to build `family`. `notice` alone does all of the work that can be seen, so only
+`notice` is built. The rule against eating at the tavern first has nothing to show for itself and is dropped.
+
+## The change being tested: an empty pantry is reason enough to shop
+Branch `one-loaf`. Until now a grown-up who was not hungry went for bread only with the price of three loaves. The rules already treated an
+empty pantry as urgent, but someone with coin for one or two loaves never got that far. Now whoever can pay for one loaf goes when the pantry
+is empty. Low-income mothers go short themselves so that their children eat
+([McIntyre et al. 2003](https://www.cmaj.ca/content/168/6/686)); here a mother could have coins, a hungry child and no thought of the shop.
+
+"Empty" (less than one meal) and the share of a purse people will spend were in the rules before.
+
+Predictions, written before the run, on 160 more new worlds:
+1. Hunger in ordinary times falls by at least 10%, and the 95% range leaves out zero.
+2. It still falls with "empty" halved (`emptyhalf`) or doubled (`emptydouble`), and with coin for two loaves needed (`twoloaves`): all three
+   lower, and at least two of them beyond chance.
+3. Hunger theft falls in towns under 80. The power of all offences moves by less than 0.15, so that exam question still fails.
+4. In the exams, no answer falls to a fail by more than chance (99% range, as there are 19 answers).
+
+Decided in advance: the rule is adopted if 1, 2 and 4 hold.
+
+### What the test showed
