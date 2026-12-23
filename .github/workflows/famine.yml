@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       script:
-        description: famine, crime or knowhow
+        description: famine, crime, knowhow or villages
         type: choice
-        options: [famine, crime, knowhow]
+        options: [famine, crime, knowhow, villages]
       size:
         description: years,towns,people per town
         default: '20,5,150'
