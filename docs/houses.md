@@ -4,7 +4,7 @@ Someone watching the map asked why houses appear as soon as they are paid for, a
 hands, goods and days, and it stands only while somebody looks after it. `scripts/houses.mjs` counts what that does to a town.
 
 ## What the rules say
-All of this is in `src/sim/works.ts`.
+All of this is in `src/sim/works.ts`, as first written on 24 December. If a rule or a number changes before the run, this page has to change with it.
 - **Building.** A house needs days of work and goods. A workshop with two or more hands, one of whom knows how, takes the job on. Up to
   three of its people walk to the site and make no goods meanwhile. The owner pays for the work each day and for the goods as they come.
 - **Three kinds.** Posts in the ground with thatch, a timber frame on stone footings, and brick. Framing needs one idea from the list of
@@ -41,8 +41,8 @@ how much of the craftsmen's time goes into building, when brick becomes common, 
 ## Expectations, written before the run
 Planned: 40 worlds of 80 years, five towns of about 150 people, seeds `houses`, against the same worlds under the old rules (`old`).
 
-The ranges come from the sources named, or are marked as mine. They do not come from trial runs. To test the script, four worlds of two small towns had
-been run for 4 to 10 years, and their output had been seen. About a dozen more small worlds were searched for faults, which showed how often houses rose and fell. Nothing below was moved to fit them. In the two that wore twice as fast, number 10 came out the wrong way round.
+The ranges come from the sources named, or are marked as mine. They do not come from trial runs. To test the script, six worlds of two small towns had
+been run for 4 to 10 years, and their output had been seen. About a dozen more small worlds were searched for faults, which showed how often houses rose and fell. Nothing below was moved to fit them. In the three that wore twice as fast, number 10 came out the wrong way round.
 
 1. **Craft work.** Building takes 4 to 12% of the hours craftsmen work. A house cost about a year of a carpenter's pay (Dyer), upkeep is 2 to 3% of that
    a year (Eichholtz and others 2020), and one house in 70 is replaced each year. That is 4% of a craftsman's year for each house. A town of 150 has

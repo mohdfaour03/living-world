@@ -27,14 +27,17 @@ if (mode === 'run') {
   set(WORKS, variant);
   const R = new Realm({ seed, towns, population }), T = new Map(), jobs = new Map(), done = [];
   const sum = (a) => a.reduce((x, y) => x + y, 0), goodsPrice = (s) => s.world.byType.market[0]?.priceGoods ?? 14;
-  const fresh = () => ({ days: 0, homeless: 0, hungry: 0, goodsP: 0, shop: 0, site: 0, own: 0, rent: 0, worth: 0, mend: 0, again: 0, new: 0, town: 0, tried: 0, refused: 0, fell: {}, old: 0, lost: [0, 0, 0], begun: 0, built: 0, rebuilt: 0 });
+  const fresh = () => ({ days: 0, homeless: 0, hungry: 0, goodsP: 0, shop: 0, site: 0, own: 0, rent: 0, worth: 0, mend: 0, again: 0, new: 0, town: 0, other: 0, otherFell: 0, tried: 0, refused: 0, fell: {}, old: 0, lost: [0, 0, 0], begun: 0, built: 0, rebuilt: 0 });
   const start = (s, i, year) => {
     const t = { name: i, founded: year, ruined: -1, year: [], now: fresh(), last: null, age: new Map(), wear: new Map() };
     const add = s.world.addHouse, note = s.note.bind(s);
     s.world.addHouse = () => { const b = add(); t.now.tried++; if (!b) t.now.refused++; return b; };
     s.note = (c, e) => {
-      if (c === 'begun' || c === 'built' || c === 'rebuilt') t.now[c]++;
-      if (c === 'fell') {
+      const kind = e?.b === undefined ? '' : s.world.buildings[e.b].type;
+      if (c === 'raised') t.now.built++; // by a family for itself
+      else if ((c === 'begun' || c === 'built' || c === 'rebuilt') && kind === 'house') t.now[c]++;
+      if (c === 'fell' && kind !== 'house') t.now.otherFell++;
+      else if (c === 'fell') {
         // why nobody stopped it, first reason that applies
         const h = s.world.buildings[e.b], own = h.landlord >= 0 ? s.people[h.landlord] : null, k = h.made ?? 1;
         const why = !e.n ? (own ? 'empty, someone\'s' : 'empty, the town\'s') : jobs.has(h) ? 'waiting for builders' : !own ? 'lived in, the town\'s' : own.money < price(s, k, 0.5) ? 'lived in, owner too poor' : 'lived in, owner could pay';
@@ -62,7 +65,7 @@ if (mode === 'run') {
       const { days, homeless, hungry, goodsP, ...n } = t.now, now = { died: s.totals.deaths, born: s.totals.births, came: s.totals.arrivals, left: s.totals.departures };
       t.year.push({
         pop: alive.length, houses: H.length, empty: H.filter((h) => !h.residents.length).length, kinds, ten, wear: sum(H.map((h) => h.wear ?? 0)) / Math.max(1, H.length),
-        ruins: B.filter((b) => b.type === 'house' && b.ruin && !b.work && !b.gone).length, sites: B.filter((b) => b.work?.is === 'new').length, gone: B.filter((b) => b.gone).length,
+        ruins: B.filter((b) => b.type === 'house' && b.ruin && !b.work && !b.gone).length, sites: B.filter((b) => b.type === 'house' && b.work?.is === 'new').length, gone: B.filter((b) => b.type === 'house' && b.gone).length,
         kiln: (s.known >> KILN) & 1, income: sum(alive.map((p) => Math.max(0, p.incomeLast))), homeless: homeless / Math.max(1, days), hungry: hungry / Math.max(1, days), goodsP: goodsP / YEAR, py: days / YEAR,
         ...n, ...Object.fromEntries(Object.entries(now).map(([k, v]) => [k, t.last ? v - t.last[k] : 0])),
       });
@@ -87,13 +90,15 @@ if (mode === 'run') {
           const x = was.get(b), w = b.work;
           if (x) {
             const cost = (x.w.by >= 0 ? x.done * day : 0) + Math.max(0, (w === x.w ? w.come : x.w.come) - x.come) * gp;
+            if (b.type !== 'house') { n.other += cost; continue; } // farms, workshops and the rest, where they have to be built too
             n[x.w.is] += cost;
             if (x.lord < 0) n.town += cost;
             const j = jobs.get(b);
             if (j && w === x.w) { if (w.by >= 0 && j.taken < 0) j.taken = j.days; if (!w.go) j.idle++; j.days++; if (x.lord >= 0 && b.landlord < 0 && s.people[x.lord].alive) j.lost = 1; }
           }
           if (x && w !== x.w) { const j = jobs.get(b); jobs.delete(b); if (j?.is === 'again' && x.w.left <= 1e-6) n.lost[j.was]++; if (j) done.push([j.is, j.to, j.days, j.idle, j.taken, x.w.left <= 1e-6 ? 'done' : b.ruin ? 'fell' : 'dropped', j.lost]); }
-          if (w && w !== x?.w) {
+          if (w && w !== x?.w && b.type !== 'house') n.other += w.come * gp;
+          else if (w && w !== x?.w) {
             n[w.is] += w.come * gp; // the first load comes the morning it is ordered
             if (b.landlord < 0) n.town += w.come * gp;
             jobs.set(b, { is: w.is, to: w.to, was: b.made ?? 1, days: 1, idle: w.go ? 0 : 1, taken: w.by >= 0 ? 0 : -1, lost: 0 });
@@ -151,7 +156,7 @@ if (mode === 'run') {
     console.log(`  (1) share of craft work that goes into building ${range(A, (B) => tot(B, 'site') / (tot(B, 'site') + tot(B, 'shop')))}`);
     console.log(`      days a year each household spends on its own thatch and daub ${range(A, (B) => tot(B, 'own') / tot(B, (y) => y.houses - y.empty), n2)}`);
     console.log(`  (3) mending and building anew, against what the lived-in houses would fetch in rent ${range(A, per((y) => y.mend + y.again, 'rent'))}; mending alone ${range(A, per('mend', 'rent'))}`);
-    console.log(`  (2) the same a year against what it costs to put the houses up ${range(A, per((y) => y.mend + y.again, 'worth'), (x) => (100 * x).toFixed(2) + '%')}; against everybody's income ${range(A, per((y) => y.mend + y.again, 'income'))}; paid by the town ${range(A, per('town', (y) => y.mend + y.again + y.new))}`);
+    console.log(`  (2) the same a year against what it costs to put the houses up ${range(A, per((y) => y.mend + y.again, 'worth'), (x) => (100 * x).toFixed(2) + '%')}; against everybody's income ${range(A, per((y) => y.mend + y.again, 'income'))}; paid by the town ${range(A, per('town', (y) => y.mend + y.again + y.new))}; spent on other buildings, against that on houses ${range(A, per('other', (y) => y.mend + y.again + y.new))}, of which ${tot(A, 'otherFell')} fell in`);
     for (const [is, name] of [[['new'], '(7) a new house'], [['again'], '    a house built anew'], [['mend'], '    a repair']]) { const j = finished(A, is); if (j.length) console.log(`  ${name}, days from the order to the end: ${[0.1, 0.5, 0.9].map((x) => n0(at(j.map((x) => x[2]), x))).join(' / ')} (tenth, half, nine tenths) of ${j.length}; standing still ${range(A, (B) => { const f = finished(B, is); return sum(f.map((x) => x[3])) / sum(f.map((x) => x[2])); })} of the time; done within a year ${pc(j.filter((x) => x[2] <= YEAR).length / j.length)}`); }
     const J = A.flatMap((w) => w.jobs), end = (o) => J.filter((j) => j[5] === o).length;
     console.log(`      jobs done ${end('done')}, given up ${end('dropped')}, fell in under the builders ${end('fell')}, still open at the end ${sum(A.map((w) => w.open))}; sites whose living owner lost them to the town ${J.filter((j) => j[6]).length}`);

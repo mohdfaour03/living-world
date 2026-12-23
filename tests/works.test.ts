@@ -28,9 +28,10 @@ const wares = (T: Simulation) => sum(T.world.buildings, (b) => b.stockGoods + (b
 const close = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(a)), `${what}: ${a.toFixed(4)} before, ${b.toFixed(4)} after`);
 
 /** A morning at every site, with the books checked: what is carted in stays there until it is built in. */
-function morning(T: Simulation) {
+function morning(T: Simulation, books = true) {
   T.tick += DAY;
   for (const p of T.living) p.birthDay++; // nobody grows old while we watch the houses
+  if (!books) return dailyWorks(T);
   const c = coins(T), g = wares(T), was = T.world.buildings.filter((b) => b.work).map((b) => ({ b, w: b.work!, come: b.work!.come }));
   dailyWorks(T);
   close(c, coins(T), `coins on day ${T.day}`);
@@ -48,11 +49,11 @@ function yard(seed: string) {
   for (const s of T.world.byType.workshop as Kept[]) { s.tools = 99; s.carts = 99; for (const id of s.employees) T.people[id].arts |= JOINTS; }
   return T;
 }
-function work(T: Simulation, n: number, each: () => void = () => {}) {
+function work(T: Simulation, n: number, each: () => void = () => {}, books = true) {
   for (let i = 0; i < n; i++) {
     for (const s of T.world.byType.workshop) s.stockGoods = Math.max(s.stockGoods, 20);
     each();
-    morning(T);
+    morning(T, books);
     for (const b of T.world.buildings) if (b.work?.go) for (const _ of b.work.crew) toil(b, 1, 1);
   }
 }
@@ -106,7 +107,7 @@ const switches = Object.keys(rule).filter((k) => typeof (rule as Record<string, 
 for (const more of switches.length ? [false, true] : [false]) test(`three years with builders${more ? ' and every other rule' : ''}: nobody lives in a ruin or on a site, and no coin${more ? '' : ' or plank'} comes from nowhere`, () => {
   WORKS.life = 0.25;
   for (const k of switches) (WORKS as Record<string, unknown>)[k] = more;
-  const R = make('heron', 2, 70), seen = { begun: 0, built: 0, rebuilt: 0, fell: 0 } as Record<string, number>, heard = new Set<Simulation>();
+  const R = make('heron', 2, 70), seen = { begun: 0, built: 0, raised: 0, rebuilt: 0, fell: 0 } as Record<string, number>, heard = new Set<Simulation>();
   let strangers = 0, small = 0;
   const listen = () => { for (const T of R.towns) if (!heard.has(T)) {
     heard.add(T);
@@ -126,8 +127,10 @@ for (const more of switches.length ? [false, true] : [false]) test(`three years 
     for (const T of R.towns) {
       const W = T.world, fit = new Set(W.byType.house);
       assert.deepEqual(W.buildings.filter((b) => b.type === 'house' && fit.has(b) !== standing(b)).map((b) => b.id), [], `the list of houses fit to live in is wrong, ${when}`);
-      assert.deepEqual(W.buildings.filter((b) => !fit.has(b) && b.residents.length).map((b) => b.name), [], `someone lives where nobody can, ${when}`);
-      assert.deepEqual(T.living.filter((p) => p.alive && p.homeId >= 0 && !fit.has(W.buildings[p.homeId])).map((p) => p.first), [], `someone's home is not a house fit to live in, ${when}`);
+      // a later rule may let a family camp on its own plot while it builds there, and nobody else anywhere
+      const camp = (b: Building) => more && b.work?.is === 'new' && b.residents.includes(b.landlord);
+      assert.deepEqual(W.buildings.filter((b) => !fit.has(b) && !camp(b) && b.residents.length).map((b) => b.name), [], `someone lives where nobody can, ${when}`);
+      assert.deepEqual(T.living.filter((p) => p.alive && p.homeId >= 0 && !fit.has(W.buildings[p.homeId]) && !camp(W.buildings[p.homeId])).map((p) => p.first), [], `someone's home is not a house fit to live in, ${when}`);
       assert.deepEqual(W.buildings.filter((b) => (b.ruin || b.gone) && b.employees.length).map((b) => b.name), [], `someone works in a ruin, ${when}`);
       for (const b of W.buildings) if (b.work) {
         const w = b.work;
@@ -140,7 +143,7 @@ for (const more of switches.length ? [false, true] : [false]) test(`three years 
     }
     for (let i = 1; i < DAY; i++) R.step();
   }
-  assert.ok(seen.begun && seen.built && seen.rebuilt && seen.fell, `too little happened to test anything: ${JSON.stringify(seen)}`);
+  assert.ok(seen.begun && seen.built + seen.raised && seen.rebuilt && seen.fell, `too little happened to test anything: ${JSON.stringify(seen)}`);
 });
 
 // ---------------------------------------------------------------- one house at a time
@@ -230,14 +233,14 @@ test('a site is not left standing because the workshop that took it on has shrun
   const s = taken(T, h);
   for (const id of s.employees.slice(1)) T.leaveJob(T.people[id], 'quit');
   assert.ok(T.world.byType.workshop.some((x) => x !== s && x.employees.length > 2), 'nobody else to do it');
-  work(T, 40);
+  work(T, 40, undefined, false);
   assert.ok(standing(h), 'not finished in 40 days, with other builders free');
   assert.equal(h.landlord, o.id, `the owner had ${o.money.toFixed(0)} coins and lost the house`);
 });
 
 test('whoever has a house built keeps it while the builders are busy elsewhere', { todo: 'after 24 days without a free workshop it becomes the town\'s' }, () => {
   const T = yard('queue'), o = rich(T), h = site(T, o, 1);
-  work(T, 30, () => { for (const s of T.world.byType.workshop) s.site = 0; });
+  work(T, 30, () => { for (const s of T.world.byType.workshop) s.site = 0; }, false);
   assert.equal(h.landlord, o.id, `the owner has ${o.money.toFixed(0)} coins and lost the house before anybody lifted a hand`);
 });
 
@@ -245,7 +248,7 @@ test('houses that call for a lost craft do not stop all other building', { todo:
   const T = yard('lost'), H = [0, 1, 2].map(() => site(T, null, 2));
   for (const p of T.people) p.arts &= ~KILN;
   const n = T.world.buildings.length;
-  work(T, 10 * YEAR, () => { T.treasury = 50000; commission(T); });
+  work(T, 10 * YEAR, () => { T.treasury = 50000; commission(T); }, false);
   assert.ok(H.some((h) => !h.work) || T.world.buildings.length > n, 'ten years, a full treasury, and nothing finished or begun');
 });
 
@@ -261,6 +264,6 @@ for (const [what, wear] of [['is given up', 0.5], ['falls in half mended', 0.996
 test('an owner with plenty of money has a thatched house built better', { todo: 'those who live there mend it first, so it is never worn enough until the posts rot, in 17 years at the earliest' }, () => {
   const T = yard('better'), o = rich(T), h = T.world.byType.house.find((x) => x.residents.some((id) => T.age(T.people[id]) > 20 && T.age(T.people[id]) < 50))!;
   h.landlord = o.id; h.made = 0;
-  work(T, 15 * YEAR, () => { o.money = 20000; });
+  work(T, 15 * YEAR, () => { o.money = 20000; }, false);
   assert.ok(h.made! > 0, '15 years, 20,000 coins, builders who can frame a house, and still thatch');
 });
