@@ -53,6 +53,7 @@ if (mode === 'run') {
       const t = T.get(s) ?? []; T.set(s, t);
       const y = Math.floor((day - 1) / YEAR), pop = s.living.filter((p) => p.alive).length;
       if (!pop) continue;
+      const F = s.world.byType.farm;
       const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0, work: 0, idle: 0, jobs: {}, pay: {}, peak: 0, calm: {}, hungryDays: {} });
       for (const b of s.businesses) { const k = JOBS.includes(b.type) ? b.type : 'public'; e.jobs[k] = (e.jobs[k] ?? 0) + b.employees.length; e.pay[k] = (e.pay[k] ?? 0) + b.wage * b.employees.length; }
       // can someone without a job get one on a farm today? the same tests the rules use when hiring
@@ -66,7 +67,7 @@ if (mode === 'run') {
         if (n < f.slots) inc(n && f.cash < f.wage * (n + 1) * 3 ? 'broke' : 'hiring'); else inc(f.slots >= 10 ? 'cap' : f.cash > f.slots * f.wage * 14 ? 'growing' : 'full');
       }
       for (const p of s.living) if (p.alive) { const a = s.age(p); if (a >= 16 && a < 65) { e.work++; if (p.jobId < 0) e.idle++; } }
-      const F = s.world.byType.farm, c = reaped.get(s);
+      const c = reaped.get(s);
       e.grown += c.sum; c.sum = 0; e.soil += s.soil; e.barn += F.reduce((a, f) => a + f.stockFood, 0); e.farms += F.filter((f) => f.employees.length).length; e.hands += F.reduce((a, f) => a + f.employees.length, 0);
       e.price += s.world.byType.market[0]?.priceFood ?? 1.5; e.coin += s.treasury; if (s.famineDays > 0) e.dry++;
       e.days++; e.pop += pop;
