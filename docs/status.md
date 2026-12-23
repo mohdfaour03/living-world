@@ -1,0 +1,47 @@
+# Status, 23 December 2026 (version 20)
+
+What the current version does well, what it gets wrong, and what to work on next. Exam history is in [exam-results.md](exam-results.md).
+A fix to theft came after the figures below; see [crime-diagnosis.md](crime-diagnosis.md).
+
+## Run it
+- `npm run dev`, then http://localhost:5183
+- `npm test` (7 checks, about 25 s) and `npm run build`
+- `node scripts/exam4.ts run out.json <seed>`, then `node scripts/exam4.ts mark out*.json` (same for `exam6.ts`).
+  About 13 to 28 minutes for 10 to 12 worlds at once on a 14-thread computer.
+- `node scripts/warbench.mjs . <seed> 1 300`: many wars from one world, about a minute. Armies only, no daily life.
+- `node scripts/couples.mjs . <seed> 270`: couples' likeness and break-ups on a small island, 270 seconds.
+
+## What changed in version 20
+- **Wars** (`realm.ts`: `declare`, `march`, `battle`, `aftermath`, `press`). Each war has a `heat`. It starts low, usually as a raid.
+  After each battle the loser's dead, old wounds and ruler make another, larger round likelier; weariness makes it less likely.
+- **Convictions are not copied from successful neighbours**, only habits (`culture.ts`, `emulate`). This was the main reason
+  couples grew alike: both copied the same people.
+- **Repeated talk wears off** (`told` on each relationship, `NEWS` in `culture.ts`): the same view from the same person counts
+  less each time, and old differences cause fewer quarrels (`social.ts`, `interact`). Without the second part, break-ups tripled.
+
+## Measured on the same five worlds per exam (fen, gorse, hazel, ivy, juniper)
+| | v19 | v20 |
+|---|---|---|
+| Exams 4 and 6 together, 19 questions | 7 pass, 8 part, 4 fail | 7 pass, 7 part, 5 fail |
+| Lives taken by the deadliest fifth of wars (pass 60-95%) | 37% of 16 wars | 78% of 21 wars |
+| Change in couples' likeness over 6 years (pass up to +0.10) | +0.31 | +0.11 |
+| Break-ups per 100 married years | 0.72 | 0.93 |
+
+These are practice results: both exams had been opened. Version 20 has had no sealed exam.
+
+Marks that got worse:
+- Farmers' sons farming: odds ratio 1.80, then 1.65, 1.44 and 1.37 over four rounds. A steady fall, so perhaps a real side effect.
+- Contentment too fixed: 0.88 to 0.90 a year apart. A small move across a line.
+- Divorce through friendships (10 break-ups) and motherless children (4 deaths) rest on too few events to tell.
+
+## Next
+1. Small towns have too much crime per head (power -0.46, real about +1.16).
+2. Check whether the fall in farmers' sons farming is real, on new seeds.
+3. Contentment barely changes from year to year.
+4. A new sealed exam by an independent examiner who does not read the rules.
+5. Speed. A 25-minute run of version 19 did not reach year 30 (29 to 47 s a year, with other tests running). Centuries are
+   untested, and 100,000 years is out of reach without a much faster, coarser mode.
+
+## Working rule
+Always fix the root cause. Never tune numbers until the world shows what we want. Measure the cause first, write predictions
+before changing a rule, and halve and double any guessed constant to see whether the result holds.

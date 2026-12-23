@@ -1,0 +1,49 @@
+# How the simulation did on its exams (night of 22–23 December 2026)
+
+An exam is a list of findings from real societies, each with a pass mark written down before the simulation was measured.
+"Sealed" means the version being judged was finished before anyone looked at the results. Exams 5 and 6 were written by an
+independent examiner who was not allowed to read the rules, and whose questions were hidden from the builder.
+
+> Version 20 came after everything below and has had no sealed exam. Its practice results are in [status.md](status.md).
+
+## Sealed results (the ones that count)
+
+| Exam | Worlds | New version | Old version 4 |
+|---|---|---|---|
+| 4, written by the builder | 12 | v17: 3 pass, 3 part, 3 fail | 3 pass, 2 part, 4 fail |
+| 5, blind examiner | 12 | v17: 4 pass, 2 part, 4 fail | 3 pass, 0 part, 5 fail, 2 not measurable |
+| 6, blind examiner | 10 | v18: 2 pass, 4 part, 4 fail | 3 pass, 4 part, 3 fail |
+| **Together** | | **9 pass, 9 part, 11 fail** | **9 pass, 6 part, 12 fail, 2 not measurable** |
+
+On questions nobody had worked towards, the new version is about as good as the old one.
+
+Exam 4 was tightened before it was opened, after an outside review: four marks were made harder to pass.
+Exam 6 was first marked with 8 of its 10 worlds, by mistake (3 pass, 3 part, 4 fail). The table gives all 10.
+
+## Practice results (the builder had seen these questions)
+
+| Version | Pass | Part | Fail |
+|---|---|---|---|
+| 16 | 22 | 11 | 0 |
+| 16 with the hand-written rules switched off | 16 | 12 | 5 |
+| 18 | 24 | 8 | 1 |
+| 19 | 26 | 7 | 0 |
+
+Of the 22 passes in version 16, 13 survive when the hand-written rules of human nature are switched off (World tab, "Rules of
+human nature"). These nine no longer pass, so they lean on those rules (price spikes sit so close to the line that chance alone could do it): friendships thinning with age, winter deaths, price
+spikes, loneliness and death, births falling when bread is dear, youthful crime, views settling, widowers remarrying more than
+widows, husbands being older. Two of the 13, fading grief and children resembling parents, rest on rules the switch does not
+cover. Since version 18, views settle without any rule about age.
+
+## What still fails on the sealed exams
+
+- Wars are all of similar size. Real ones are mostly small, with a few terrible.
+- Small towns have more crime per head than large ones, and grow faster.
+- Married couples grow alike over the years. Real couples start alike and stay as they were.
+- The old are happier than they should be.
+- Protesters are the poor. In reality they are mostly not the poorest.
+
+Changed after the sealed exams showed it, and so no longer evidence: same-sex friendships, spacing of births after an infant
+dies, children catching more illness, men drinking more, working in old age, births outside marriage.
+
+Run them: `node scripts/exam5.ts run out.json <seed>`, then `node scripts/exam5.ts mark out*.json`. Permanent checks: `npm test`.

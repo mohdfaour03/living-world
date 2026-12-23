@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Living World</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="top">
+        <div class="brand">
+          <strong id="town">World</strong>
+          <span id="date" class="dim"></span>
+        </div>
+        <div class="clock"><span id="time">06:00</span><span id="daypart" class="dim"></span></div>
+        <div class="speeds" id="speeds" role="group" aria-label="Simulation speed"></div>
+        <button id="view-toggle" title="Switch between the island and the town (M)">Island map</button>
+        <div class="stats" id="stats"></div>
+      </header>
+
+      <aside id="left">
+        <nav class="tabs" id="tabs">
+          <button data-tab="chronicle" class="on">Chronicle</button>
+          <button data-tab="people">People</button>
+          <button data-tab="charts">Charts</button>
+          <button data-tab="patterns">Patterns</button>
+          <button data-tab="god">World</button>
+        </nav>
+        <section id="tab-chronicle" class="tab on">
+          <div class="filters" id="chron-filters"></div>
+          <div id="chron-list" class="scroll"></div>
+        </section>
+        <section id="tab-people" class="tab">
+          <div class="filters">
+            <input id="people-q" type="search" placeholder="Search by name or job" aria-label="Search people" />
+            <select id="people-sort" aria-label="Sort people">
+              <option value="name">Name</option>
+              <option value="age">Oldest</option>
+              <option value="young">Youngest</option>
+              <option value="rich">Richest</option>
+              <option value="poor">Poorest</option>
+              <option value="happy">Happiest</option>
+              <option value="sad">Unhappiest</option>
+              <option value="friends">Most friends</option>
+              <option value="kids">Most children</option>
+            </select>
+            <label class="check"><input id="people-gone" type="checkbox" /> include the dead and departed</label>
+          </div>
+          <div id="people-list" class="scroll"></div>
+        </section>
+        <section id="tab-charts" class="tab"><div id="charts" class="scroll"></div><div id="realm-charts" class="scroll"></div></section>
+        <section id="tab-patterns" class="tab"><div id="patterns" class="scroll"></div></section>
+        <section id="tab-god" class="tab"><div id="god" class="scroll"></div></section>
+      </aside>
+
+      <main id="stage">
+        <canvas id="map"></canvas>
+        <canvas id="world"></canvas>
+        <div id="legend"></div>
+        <div id="help" class="dim">Every cart, column and town here is made of real simulated people. Click to inspect, double-click a town to walk its streets. Space pauses.</div>
+      </main>
+
+      <aside id="right"><div id="inspector"></div></aside>
+    </div>
+    <div id="tip"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

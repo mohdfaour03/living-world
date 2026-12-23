@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.claude/
+.vscode/
+.idea/
+.DS_Store
+*.log
+*.local
+.env*
+# output of the measuring scripts
+patterns-report.txt
+links-report.txt
+/out*.json
+/out*.jsonl

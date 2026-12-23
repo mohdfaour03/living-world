@@ -1,0 +1,41 @@
+# Living Town
+
+An island of small towns where every person is simulated. They work, eat, fall in love, quarrel, pray, trade, steal, move away
+and go to war. Nobody scripts the history: it comes out of what people do. You watch it as pixel art in your browser.
+
+![A town by day](pictures/town-by-day.jpg)
+
+**Collaborators are welcome**, whether you write code, know social science or draw pixel art. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Run it
+You need [Node.js](https://nodejs.org) 22.18 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Open http://localhost:5183. Double-click a town to enter it, scroll to zoom until the roofs come off, and click a person to read
+their thoughts and life story. Space pauses.
+
+## What makes it different
+We test the island against findings from real societies: how wealth spreads, who befriends whom, when people marry, how wars vary in
+size. Pass marks are written down before anything is measured, and failures are published.
+
+It is not a proven model of society. On its last blind exams it fully passed 9 of 29 questions. Do not use it to predict or judge
+real people. The scores are in [docs/exam-results.md](docs/exam-results.md) and the current state is in [docs/status.md](docs/status.md).
+
+## Known problems
+- Small towns have too much crime per person, tied to famine ([what we found](docs/crime-diagnosis.md)).
+- People's contentment barely changes from year to year.
+- It is slow: a simulated year of five towns takes from several seconds to most of a minute. Runs of centuries are untested.
+
+## Finding your way around
+| Folder | What is in it |
+|---|---|
+| `src/sim` | The simulation, with no display code. `sim.ts` is a town, `realm.ts` the island, `mind.ts` how people decide |
+| `src/ui` | Drawing, panels and charts |
+| `scripts` | Exams and measuring tools that run without a display |
+| `tests` | Things that must hold in every world |
+
+Built with help from Claude, Anthropic's AI model. Licensed under [MIT](LICENSE).
