@@ -24,7 +24,8 @@ with no limit is no more realistic than one that sells everything.
 40 worlds of twenty years, 792,748 person-years. On a given day 0.9% of people were starving.
 
 1. **Missed, narrowly.** 49.9% of hunger fell in a drought or the 24 days after, not more than half.
-2. **Held.** The shop was bare for 58% of the hungry.
+2. **Withdrawn.** The shop looked bare for 58% of the hungry, but the script looked at 6 in the morning, just before the daily delivery,
+   when shelves are emptiest. The second run looks at noon. The amount of hunger and the what-ifs are not affected.
 3. **Held.** Towns sold off 45 meals a head in the year before a drought, which then cost them 36.
 4. **Failed, and the wrong way round.** Barns with no limit raised hunger by 25% (95% range +6% to +49%). They helped in droughts, but
    grain became so cheap that farms shrank, and meals grown fell from 2.8 to 2.1 a head a day. Ordinary bad years then hurt more.
@@ -34,7 +35,7 @@ with no limit is no more realistic than one that sells everything.
 Without droughts, hunger fell by 47% (range -56% to -37%). So about half of it has some other cause.
 
 ## Second question: why do people go hungry in ordinary times?
-23% of the hungry had coins while the shop had food, and 54% were under 16. Two things in the rules could explain part of this.
+Many of the hungry had coins while the shop had food, and 54% were under 16. Two things in the rules could explain part of this.
 - Someone who has the price of one loaf sets off to buy it, but may only spend 80% of their purse in the shop, so they come away with
   nothing. Because they "can pay", they never borrow, lean on friends or beg either. The two rules contradict each other.
 - A hungry grown-up with an empty pantry eats at the tavern before thinking of bread for the household.

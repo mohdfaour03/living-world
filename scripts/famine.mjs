@@ -39,6 +39,8 @@ if (mode === 'run') {
   const o = { seed, variant, years, py: 0, dead: 0, when: Object.fromEntries(WHEN.map((w) => [w, zero()])), small: zero(), who: { bare: 0, poor: 0, shut: 0, child: 0 }, why: { dry: {}, calm: {} }, kids: {}, state: {}, grown: 0, exported: 0, imported: 0, droughts: [] };
   const T = new Map(), gone = new Set();
   const barn = (s) => s.businesses.reduce((a, b) => a + b.stockFood, 0);
+  // look at noon, when the shops have had their delivery and are open
+  while (R.towns[0].tick % 144 !== 72) R.step();
   for (let day = 1; day <= years * YEAR; day++) {
     for (let k = 0; k < 144; k++) {
       R.step();
