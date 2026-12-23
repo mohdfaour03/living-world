@@ -147,3 +147,35 @@ Expectations, written before the run:
 4. Towns that have shrunk by a fifth or more keep a larger share of their people in shops and taverns than towns of the same size that have not.
 
 ### What the fifth look showed
+
+| Farms on hungry days, % | Full, too poor to add a job | Full, at the limit of 10 | Vacancy, no money | Hiring | Idle and well people in town |
+|---|---|---|---|---|---|
+| Towns under 80 | 69.7 | 9.4 | 5.8 | 15.1 | 4.5 |
+| 80 to 120 | 50.1 | 38.6 | 4.5 | 6.7 | 8.2 |
+| 180 or more | 70.3 | 21.6 | 3.2 | 4.8 | 17.7 |
+
+1. **Held.** On hungry days 85% of farms in small towns cannot take anyone on, with 4 or 5 healthy people idle.
+2. **Held.** In small towns the barrier is money for 76% of farms and the limit of 10 hands for 9%.
+3. **Failed.** Farms in small towns pay 5.6 a day, more than workshops (5.0) and about the same as shops (5.8).
+4. **Held.** Towns under 80 that used to be larger keep 33% of their workers in shops and taverns, against 23% in those that did not.
+
+This is so in every size of town and on ordinary days too. Small towns suffer most because each has only two farms or so.
+
+## The change being tested: work for grain
+Branch `work-for-grain`. Someone aged 14 to 64 with no job, a thin pantry and too little money to fill it can work the land of the nearest farm
+that has room, and is paid the farm's usual wage in grain at the day's price, never more than they brought in. In English manorial accounts
+from 1270 to 1440 pay in kind, mostly grain, was the largest part of most labourers' pay
+([Claridge, Delabastita & Gibbs 2024](https://eprints.lse.ac.uk/125597/), abstract).
+
+It adds no new number. "Thin pantry" and "too little money" are the limits the shopping rule already uses, the wage and the 10 hands to a
+farm were there before, and extra hands make everyone on a crowded farm less productive, as hired hands already did.
+
+Predictions, written before the 40 worlds were run and after trying one tiny one:
+1. Starving falls by at least a quarter over all towns, and proportionally less in droughts than in ordinary times, since there is little to reap.
+2. In towns under 80 starving falls by at least a third, and the 95% range leaves out zero.
+3. Hunger theft in towns under 80 falls by at least a third.
+4. The power of all offences rises to between 0.4 and 0.8. It still fails, because nothing here makes bigger towns more criminal.
+5. The share of people with no job rises by up to 2 points, as some get by on grain for a while.
+6. With half or double the pay (`grainhalf`, `graindouble`), starving in small towns still falls. If it only falls at the going wage, it is tuning.
+
+### What the test showed
