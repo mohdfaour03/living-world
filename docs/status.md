@@ -34,12 +34,21 @@ Marks that got worse:
 - Contentment too fixed: 0.88 to 0.90 a year apart. A small move across a line.
 - Divorce through friendships (10 break-ups) and motherless children (4 deaths) rest on too few events to tell.
 
+## Were the guessed numbers tuned?
+Each number was halved and doubled, on two islands (wars) or three (couples).
+- **Repeated talk wearing off** (`NEWS`, 40): holds at 20 and at 80. Couples changed by -0.08 to +0.07 over four years.
+- **Wars:** holds when any of the four numbers is halved. Doubling the growth of a war is fine too. Doubling how readily a war
+  goes on, or how large it starts, breaks it: the deadliest fifth then take only 47-55% of the lives (60% is the mark).
+  Doubling revenge breaks it on one island of two. So the pattern needs most wars to start small and end soon. That is an
+  assumption put in by hand, not something the island explains, and the strength was first chosen with the exam's mark in view.
+
 ## Next
 1. Small towns have too much crime per head (power -0.46, real about +1.16).
-2. Check whether the fall in farmers' sons farming is real, on new seeds.
-3. Contentment barely changes from year to year.
-4. A new sealed exam by an independent examiner who does not read the rules.
-5. Speed. A 25-minute run of version 19 did not reach year 30 (29 to 47 s a year, with other tests running). Centuries are
+2. Find out why most wars start small, instead of assuming it.
+3. Check whether the fall in farmers' sons farming is real, on new seeds.
+4. Contentment barely changes from year to year.
+5. A new sealed exam by an independent examiner who does not read the rules.
+6. Speed. A 25-minute run of version 19 did not reach year 30 (29 to 47 s a year, with other tests running). Centuries are
    untested, and 100,000 years is out of reach without a much faster, coarser mode.
 
 ## Working rule
