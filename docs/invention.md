@@ -23,7 +23,8 @@ Two ways in which people do better than blind trial were then added, each with a
 - **show:** people also show each other what is merely odd, not only what they use.
 
 ## Expectations, written before the run
-40 bands of 50 people for 1,000 years, ten ways. Seen before: one band of 300 years, and one of 200 years with and without the two additions.
+40 bands of 50 people for 1,000 years, ten ways. Seen before: one band of 300 years, and one of 200 years with and without the two additions. (A first start was stopped before
+it gave results: every band would have been the same one, because its name was not turned into a number.)
 1. `blind`: at least 90% of bands find fire, cooked food, a tool on a handle and sewn clothes. Fewer than 25% find metal.
 2. `both` finds metal, and fired pots, in more bands than `blind`.
 3. With `both`, progress does not end: the second 500 years bring at least a quarter as many useful things as the first.

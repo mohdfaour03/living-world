@@ -2,7 +2,7 @@
 //   node scripts/invent.ts <kind> [bands] [years] [out.json]      then      node scripts/invent.ts report out*.json
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DEEDS, LAND, NEEDS, cost, make, type Need, type Thing } from '../src/sim/matter.ts';
-import { RNG } from '../src/sim/rng.ts';
+import { RNG, hashSeed } from '../src/sim/rng.ts';
 
 interface How { n: number; analogy: boolean; show: boolean; need: boolean; rate: number; without: string[] }
 const BASE: How = { n: 50, analogy: true, show: true, need: true, rate: 1, without: [] };
@@ -18,7 +18,7 @@ const weighted = <T>(r: RNG, v: readonly T[], w: number[]): T => { let q = r.nex
 interface Mind { age: number; knows: Map<string, Thing>; top: Record<string, number>; wins: Record<string, number>; best: Record<Need, number>; with: Partial<Record<Need, Thing>> }
 
 function band(seed: string, h: How, years: number) {
-  const r = new RNG(seed), wild = Object.values(LAND).filter((t) => !h.without.includes(t.key)), crowd = 1 + h.n / 100;
+  const r = new RNG(hashSeed(seed)), wild = Object.values(LAND).filter((t) => !h.without.includes(t.key)), crowd = 1 + h.n / 100;
   const worth = (m: Mind, n: Need, x: Thing) => (n === 'food' ? (x.kcal ? x.kcal / cost(x, m.best, crowd) : 0) : NEEDS[n](x));
   /** Takes a thing into use for whatever it does better than what one has. */
   const weigh = (m: Mind, x: Thing): Need[] => needs.filter((n) => { const v = worth(m, n, x); if (v <= m.best[n] * 1.03) return false; m.best[n] = v; m.with[n] = x; return true; });
