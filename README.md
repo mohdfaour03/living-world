@@ -1,7 +1,7 @@
-# Living Town
+# Living World
 
-An island of small towns where every person is simulated. They work, eat, fall in love, quarrel, pray, trade, steal, move away
-and go to war. Nobody scripts the history: it comes out of what people do. You watch it as pixel art in your browser.
+A world simulation in which every person is simulated. They work, eat, fall in love, quarrel, pray, trade, steal, move away, found
+towns and go to war. Nobody scripts the history: it comes out of what people do. You watch it as pixel art in your browser.
 
 ![A town by day](pictures/town-by-day.jpg)
 
@@ -24,6 +24,13 @@ size. Pass marks are written down before anything is measured, and failures are 
 
 It is not a proven model of society. On its last blind exams it fully passed 9 of 29 questions. Do not use it to predict or judge
 real people. The scores are in [docs/exam-results.md](docs/exam-results.md) and the current state is in [docs/status.md](docs/status.md).
+
+## Where it is going
+The goal is a whole world. Today it is one island of about six towns and 1,000 people, who start out as settled farmers. Still to come:
+
+- several lands and peoples, with seas between them
+- a beginning with small roaming bands, where fire, shelter and farming have to be discovered
+- histories that run for centuries and longer, which needs a much faster way of simulating quiet times
 
 ## Known problems
 - Small towns have too much crime per person, tied to famine ([what we found](docs/crime-diagnosis.md)).
