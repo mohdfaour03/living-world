@@ -16,6 +16,12 @@ const MARKS = [
   ['mind.ts', 'let bad = 0;', "(globalThis as any).tally(p, 'tries', 1); let bad = 0;", 1],
   ['mind.ts', 'if (r.chance(clamp((dark - 0.75) * 1.5 + 0.1 * Math.min(4, bad), 0, 0.8)))', "(globalThis as any).tally(p, 'odds', clamp((dark - 0.75) * 1.5 + 0.1 * Math.min(4, bad), 0, 0.8)); (globalThis as any).tally(p, 'badf', bad); if (r.chance(clamp((dark - 0.75) * 1.5 + 0.1 * Math.min(4, bad), 0, 0.8)))", 1],
   ['mind.ts', "sim.milestone(p, 'jailed', { b: b.id });", "(globalThis as any).tally(p, 'caught', 1); sim.milestone(p, 'jailed', { b: b.id });", 1],
+  // coin that enters or leaves a town
+  ['sim.ts', 'f.cash += q * exportFood;', "f.cash += q * exportFood; (globalThis as any).flow(this, 'riverfood', q * exportFood);", 1],
+  ['sim.ts', 'w.cash += (w.stockGoods - keepG) * exportGoods;', "w.cash += (w.stockGoods - keepG) * exportGoods; (globalThis as any).flow(this, 'rivergoods', (w.stockGoods - keepG) * exportGoods);", 1],
+  ['sim.ts', 'this.treasury -= q * importFood;', "this.treasury -= q * importFood; (globalThis as any).flow(this, 'imports', -q * importFood);", 1],
+  ['realm.ts', 'sim.settle(c, house);', "(globalThis as any).flow(sim, 'movers', c.money); sim.settle(c, house);", 1],
+  ['realm.ts', '      p.money = 0;', "      (globalThis as any).flow(sim, 'movers', -p.money); p.money = 0;", 1],
 ];
 const EDITS = {
   base: [],
@@ -29,7 +35,10 @@ const EDITS = {
   ],
   // friends who steal make nobody likelier to steal for the thrill of it
   nofriends: [['mind.ts', 'sim.people[oid].crimes) bad++;', 'sim.people[oid].crimes) bad += 0;', 1]],
+  // shops and taverns keep no more hands than the share of workers the rules give them when a town begins, and at least one
+  trades: [['sim.ts', 'if (!isPublic(b)) continue;', "if (!isPublic(b)) { if (b.type === 'market' || b.type === 'tavern') b.slots = Math.min(b.slots, Math.max(1, Math.ceil((JOB_SHARE.find((j) => j[0] === b.type)![1] * workingAge) / this.world.byType[b.type].length))); continue; }", 1]],
 };
+EDITS.village = [...EDITS.staff, ...EDITS.trades]; // both: a small town keeps only the shops and offices it can support
 const JOBS = ['farm', 'workshop', 'market', 'tavern', 'public'], KINDS = ['hunger', 'thrill', 'road'], BINS = [[0, 80], [80, 120], [120, 180], [180, 1e9]], YEAR = 48;
 const [mode, ...rest] = process.argv.slice(2);
 
@@ -48,6 +57,7 @@ if (mode === 'run') {
     const there = b ? b.occupants.filter((id) => id !== p.id).map((id) => sim.people[id].rels.get(p.id)?.fam ?? 0) : null;
     done.push([p, kind, there]);
   };
+  const flows = new Map(); globalThis.flow = (sim, k, n) => { const f = flows.get(sim) ?? {}; flows.set(sim, f); f[k] = (f[k] ?? 0) + n; };
   const tallies = []; globalThis.tally = (p, k, n) => { tallies.push([p, k, n]); };
   const { Realm } = await import(pathToFileURL(join(dir, 'sim', 'realm.ts')).href);
   const R = new Realm({ seed, towns, population }), T = new Map(), first = new Set(R.towns), reaped = new Map(), peak = new Map(), fought = new Map();
@@ -63,7 +73,7 @@ if (mode === 'run') {
       const y = Math.floor((day - 1) / YEAR), pop = s.living.filter((p) => p.alive).length;
       if (!pop) continue;
       const F = s.world.byType.farm;
-      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0, work: 0, idle: 0, jobs: {}, pay: {}, peak: 0, calm: {}, hungryDays: {}, tries: 0, odds: 0, badf: 0, caught: 0, would: 0, fights: 0, money: 0, adults: 0, teens: 0, both: 0, young: 0, single: 0 });
+      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0, work: 0, idle: 0, jobs: {}, pay: {}, peak: 0, calm: {}, hungryDays: {}, tries: 0, odds: 0, badf: 0, caught: 0, would: 0, fights: 0, money: 0, adults: 0, teens: 0, both: 0, young: 0, single: 0, flow: {}, hold: { people: 0, business: 0, council: 0, lenders: 0 }, t0: null, t1: 0 });
       for (const b of s.businesses) { const k = JOBS.includes(b.type) ? b.type : 'public'; e.jobs[k] = (e.jobs[k] ?? 0) + b.employees.length; e.pay[k] = (e.pay[k] ?? 0) + b.wage * b.employees.length; }
       // can someone without a job get one on a farm today? the same tests the rules use when hiring
       const top = Math.max(pop, peak.get(s) ?? 0); peak.set(s, top); e.peak += top;
@@ -80,6 +90,10 @@ if (mode === 'run') {
       e.grown += c.sum; c.sum = 0; e.soil += s.soil; e.barn += F.reduce((a, f) => a + f.stockFood, 0); e.farms += F.filter((f) => f.employees.length).length; e.hands += F.reduce((a, f) => a + f.employees.length, 0);
       e.price += s.world.byType.market[0]?.priceFood ?? 1.5; e.coin += s.treasury; if (s.famineDays > 0) e.dry++;
       e.days++; e.pop += pop;
+      const hold = { people: s.living.reduce((a, p) => a + (p.alive ? p.money : 0), 0), business: s.businesses.reduce((a, b) => a + b.cash, 0) + s.farmFund + s.craftFund, council: s.treasury, lenders: s.bank };
+      const f = flows.get(s) ?? {}; flows.delete(s); for (const k in f) e.flow[k] = (e.flow[k] ?? 0) + f[k];
+      for (const k in hold) e.hold[k] += hold[k];
+      e.t1 = Object.values(hold).reduce((a, x) => a + x, 0); e.t0 ??= e.t1;
       e.fights += s.totals.fights - (fought.get(s) ?? 0); fought.set(s, s.totals.fights);
       for (const p of s.living) if (p.alive) {
         const a = s.age(p);
@@ -150,7 +164,17 @@ if (mode === 'run') {
       console.log(`\nWHAT IF: ${v} against base, same seeds, 95% range`);
       vs('% starving, towns under 80', starve(BINS[0])); vs('% starving, towns of 180 and over', starve(BINS[3])); vs('% starving, all towns', starve([0, 1e9]));
       vs('hunger theft per 100 a year, under 80', (A) => rate(A, BINS[0], 'hunger'), 1); vs('hunger theft per 100 a year, 180 and over', (A) => rate(A, BINS[3], 'hunger'), 1);
+      const few = (k, d) => (A) => { const S = inBin(A, BINS[0]); return k(S) / d(S); }, hands = (S) => S.reduce((a, e) => a + (e.jobs.farm ?? 0), 0);
+      vs('% of 16 to 64 on farms, under 80', few((S) => 100 * hands(S), (S) => sum(S, 'work')), 1); vs('% of 16 to 64 with no job, under 80', few((S) => 100 * sum(S, 'idle'), (S) => sum(S, 'work')), 1);
+      vs('meals grown a head a day, under 80', few((S) => sum(S, 'grown'), (S) => sum(S, 'pop')));
+      if (E[0].hold) vs('coin per grown-up, under 80', few((S) => sum(S, 'money'), (S) => sum(S, 'adults')), 0);
       vs('thrill theft per 100 a year, all towns', (A) => rate(A, [0, 1e9], 'thrill'), 1); vs('power of thrill theft', slope(['thrill'])); vs('power of all offences', slope(KINDS)); vs('people on the island', (A) => A.reduce((a, w) => a + w.towns.flat().reduce((x, e) => x + e.pop / e.days, 0), 0) / A.length / (A[0].years - 2), 0);
+    }
+    if (E[0].hold) for (const v of Object.keys(EDITS)) {
+      const V = ALL.filter((w) => w.variant === v); if (!V.length) continue;
+      const fl = (k) => (S) => ((YEAR * S.reduce((a, e) => a + (e.flow[k] ?? 0), 0)) / sum(S, 'pop')).toFixed(1), ho = (k) => (S) => (S.reduce((a, e) => a + e.hold[k], 0) / sum(S, 'pop')).toFixed(0), net = (S) => (YEAR * S.reduce((a, e) => a + e.t1 - e.t0, 0)) / sum(S, 'pop');
+      table(`WHERE COIN COMES FROM, ${v}, coin a head a year`, [['food down river', fl('riverfood')], ['goods down river', fl('rivergoods')], ['grain bought in', fl('imports')], ['people moving', fl('movers')], ['trade and other', (S) => (net(S) - ['riverfood', 'rivergoods', 'imports', 'movers'].reduce((a, k) => a + +fl(k)(S), 0)).toFixed(1)], ['change in all coin', (S) => net(S).toFixed(1)]], BINS.map((b) => [name(b), inBin(V, b)]));
+      table(`WHO HOLDS IT, ${v}, coin a head`, ['people', 'business', 'council', 'lenders'].map((k) => [k, ho(k)]), BINS.map((b) => [name(b), inBin(V, b)]));
     }
     if (E[0].tries !== undefined) {
       const pct = (a, b, d = 1) => (S) => ((100 * sum(S, a)) / sum(S, b)).toFixed(d), q = (a, b, d, k = 1) => (S) => ((k * sum(S, a)) / sum(S, b)).toFixed(d), wage = (S) => S.reduce((a, e) => a + Object.values(e.pay).reduce((x, y) => x + y, 0), 0) / S.reduce((a, e) => a + Object.values(e.jobs).reduce((x, y) => x + y, 0), 0);

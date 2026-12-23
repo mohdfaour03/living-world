@@ -436,3 +436,41 @@ weigh nothing are still wrong about people, and worth putting right for that rea
 **The next lead: small towns are poor.** They have 2.8 times the hunger of the biggest towns but 7.7 times the hunger theft, so a hungry person
 there steals nearly three times as often. They also hold less than half the coin per grown-up. Someone hungry steals only when they cannot pay
 and nobody lends, gives or helps, and in a poor town fewer people can. That is a guess to be tested.
+
+## Tenth look: why are small towns poor?
+First, what the 160 worlds of the ninth look already say.
+
+**Coin builds up with time and with size.** With the rest held still, coin per grown-up goes with town size (power 0.76, range 0.66 to 0.85), with
+better land (0.43, 0.31 to 0.54) and with ten more years (0.45 in logs, 0.40 to 0.48).
+
+**In poorer towns the hungry do steal more often.** Hunger thefts per hungry person go with coin per grown-up (power -0.35, range -0.44 to
+-0.26) far more than with size itself (-0.15, -0.27 to -0.03). This is a link, not yet a cause.
+
+**The gap in food is a gap in farm hands, not in land.** Towns under 80 grow 2.21 meals a head a day, those of 180 or more 3.12.
+
+| Part of the gap | Under 80 | 180 or more | Share of the gap |
+|---|---|---|---|
+| Of people of working age, on farms | 35% | 49% | 101% (92 to 113) |
+| People of working age | 60% | 58% | -9% (-12 to -7) |
+| Land and soil under their hands | 0.58 | 0.54 | -23% (-34 to -14) |
+| Grown by a hand on like land | 18.1 | 20.2 | 31% (25 to 37) |
+
+An average town under 80 has 60 people and about 36 of working age. Shops take 4.6 of them, taverns 4.2 and public posts 5.9, which leaves 12.6 on
+farms. **This is wrong about villages, whatever the exam says.** Farming took about 43% to 47% of men in England around 1700
+([Cambridge Group](https://www.campop.geog.cam.ac.uk/blog/2024/12/12/agriculture/)), towns included, so more than that in villages.
+Here villages farm less than towns do. Every town gets a shop, a tavern, a school, a clinic and a town hall, planned for at least 110 people, with
+two public posts each at least, and the number of posts in a shop or tavern never falls.
+
+`scripts/crime.mjs` now keeps a ledger of the coin that enters and leaves each town. Two what-ifs: `trades` holds shops and taverns to the share of
+workers the rules give them when a town begins (10% and 8%), and `village` adds `staff` from the fourth look (no minimum of two public posts).
+
+Expectations, written before 160 new worlds and after one world of three small towns, where the freed hands ended up without work:
+1. Selling food down the river is the largest source of coin in towns of every size, and towns under 80 take in at least a third less coin a head
+   from the river than towns of 180 or more.
+2. With `village` the share of working people on farms in towns under 80 rises by at least 3 points. If they mostly end up jobless instead, the
+   barrier is that farms cannot hire, not that shops and offices hold them.
+3. Food grown a head there rises by at least 10%.
+4. Hunger there falls by at least 15%, and the 95% range leaves out zero.
+5. Hunger theft there falls by at least 20%, and the 95% range leaves out zero.
+
+### What the tenth look showed
