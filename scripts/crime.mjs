@@ -27,18 +27,19 @@ const EDITS = {
   base: [],
   // as it was up to version 20: nobody shops with less than the price of three loaves, unless hungry themselves
   threeloaves: [['mind.ts', ' || (home.food < 1 && p.money * 0.8 >= market!.priceFood)', '', 1]],
-  // school, clinic and town hall are staffed in proportion to the town, with no minimum of two each
-  staff: [
-    ['sim.ts', 'b.slots = Math.max(2, Math.ceil((share * workingAge) / this.world.byType[b.type].length));', 'b.slots = Math.round((share * workingAge) / this.world.byType[b.type].length);', 1],
-    ['sim.ts', 'const per = Math.max(2, Math.ceil((share * lean * A) / list.length));', 'const per = isPublic(list[0]) ? Math.round((share * lean * A) / list.length) : Math.max(2, Math.ceil((share * lean * A) / list.length));', 1],
-    ['sim.ts', 'const fill = Math.max(1, Math.round(per * 0.88));', 'const fill = isPublic(b) ? Math.round(per * 0.88) : Math.max(1, Math.round(per * 0.88));', 1],
+  // as it was up to version 21: two posts at least in every school, clinic and town hall, and shops and taverns never lose one
+  fullposts: [
+    ['sim.ts', 'b.slots = Math.min(b.slots, Math.max(1, Math.ceil(need)));', '', 1],
+    ['sim.ts', 'b.slots = Math.round(need);', 'b.slots = Math.max(2, Math.ceil(need));', 1],
+    ['sim.ts', 'const per = pub ? Math.round(need) : Math.max(2, Math.ceil(need));', 'const per = Math.max(2, Math.ceil(need));', 1],
+    ['sim.ts', 'Math.max(pub ? 0 : 1, Math.round(per * 0.88))', 'Math.max(1, Math.round(per * 0.88))', 1],
   ],
+  // the share of workers these posts may take, halved and doubled
+  halfposts: [['sim.ts', 'const need = (JOB_SHARE.find((j) => j[0] === b.type)![1] * workingAge)', 'const need = (0.5 * JOB_SHARE.find((j) => j[0] === b.type)![1] * workingAge)', 1]],
+  doubleposts: [['sim.ts', 'const need = (JOB_SHARE.find((j) => j[0] === b.type)![1] * workingAge)', 'const need = (2 * JOB_SHARE.find((j) => j[0] === b.type)![1] * workingAge)', 1]],
   // friends who steal make nobody likelier to steal for the thrill of it
   nofriends: [['mind.ts', 'sim.people[oid].crimes) bad++;', 'sim.people[oid].crimes) bad += 0;', 1]],
-  // shops and taverns keep no more hands than the share of workers the rules give them when a town begins, and at least one
-  trades: [['sim.ts', 'if (!isPublic(b)) continue;', "if (!isPublic(b)) { if (b.type === 'market' || b.type === 'tavern') b.slots = Math.min(b.slots, Math.max(1, Math.ceil((JOB_SHARE.find((j) => j[0] === b.type)![1] * workingAge) / this.world.byType[b.type].length))); continue; }", 1]],
 };
-EDITS.village = [...EDITS.staff, ...EDITS.trades]; // both: a small town keeps only the shops and offices it can support
 const JOBS = ['farm', 'workshop', 'market', 'tavern', 'public'], KINDS = ['hunger', 'thrill', 'road'], BINS = [[0, 80], [80, 120], [120, 180], [180, 1e9]], YEAR = 48;
 const [mode, ...rest] = process.argv.slice(2);
 

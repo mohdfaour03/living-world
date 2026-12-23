@@ -576,12 +576,14 @@ export class Simulation {
       if (!list.length) continue;
       // a town that has fed itself for generations starts with enough hands on the land it has
       const lean = opts.land !== undefined ? (type === 'farm' ? 1.35 : type === 'workshop' ? 0.78 : 1) : 1;
-      const per = Math.max(2, Math.ceil((share * lean * A) / list.length));
+      const pub = isPublic(list[0]);
+      const need = (share * lean * A) / list.length;
+      const per = pub ? Math.round(need) : Math.max(2, Math.ceil(need));
       for (const b of list) {
         b.slots = per;
         b.wage = BASE_WAGE[type]!;
         if (!isPublic(b)) b.cash = per * b.wage * 10;
-        const fill = Math.max(1, Math.round(per * 0.88));
+        const fill = Math.max(pub ? 0 : 1, Math.round(per * 0.88));
         for (let i = 0; i < fill && pool.length; i++) {
           const p = pool.pop()!;
           if (type === 'school' || type === 'clinic') p.edu = Math.max(p.edu, r.range(0.6, 0.95));
@@ -1008,10 +1010,15 @@ export class Simulation {
       if (d >= 16 * DAYS_PER_YEAR && d < 65 * DAYS_PER_YEAR) workingAge++;
     }
     for (const b of this.businesses) {
-      if (!isPublic(b)) continue;
-      // public services grow with the town they serve
-      const share = JOB_SHARE.find((j) => j[0] === b.type)![1];
-      b.slots = Math.max(2, Math.ceil((share * workingAge) / this.world.byType[b.type].length));
+      // Shops, taverns and public services need hands in proportion to the people they serve. One more there serves nobody new, while
+      // one more on a farm grows food. So a village keeps a single teacher or shopkeeper where a town keeps several.
+      if (b.type === 'farm' || b.type === 'workshop') continue;
+      const need = (JOB_SHARE.find((j) => j[0] === b.type)![1] * workingAge) / this.world.byType[b.type].length;
+      if (!isPublic(b)) {
+        b.slots = Math.min(b.slots, Math.max(1, Math.ceil(need))); // whoever is there stays until they leave
+        continue;
+      }
+      b.slots = Math.round(need);
       if (this.treasury < publicBill * 5) b.wage = Math.max(6, b.wage * 0.97);
       else if (this.treasury > pop * 25) b.wage = Math.min(24, b.wage * 1.01);
     }
