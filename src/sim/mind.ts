@@ -2,6 +2,7 @@ import type { Simulation } from './sim.ts';
 import { TILE_COST } from './world.ts';
 import { DAYS_PER_YEAR, TICKS_PER_DAY, type ActKind, type BType, type Building, type Person } from './types.ts';
 import { knowHow } from './arts.ts';
+import { CARE, feed } from './care.ts';
 import { clamp, hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
 import { maybeInteract } from './social.ts';
@@ -83,7 +84,7 @@ export function updatePerson(sim: Simulation, p: Person) {
   p.pry = p.ry;
   const a = p.act;
   const asleep = a.kind === 'sleep' && a.arrived;
-  p.hunger -= (asleep ? 0.0045 : 0.0072) * p.mods.appetite;
+  p.hunger -= (asleep ? 0.0045 : 0.0072) * p.mods.appetite * (1 + (p.nurse ?? 0));
   if (p.hunger < 0) p.hunger = 0;
   if (!asleep) {
     p.energy -= 0.0098;
@@ -582,7 +583,8 @@ export function decide(sim: Simulation, p: Person) {
   const night = hour >= 21.4 + late || hour < 5.5 + Math.max(0, late * 0.6);
 
   if (age < 5) {
-    if (p.hunger < 0.6 && home && home.food >= 0.5) {
+    if (CARE.milk) feed(sim, p, home, age);
+    else if (p.hunger < 0.6 && home && home.food >= 0.5) {
       home.food -= 0.5;
       p.hunger = Math.min(1, p.hunger + 0.55);
     }
