@@ -360,3 +360,36 @@ Decided in advance: the rule is adopted if 1, 2 and 4 hold.
 - Food within reach is still the largest group of the hungry in ordinary times who have not eaten since: 0.74 per 1000 people a day, down
   from 1.24. Next come homes where everyone fit to work has a job and still cannot pay (0.29, down from 0.43).
 - Nothing makes bigger towns more criminal. Without hunger theft the power would be 0.79, still short of 1.03.
+
+## Ninth look: why do bigger towns not have more crime a head?
+
+**First, should they, at this size?** Not known. Across cities theft grows faster than population in 9 of 11 countries, and in step with it in
+Canada and South Africa ([Oliveira 2021](https://arxiv.org/html/2012.15368v2)). One study of American cities puts property crime at a power of
+1.085 and violent crime at 1.22 ([Chang, Kim & Jeon 2019](https://www.mdpi.com/2071-1050/11/11/3111)), for places of more than 50,000 people.
+We found nothing on places under 1,000. The towns here have 50 to 300 people, so the exam's mark (1.03 to 1.45) stretches a pattern of cities down
+to villages. The exam stays as it is, but **its mark is not a goal**, and no rule will be given a strength in order to reach it.
+
+**What makes cities more criminal?** For the United States, higher rewards explain about 27% of the difference, a lower chance of being caught or
+recognised at most 20%, and who lives there, their company and their families 45% to 60%
+([Glaeser & Sacerdote 1999](https://www.nber.org/papers/w5430), abstract).
+
+**What the rules here say about theft** (`mind.ts`):
+- Every theft takes five loaves, whatever the town and whatever is in the shop beyond that.
+- The chance of being caught is 20% and rises by 4 points for each person present, up to 60%. Whether they know the thief makes no difference.
+- Neither matters to the thief. The decision looks at character, age, hunger and friends who steal, never at what there is to gain or to lose.
+- Only theft and robbery on the road count as offences. A fight does not, though it would in the studies of cities.
+
+`scripts/crime.mjs` now measures reward, risk, company and make-up by town size, and splits thrill theft into the share of people who would,
+how often they are tempted, and the odds that they give in. `nofriends` is a what-if in which friends who steal make nobody likelier to.
+On one small world all 240 older measures came out the same with the new ones added, so watching changes nothing.
+
+Expectations, written before 160 new worlds and after one small world of three towns:
+1. **Reward is flat.** A theft is worth the same number of days' pay, within 10%, in towns under 80 and of 180 or more.
+2. **Risk runs the wrong way.** The share of thieves caught rises with town size, and the 95% range leaves out zero.
+3. **Company matters.** Without friends' influence thrill theft falls by at least a quarter, and its power falls by at least 0.1.
+4. **Make-up is flat.** The share who would steal for the thrill has a tilt between -0.1 and +0.1.
+5. **Fights a head grow with town size,** and the range leaves out zero.
+
+Decided in advance: a rule is changed only where it is wrong about people whatever the exam says, and its numbers must come from evidence.
+
+### What the ninth look showed

@@ -12,6 +12,10 @@ const MARKS = [
   ['mind.ts', "consider('steal', 2);", "{ (p as any).motive = 'thrill'; consider('steal', 2); }", 1],
   ['mind.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, (p as any).motive, sim, b);", 1],
   ['realm.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, 'road');", 2],
+  ['mind.ts', 'let eatOut = false;', '(p as any).dark = dark; (p as any).nerve = nerve; let eatOut = false;', 1],
+  ['mind.ts', 'let bad = 0;', "(globalThis as any).tally(p, 'tries', 1); let bad = 0;", 1],
+  ['mind.ts', 'if (r.chance(clamp((dark - 0.75) * 1.5 + 0.1 * Math.min(4, bad), 0, 0.8)))', "(globalThis as any).tally(p, 'odds', clamp((dark - 0.75) * 1.5 + 0.1 * Math.min(4, bad), 0, 0.8)); (globalThis as any).tally(p, 'badf', bad); if (r.chance(clamp((dark - 0.75) * 1.5 + 0.1 * Math.min(4, bad), 0, 0.8)))", 1],
+  ['mind.ts', "sim.milestone(p, 'jailed', { b: b.id });", "(globalThis as any).tally(p, 'caught', 1); sim.milestone(p, 'jailed', { b: b.id });", 1],
 ];
 const EDITS = {
   base: [],
@@ -23,6 +27,8 @@ const EDITS = {
     ['sim.ts', 'const per = Math.max(2, Math.ceil((share * lean * A) / list.length));', 'const per = isPublic(list[0]) ? Math.round((share * lean * A) / list.length) : Math.max(2, Math.ceil((share * lean * A) / list.length));', 1],
     ['sim.ts', 'const fill = Math.max(1, Math.round(per * 0.88));', 'const fill = isPublic(b) ? Math.round(per * 0.88) : Math.max(1, Math.round(per * 0.88));', 1],
   ],
+  // friends who steal make nobody likelier to steal for the thrill of it
+  nofriends: [['mind.ts', 'sim.people[oid].crimes) bad++;', 'sim.people[oid].crimes) bad += 0;', 1]],
 };
 const JOBS = ['farm', 'workshop', 'market', 'tavern', 'public'], KINDS = ['hunger', 'thrill', 'road'], BINS = [[0, 80], [80, 120], [120, 180], [180, 1e9]], YEAR = 48;
 const [mode, ...rest] = process.argv.slice(2);
@@ -42,8 +48,9 @@ if (mode === 'run') {
     const there = b ? b.occupants.filter((id) => id !== p.id).map((id) => sim.people[id].rels.get(p.id)?.fam ?? 0) : null;
     done.push([p, kind, there]);
   };
+  const tallies = []; globalThis.tally = (p, k, n) => { tallies.push([p, k, n]); };
   const { Realm } = await import(pathToFileURL(join(dir, 'sim', 'realm.ts')).href);
-  const R = new Realm({ seed, towns, population }), T = new Map(), first = new Set(R.towns), reaped = new Map(), peak = new Map();
+  const R = new Realm({ seed, towns, population }), T = new Map(), first = new Set(R.towns), reaped = new Map(), peak = new Map(), fought = new Map();
   for (let day = 1; day <= years * YEAR; day++) {
     for (let k = 0; k < 144; k++) {
       R.step();
@@ -56,7 +63,7 @@ if (mode === 'run') {
       const y = Math.floor((day - 1) / YEAR), pop = s.living.filter((p) => p.alive).length;
       if (!pop) continue;
       const F = s.world.byType.farm;
-      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0, work: 0, idle: 0, jobs: {}, pay: {}, peak: 0, calm: {}, hungryDays: {} });
+      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0, work: 0, idle: 0, jobs: {}, pay: {}, peak: 0, calm: {}, hungryDays: {}, tries: 0, odds: 0, badf: 0, caught: 0, would: 0, fights: 0, money: 0, adults: 0, teens: 0, both: 0, young: 0, single: 0 });
       for (const b of s.businesses) { const k = JOBS.includes(b.type) ? b.type : 'public'; e.jobs[k] = (e.jobs[k] ?? 0) + b.employees.length; e.pay[k] = (e.pay[k] ?? 0) + b.wage * b.employees.length; }
       // can someone without a job get one on a farm today? the same tests the rules use when hiring
       const top = Math.max(pop, peak.get(s) ?? 0); peak.set(s, top); e.peak += top;
@@ -73,8 +80,17 @@ if (mode === 'run') {
       e.grown += c.sum; c.sum = 0; e.soil += s.soil; e.barn += F.reduce((a, f) => a + f.stockFood, 0); e.farms += F.filter((f) => f.employees.length).length; e.hands += F.reduce((a, f) => a + f.employees.length, 0);
       e.price += s.world.byType.market[0]?.priceFood ?? 1.5; e.coin += s.treasury; if (s.famineDays > 0) e.dry++;
       e.days++; e.pop += pop;
+      e.fights += s.totals.fights - (fought.get(s) ?? 0); fought.set(s, s.totals.fights);
+      for (const p of s.living) if (p.alive) {
+        const a = s.age(p);
+        if (p.nerve > 0.05 && p.dark > 0.75) e.would++; // someone who would steal for the thrill, as the rules had it when they last decided anything
+        if (a >= 16) { e.adults++; e.money += p.money; }
+        if (a >= 12 && a < 18) { e.teens++; if (p.parents.length === 2 && p.parents.every((id) => s.people[id].alive && s.people[id].homeId === p.homeId)) e.both++; }
+        if (a >= 18 && a < 35) { e.young++; if (!p.married) e.single++; }
+      }
       for (const p of s.living) if (p.alive) { if (p.starving) e.hungry++; const a = s.age(p); if (a >= 12 && a < 27) e.youth++; }
     }
+    for (const [p, k, n] of tallies.splice(0)) { const s = at.get(p); if (s) T.get(s).at(-1)[k] += n; }
     for (const [p, kind, there] of done.splice(0)) {
       const s = at.get(p); if (!s) continue;
       const e = T.get(s).at(-1); e[kind]++;
@@ -134,7 +150,19 @@ if (mode === 'run') {
       console.log(`\nWHAT IF: ${v} against base, same seeds, 95% range`);
       vs('% starving, towns under 80', starve(BINS[0])); vs('% starving, towns of 180 and over', starve(BINS[3])); vs('% starving, all towns', starve([0, 1e9]));
       vs('hunger theft per 100 a year, under 80', (A) => rate(A, BINS[0], 'hunger'), 1); vs('hunger theft per 100 a year, 180 and over', (A) => rate(A, BINS[3], 'hunger'), 1);
-      vs('power of all offences', slope(KINDS)); vs('people on the island', (A) => A.reduce((a, w) => a + w.towns.flat().reduce((x, e) => x + e.pop / e.days, 0), 0) / A.length / (A[0].years - 2), 0);
+      vs('thrill theft per 100 a year, all towns', (A) => rate(A, [0, 1e9], 'thrill'), 1); vs('power of thrill theft', slope(['thrill'])); vs('power of all offences', slope(KINDS)); vs('people on the island', (A) => A.reduce((a, w) => a + w.towns.flat().reduce((x, e) => x + e.pop / e.days, 0), 0) / A.length / (A[0].years - 2), 0);
+    }
+    if (E[0].tries !== undefined) {
+      const pct = (a, b, d = 1) => (S) => ((100 * sum(S, a)) / sum(S, b)).toFixed(d), q = (a, b, d, k = 1) => (S) => ((k * sum(S, a)) / sum(S, b)).toFixed(d), wage = (S) => S.reduce((a, e) => a + Object.values(e.pay).reduce((x, y) => x + y, 0), 0) / S.reduce((a, e) => a + Object.values(e.jobs).reduce((x, y) => x + y, 0), 0);
+      table('WHAT COULD MAKE BIGGER TOWNS MORE CRIMINAL? reward and risk', [["loot, days' pay", (S) => ((5 * sum(S, 'price')) / sum(S, 'days') / wage(S)).toFixed(2)], ['coin per grown-up', q('money', 'adults', 0)], ['people in the shop', q('there', 'seen', 1)], ['% caught', pct('caught', 'seen')], ['fights per 100', q('fights', 'pop', 2, 100 * YEAR)]], BINS.map((b) => [name(b), inBin(W, b)]));
+      table('company and make-up', [['% would steal', pct('would', 'pop', 2)], ['tempted, a year', q('tries', 'would', 2, YEAR)], ['odds %', pct('odds', 'tries')], ['friends who stole', q('badf', 'tries', 2)], ['% teens, both at home', pct('both', 'teens')], ['% single, 18 to 34', pct('single', 'young')]], BINS.map((b) => [name(b), inBin(W, b)]));
+      // thrill thefts a head = share who would x times tempted x odds x carried out: how much does each change with town size?
+      const tilt = (a, b) => (A) => {
+        const P = A.flatMap((w) => w.towns).filter((t) => t.length >= 8).map((t) => [mean(t.map((e) => Math.log(e.pop / e.days))), Math.log((sum(t, a) + 0.5) / (sum(t, b) + 0.5))]), mx = mean(P.map((p) => p[0])), my = mean(P.map((p) => p[1]));
+        return P.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / P.reduce((a, p) => a + (p[0] - mx) ** 2, 0);
+      };
+      console.log('\nTILT with town size (0 means the same in every size, 0.16 is what serious crime a head shows between modern US cities), with 95% range');
+      for (const [l, a, b] of [['thrill theft a head', 'thrill', 'pop'], ['  share who would', 'would', 'pop'], ['  times tempted', 'tries', 'would'], ['  odds', 'odds', 'tries'], ['  carried out', 'thrill', 'odds'], ['friends who stole', 'badf', 'tries'], ['people in the shop', 'there', 'seen'], ['share caught', 'caught', 'seen'], ['coin per grown-up', 'money', 'adults'], ['fights a head', 'fights', 'pop']]) console.log(`  ${l.padEnd(22)} ${range(tilt(a, b))}`);
     }
     if (E[0].calm) {
       for (const [label, key] of [['HUNGRY DAYS (2% or more of the town starving)', 'hungryDays'], ['OTHER DAYS', 'calm']]) {
