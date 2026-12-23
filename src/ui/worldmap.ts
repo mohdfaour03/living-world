@@ -336,7 +336,7 @@ export class WorldMap {
         continue;
       }
       const shell = lost || (house && !b.residents.length && wear > 0.8);
-      g.rect(x - 1, y + 1, w, 2, WALLS[lost ? 3 : wear > 0.55 ? 1 : 0]);
+      g.rect(x - 1, y + 1, w, 2, WALLS[lost ? 3 : wear > 0.55 || (house && !b.residents.length) ? 1 : 0]);
       g.set(x + w - 2, y + 1, WALLS[lost ? 3 : 1]); g.set(x + w - 2, y + 2, WALLS[lost ? 3 : 1]);
       const top = b.type === 'farm' ? [ink('#a8483a'), ink('#712f2b')] : house ? TOPS[b.made ?? Math.floor(hash2(b.id, 4) * 3)] : TOPS[1];
       g.rect(x - 1, y - 2, w, 3, top[0]);

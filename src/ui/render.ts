@@ -282,12 +282,16 @@ export class Renderer {
   }
 
   /** Under a roof that is on, and so out of sight. */
+  /** Whoever clicks on a house wants to see inside, unless it is being built: then the building is the thing to see. */
+  private lookIn(b: Building): boolean {
+    return b === this.selectedBuilding && (!b.work || b.work.is === 'mend');
+  }
   private hidden(p: Person): boolean {
     if (p === this.selected || p.inside < 0) return false;
     const b = this.sim.world.buildings[p.inside];
     if (b.type === 'park' || b.type === 'plaza' || b.type === 'market') return false;
     if (this.siteOf(p) || (b.type === 'farm' && b.field && p.act.kind === 'work')) return false; // out in the open
-    return this.cam.zoom < ROOFS_OFF || (!!b.work && b !== this.selectedBuilding); // the roof stays on where they are building
+    return this.cam.zoom < ROOFS_OFF || (!!b.work && !this.lookIn(b));
   }
 
   /** How somebody at work holds themselves: a hoe in the field, a hammer on the scaffold, a plank on the way there. */
@@ -405,7 +409,7 @@ export class Renderer {
     for (const b of W.buildings) {
       if (b.type === 'park' || b.type === 'plaza' || b.gone || b.ruin || b.work?.is === 'new' || !seen(b.x * S + 24, b.y * S + 24, 60)) continue;
       const empty = b.type === 'house' ? !b.residents.length : !!b.closed;
-      if (open && b.type !== 'market' && (b === this.selectedBuilding || (!b.work && b.occupants.some((id) => !(b.type === 'farm' && b.field && sim.people[id].act.kind === 'work'))))) {
+      if (open && b.type !== 'market' && (this.lookIn(b) || (!b.work && b.occupants.some((id) => !(b.type === 'farm' && b.field && sim.people[id].act.kind === 'work'))))) {
         const rk = `${b.id}/${b.residents.length}/${b.made ?? ''}`;
         let room = this.rooms.get(rk);
         if (!room) this.rooms.set(rk, (room = paintRoom(b)));
