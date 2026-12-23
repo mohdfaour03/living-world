@@ -67,7 +67,7 @@ function packTown(sim: Simulation) {
       moodByHour: Array.from(sim.obs.moodByHour),
       moodHours: Array.from(sim.obs.moodHours),
     },
-    world: { tiles: Array.from(sim.world.tiles), buildings: sim.world.buildings },
+    world: { tiles: Array.from(sim.world.tiles), buildings: sim.world.buildings, full: sim.world.full, noField: sim.world.noField },
     // the hour-by-hour journals of the dead are dropped to keep files small; their life stories stay
     people: sim.people.map((p) => ({ ...p, rels: [...p.rels], journal: p.alive ? p.journal.slice(-JOURNAL) : [] })),
     living: sim.living.map((p) => p.id),
@@ -148,8 +148,11 @@ function unpackTown(sim: Simulation, d: any) {
   for (const k of Object.keys(w.byType) as (keyof typeof w.byType)[]) w.byType[k].length = 0;
   for (const b of d.world.buildings as Building[]) {
     w.buildings.push(b);
-    if (b.type === 'house' ? standing(b) : !b.closed) w.byType[b.type].push(b);
+    if (standing(b)) w.byType[b.type].push(b);
   }
+  w.full = d.world.full ?? false;
+  w.noField = d.world.noField ?? false;
+  w.relist();
   w.reset();
   sim.people = (d.people as (Omit<Person, 'rels'> & { rels: [number, Rel][] })[]).map((p) => ({ ...sinceThen(p), rels: new Map(p.rels) }));
   sim.living = (d.living as number[]).map((id) => sim.people[id]);

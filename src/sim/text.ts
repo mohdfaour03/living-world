@@ -201,6 +201,8 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'evicted': return `Was put out of ${b} by ${o} for unpaid rent.`;
     case 'bought_home': return 'Bought the house they live in.';
     case 'built_house': return `Paid for a new house to let: ${b}.`;
+    case 'raised_house': return 'Finished building a house with their own hands.';
+    case 'built_home': return 'Moved into a new house, built to order.';
     case 'inherited_business': return `Took over ${b} from ${o}.`;
     case 'inherit_property': return `Inherited ${e.n === 1 ? 'a house' : `${e.n} houses`} from ${o}.`;
     case 'bankrupt': return 'Could not pay their debts and was declared bankrupt.';
@@ -252,6 +254,8 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'begun': return e.o !== undefined ? `Work began on a house for ${o}.` : 'The town had work begin on a new house.';
     case 'rebuilt': return e.o !== undefined ? `${o} had ${b} built anew.` : `The town had ${b} built anew.`;
     case 'fell': return e.n ? `${b} is past living in. ${e.n === 1 ? 'The one person' : `The ${e.n} people`} inside had to get out.` : `${b}, long empty, fell in.`;
+    case 'raised': return `${o} moved into a house of their own: ${b}.`;
+    case 'opened': return `${b} is up and open.`;
     case 'closed': return `${b} closed down.`;
     case 'new_business': return `${o} founded ${b}.`;
     case 'outbreak': return e.n ? `An unseen hand loosed ${s} on the town.` : `Cases of ${s} have appeared.`;

@@ -1,31 +1,50 @@
-// Things that have to be made. A house does not appear because somebody paid: hands put it up day by day, out of what
+// Things that have to be made. A building does not appear because somebody paid: hands put it up day by day, out of what
 // workshops made, as well as those hands know how. After that it wears, and stands only as long as somebody sees to it.
-// What people do here is written down as rules: an owner mends when they can pay, a builder builds the best they know.
-// What is not written anywhere is how good a town's houses are, how many stand empty, or when the better kinds arrive.
-import type { Simulation } from './sim.ts';
+// What people do here is written down as rules: an owner mends when they can pay, a builder builds the best they know, a
+// family without a roof looks for an empty house, then for kin with room, then for a plot. What is not written anywhere is
+// how good a town's houses are, how many stand empty, how big the town gets, or when the better kinds arrive.
+import { isPublic, type Simulation } from './sim.ts';
 import type { Building, Person } from './types.ts';
 import { hash2 } from './rng.ts';
 import { TILE } from './world.ts';
 import { remember } from './psyche.ts';
 
-/** Switches. With all of them off the world is the one it was before this file, byte for byte. */
-export const WORKS = { build: true, wear: true, life: 1, days: 1 };
+/**
+ * Switches. With all of them off the world is the one it was before this file, byte for byte.
+ * build: houses are put up by hands. wear: they age, are mended, and fall in. need: houses go up because somebody needs
+ * one, and those who cannot pay a builder build for themselves. lanes: a lane is trodden further out when the lots run out.
+ * land: settlers arrive at pegged-out ground and not at a finished town. shops: farms, workshops and public buildings are
+ * built, wear and are mended as houses are.
+ * `shops` stays off until mind.ts asks labour() what an hour of work went into: until then a crew sent to mend a barn would
+ * grow corn there instead.
+ */
+export const WORKS = { build: true, wear: true, need: true, lanes: true, land: true, shops: false, life: 1, days: 1 };
 
 const YEAR = 48;
 const JOINTS = 10, KILN = 11; // what framing a house and burning brick call for, in arts.ts
 /**
- * By kind of house: days of work and goods to put one up, years from sound to unfit if nobody lifts a hand, and years
- * until the frame itself is done for and only building anew will help. A framed house of three bays cost a tenant about
- * £3 in the 1400s (Dyer 1986), some 180 days of a labourer's pay, or seven tenths of a working year, which here has 40 days.
+ * By kind of building: days of work and goods to put up a house of it, years from sound to unfit if nobody lifts a hand,
+ * and years until the frame itself is done for and only building anew will help.
+ * Cost. A new three-bay house came to £3 or £4 with the timber, and £3 was close to a carpenter's earnings for a year in
+ * about 1400 (Dyer 1986): here 40 working days, which is what kind 1 costs in wages and goods together. The cheapest
+ * cottages, at 10 to 30 shillings, were a sixth to a half of that: kind 0. No figure was found for brick: a guess.
+ * Life. A cheap house of posts set in the ground lasted some ten years unrepaired and about 25 on average (Moser et al.
+ * 2003; rebuilt ones 15 to 35, Mytum & Meek 2020). On stone footings about 70, or a century and more (Dyer 1986). Thatch
+ * is good for anything from 8 to 30 years, and the walls do not outlive it. Brick is a guess: nothing was found but that
+ * some stand for centuries, and that empty houses of stone and mud brick are gone in 50 to 70 years.
  */
 export const KINDS = [
   { name: 'posts in the ground, daub and thatch', days: 8, goods: 2, bare: 10, frame: 25 },
-  { name: 'a timber frame on stone footings', days: 15, goods: 9, bare: 20, frame: 150 },
-  { name: 'brick under tiles', days: 26, goods: 20, bare: 35, frame: 300 },
+  { name: 'a timber frame on stone footings', days: 20, goods: 12, bare: 20, frame: 100 },
+  { name: 'brick under tiles', days: 35, goods: 27, bare: 35, frame: 300 },
 ];
 const kind = (b: Building) => KINDS[b.made ?? 1];
-const MARGIN = 1.25; // what a master asks above the wages, for tools, carting and risk
+/** Everything but a house costs by the ground it covers, against an ordinary house of three tiles by two. */
+const bulk = (b: Building) => (b.type === 'house' ? 1 : (b.w * b.h) / 6);
+const MARGIN = 1.25; // what a master asks above the wages, for tools, carting and risk (a guess)
 const CREW = 3;
+/** Repairs came in two sizes: a few shillings on a £3 house for a worn roof, and two thirds of its price or more for one left to itself (Dyer 1986). */
+const bill = (wear: number) => wear * (0.3 + 0.5 * wear);
 
 export interface Work {
   is: 'new' | 'mend' | 'again';
@@ -36,9 +55,12 @@ export interface Work {
   come: number;
   by: number; // the workshop that took it on, -1 while nobody has
   crew: number[];
-  done: number; // days worked since the last reckoning
+  done: number; // days worked since the last reckoning, by people who have to be paid for it
   go: boolean; // paid for and supplied, so there is something to do today
   wait: number; // days it has stood still
+  own?: boolean; // a family is doing it with its own hands, on the days nobody employs them
+  home?: boolean; // whoever ordered it means to live in it
+  who?: number; // the tenant paying for it, when the owner does not
 }
 
 /** What can be seen from the street. The map is painted again only when this changes. */
@@ -48,72 +70,172 @@ export function sight(b: Building): string {
   return b.gone ? 'gone' : b.ruin && !w ? 'ruin' : w && w.is === 'new' ? `new${Math.floor((1 - w.left / w.all) * 3.999)}` : `${wear > 0.8 ? 3 : wear > 0.55 ? 2 : wear > 0.3 ? 1 : 0}${w ? 'w' : ''}/${b.made ?? ''}`;
 }
 
-/** Fit to live in, which is what the town's list of houses means. */
+/** Fit to be used, which is what the town's lists of houses, farms and the rest mean. */
 const lists = (sim: Simulation, b: Building, on: boolean) => {
-  const list = sim.world.byType.house;
+  const list = sim.world.byType[b.type];
   const i = list.indexOf(b);
   if (on && i < 0) { list.push(b); list.sort((x, y) => x.id - y.id); }
   if (!on && i >= 0) list.splice(i, 1);
 };
 export const standing = (b: Building) => !b.closed && !b.ruin && !b.gone && b.work?.is !== 'new';
+const rising = (b: Building) => b.work?.is === 'new';
+const ages = (b: Building) => b.type === 'house' || (WORKS.shops && b.type !== 'park' && b.type !== 'plaza');
 
-/** The town as it is when the record begins: houses of every age, the better ones belonging to those who own more. */
+/** The town as it is when the record begins: buildings of every age, the better houses belonging to those who own more. */
 export function oldHouses(sim: Simulation, fresh: boolean) {
   if (!WORKS.wear) return;
   const rich = sim.people.map((p) => p.money).sort((a, b) => a - b)[Math.floor(sim.people.length * 0.7)] ?? 0;
   const salt = sim.townName.length * 131 + sim.townName.charCodeAt(0);
-  for (const h of sim.world.byType.house) {
+  for (const h of sim.world.buildings) {
+    if (!ages(h) || rising(h)) continue;
     const own = h.landlord >= 0 ? sim.people[h.landlord] : null;
-    h.made = !fresh && own && own.homeId === h.id && own.money >= rich ? 1 : 0;
+    // barns, where the records say how they were built, were as well framed as houses (Dyer 1986)
+    h.made = h.type !== 'house' ? (fresh ? 0 : 1) : !fresh && own && own.homeId === h.id && own.money >= rich ? 1 : 0;
     h.wear = fresh ? 0 : hash2(h.id + 1, salt) * 0.6;
     h.built = sim.day - (fresh ? 0 : Math.floor(hash2(h.id + 1, salt + 1) * kind(h).frame * 0.9 * YEAR));
   }
 }
 
-const purse = (sim: Simulation, b: Building) => (b.landlord >= 0 ? sim.people[b.landlord].money : Math.max(0, sim.treasury - 150));
-const spend = (sim: Simulation, b: Building, sum: number) => {
-  if (b.landlord >= 0) sim.people[b.landlord].money -= sum;
-  else sim.treasury -= sum;
+// ---------------------------------------------------------------- who pays
+/** What the town must keep in its chest: something for a bad week, and the wages of those it employs. */
+function kept(sim: Simulation) {
+  let s = 150;
+  if (WORKS.need) for (const b of sim.businesses) if (isPublic(b)) s += b.wage * b.employees.length * 6;
+  return s;
+}
+const mine = (b: Building) => b.type !== 'house' && b.ownerId >= 0; // a business somebody runs, who pays out of its till and then out of their own pocket
+const townPays = (b: Building) => (b.type === 'house' ? b.work?.who === undefined && b.landlord < 0 : isPublic(b) || b.ownerId < 0);
+const payer = (sim: Simulation, b: Building): Person | null => {
+  const id = b.type === 'house' ? b.work?.who ?? b.landlord : b.ownerId;
+  return id >= 0 ? sim.people[id] : null;
 };
+/** What whoever pays for this building could put into it, over what they cannot do without: for a business, a week's wages and its owner's keep. */
+function purse(sim: Simulation, b: Building): number {
+  const p = payer(sim, b);
+  if (!p || isPublic(b)) return Math.max(0, sim.treasury - kept(sim));
+  if (!mine(b)) return p.money;
+  return rising(b) ? b.cash : Math.max(0, b.cash - b.employees.length * b.wage * 6) + Math.max(0, p.money - 100);
+}
+/** Coins leave the payer; what comes back is what there was to be had, and goes to whoever is owed. */
+function pay(sim: Simulation, b: Building, sum: number): number {
+  const p = payer(sim, b);
+  let got: number;
+  if (!p || isPublic(b)) {
+    got = Math.min(sum, Math.max(0, sim.treasury));
+    sim.treasury -= got;
+  } else if (mine(b)) {
+    got = Math.min(sum, Math.max(0, b.cash));
+    b.cash -= got;
+    const rest = rising(b) ? 0 : Math.min(sum - got, p.money);
+    p.money -= rest;
+    got += rest;
+  } else {
+    got = Math.min(sum, p.money);
+    p.money -= got;
+  }
+  return got;
+}
 const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s = 0; for (const w of W) s += w.wage; return W.length ? s / W.length : 9 * sim.wageLevel; };
 const goodsPrice = (sim: Simulation) => sim.world.byType.market[0]?.priceGoods ?? 14;
 export const price = (sim: Simulation, to: number, part = 1) => part * (KINDS[to].days * WORKS.days * wage(sim) * MARGIN + KINDS[to].goods * goodsPrice(sim));
 
-/** The best kind of house anybody in the building trade here knows how to put up. */
+/** Timber, nails and tiles: from the shelves of the workshop on the job, then the others', then what is on sale in the market. */
+function supply(sim: Simulation, b: Building, want: number, first: Building | null) {
+  const w = b.work!, W = sim.world, each = goodsPrice(sim);
+  for (const s of first ? [first, ...W.byType.workshop.filter((x) => x !== first)] : W.byType.workshop) {
+    const q = Math.min(want, s.stockGoods, purse(sim, b) / each);
+    if (!(q > 1e-9)) continue;
+    s.stockGoods -= q;
+    s.cash += pay(sim, b, q * each);
+    w.come += q;
+    want -= q;
+  }
+  if (WORKS.need) for (const m of W.byType.market) {
+    const q = Math.min(want, m.stockGoods, purse(sim, b) / each);
+    if (!(q > 1e-9)) continue;
+    m.stockGoods -= q;
+    const paid = pay(sim, b, q * each); // shared out as any sale over that counter is
+    m.cash += paid * 0.25;
+    sim.craftFund += paid * 0.65;
+    sim.treasury += paid * 0.1;
+    w.come += q;
+    want -= q;
+  }
+}
+
+// ---------------------------------------------------------------- starting something
+/** The best kind of building anybody in the trade here knows how to put up. */
 function best(sim: Simulation): number {
   let known = 0;
   for (const w of sim.world.byType.workshop) for (const id of w.employees) known |= sim.people[id].arts;
   return (known >> KILN) & 1 ? 2 : (known >> JOINTS) & 1 ? 1 : 0;
 }
-const start = (b: Building, is: Work['is'], to: number, part = 1) => {
-  const days = Math.max(0.5, KINDS[to].days * WORKS.days * part);
-  b.work = { is, to, all: days, left: days, goods: KINDS[to].goods * part, come: 0, by: -1, crew: [], done: 0, go: false, wait: 0 };
+const start = (b: Building, is: Work['is'], to: number, part = 1): Work => {
+  const days = Math.max(0.5, KINDS[to].days * WORKS.days * part * bulk(b));
+  return (b.work = { is, to, all: days, left: days, goods: KINDS[to].goods * part * bulk(b), come: 0, by: -1, crew: [], done: 0, go: false, wait: 0 });
 };
+/** The best that can be paid for with something to spare. */
+const within = (sim: Simulation, money: number, size = 1) => {
+  let to = 0;
+  for (let k = 1, top = best(sim); k <= top; k++) if (money >= price(sim, k, size) * 1.6) to = k;
+  return to;
+};
+/** A ruin nobody else has a claim to, or else a free plot. */
+function plot(sim: Simulation, id: number): Building | null {
+  const h = sim.world.buildings.find((b) => b.type === 'house' && b.ruin && !b.gone && !b.work && (b.landlord < 0 || b.landlord === id)) ?? sim.world.addHouse();
+  if (!h) return null;
+  lists(sim, h, false);
+  h.ruin = undefined;
+  h.food = h.arrears = 0;
+  return h;
+}
 
-/** Housing is short. Somebody with savings has one put up to let, or the town does: on a ruin if there is one, else on a free plot. */
+/** Housing is short. Somebody with savings has one put up to let, or the town does. */
 export function commission(sim: Simulation) {
   let coming = 0;
-  for (const b of sim.world.buildings) if (b.work?.is === 'new') coming++;
-  if (coming >= 3) return;
-  const top = best(sim);
+  for (const b of sim.world.buildings) if (b.type === 'house' && rising(b)) coming++;
+  if (coming >= 3 && !WORKS.need) return;
   let who: Person | null = null;
   for (let i = 0; i < 24; i++) {
     const c = sim.rng.pick(sim.living);
     if (!c.alive || c.away || sim.age(c) < 20 || c.money < price(sim, 0) * 1.6) continue;
+    // savings already promised to one house do not build a second
+    if (WORKS.need && sim.world.buildings.some((b) => b.type === 'house' && rising(b) && b.landlord === c.id)) continue;
     if (!who || c.money > who.money) who = c;
   }
-  if (!who && sim.treasury - 150 < price(sim, 0)) return;
-  const plot = sim.world.buildings.find((b) => b.ruin && !b.gone && !b.work && (b.landlord < 0 || b.landlord === who?.id));
-  const h = plot ?? sim.world.addHouse();
+  if (!who && (sim.treasury - kept(sim) < price(sim, 0) || (WORKS.need && sim.world.buildings.some((b) => rising(b) && townPays(b) && (b.type === 'house' || b.work!.come > 0))))) return;
+  const h = plot(sim, who ? who.id : -1);
   if (!h) return;
-  lists(sim, h, false);
   h.landlord = who ? who.id : -1;
-  let to = 0;
-  for (let k = 1; k <= top; k++) if (purse(sim, h) >= price(sim, k) * 1.6) to = k;
-  start(h, 'new', to);
-  h.made = to;
-  h.ruin = undefined;
+  h.made = within(sim, purse(sim, h));
+  start(h, 'new', h.made);
   sim.note('begun', { b: h.id, o: who?.id });
+}
+
+/** A farm, workshop or public building is to stand here. Until it does it makes nothing and is on nobody's list. */
+export function groundwork(sim: Simulation, b: Building) {
+  lists(sim, b, false);
+  b.ruin = undefined;
+  b.made = isPublic(b) || b.ownerId < 0 ? 0 : within(sim, b.cash, bulk(b));
+  start(b, 'new', b.made);
+}
+
+// ---------------------------------------------------------------- hands
+const fit = (sim: Simulation, p: Person) => p.alive && !p.away && !p.sick && p.jailUntil <= sim.tick;
+/** Able to put in a day at home: nobody employs them, or it is the one day in six they have off. */
+function idle(sim: Simulation, p: Person): boolean {
+  const age = sim.age(p);
+  return fit(sim, p) && age >= 14 && age <= 68 && !(p.jobId >= 0 && (sim.day + p.id) % 6);
+}
+/** Those who keep house together: a couple and their children, or one parent and theirs. */
+function family(sim: Simulation, p: Person): Person[] {
+  const g = [p];
+  if (p.partnerId >= 0 && p.married && sim.people[p.partnerId].homeId === p.homeId) g.push(sim.people[p.partnerId]);
+  for (const a of g.slice()) for (const id of a.children) {
+    const k = sim.people[id];
+    if (k.alive && k.homeId === p.homeId && k.partnerId < 0 && !g.includes(k)) g.push(k);
+  }
+  return g;
 }
 
 /** A builder's hour on the site. */
@@ -124,6 +246,18 @@ export function toil(b: Building, out: number, shift: number) {
   w.left -= d;
   w.done += d;
 }
+/** Whether an hour's work at `b` went into the building itself, and not into what is made there. */
+export function labour(p: Person, b: Building, out: number): boolean {
+  const w = b.work;
+  if (w?.go && w.crew.includes(p.id)) {
+    const d = Math.min(w.left, out / 48);
+    w.left -= d;
+    if (p.jobId !== b.id) w.done += d; // those who work here have their wages already
+    return true;
+  }
+  // builders whose job is finished wait for the evening; and nothing is made in a house, or in half a barn
+  return b.type === 'house' || rising(b) || (WORKS.shops && p.jobId !== b.id);
+}
 
 /** Where someone in the building trade goes to work today: the shop, or the site their shop has taken on. */
 export function siteOf(sim: Simulation, p: Person, job: Building): Building {
@@ -132,82 +266,181 @@ export function siteOf(sim: Simulation, p: Person, job: Building): Building {
   return b.work?.go && b.work.crew.includes(p.id) ? b : job;
 }
 
+function moveIn(sim: Simulation, g: Person[], h: Building) {
+  for (const q of g) {
+    if (q.homeId === h.id) continue;
+    sim.setHome(q, h);
+    h.food += q.pack;
+    q.pack = 0;
+    if (sim.age(q) >= 16) sim.milestone(q, 'moved', { b: h.id });
+  }
+}
+
+// ---------------------------------------------------------------- the end of a job, good or bad
+/** The master sends in the bill for what his people have done since the last one. */
+function reckon(sim: Simulation, b: Building) {
+  const w = b.work!;
+  if (w.done > 0 && w.by >= 0) sim.world.buildings[w.by].cash += pay(sim, b, w.done * wage(sim) * MARGIN);
+  w.done = 0;
+}
+/** The workshop goes back to its bench. */
+function release(sim: Simulation, b: Building) {
+  const w = b.work!;
+  reckon(sim, b);
+  const shop = w.by >= 0 ? sim.world.buildings[w.by] : null;
+  if (shop && shop.site === b.id) shop.site = undefined;
+  w.by = -1;
+  w.go = false;
+  w.crew.length = 0;
+}
+/** A business is closing: what it is owed for is paid, and what was being done to its own walls stops. */
+export function downTools(sim: Simulation, b: Building) {
+  if (b.site !== undefined) {
+    const at = sim.world.buildings[b.site];
+    if (at.work?.by === b.id) release(sim, at);
+    b.site = undefined;
+  }
+  if (b.work) drop(sim, b);
+}
+/** Work stops for good. Half a repair is worth something; half a building is a heap that rots, or a bare plot if nobody had begun. */
+function drop(sim: Simulation, b: Building) {
+  const w = b.work!;
+  release(sim, b);
+  b.work = undefined;
+  if (w.is !== 'new') b.wear = (b.wear ?? 0) * (w.left / w.all);
+  else if (w.left < w.all || w.come > 0) { b.ruin = true; b.wear = 1; b.built = sim.day; }
+  else clear(sim, b);
+}
+/** Nothing is left to see: the plot, and the field if there was one, is grass again and anybody's. */
+function clear(sim: Simulation, b: Building) {
+  const W = sim.world;
+  b.gone = true;
+  for (const r of b.field ? [b, b.field] : [b]) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) W.tiles[y * W.w + x] = TILE.GRASS;
+  b.field = undefined;
+  W.full = W.noField = false;
+  W.reset();
+}
+
 function finish(sim: Simulation, b: Building) {
   const w = b.work!;
-  if (w.by >= 0) sim.world.buildings[w.by].site = undefined;
+  release(sim, b);
   if (w.is !== 'mend') {
     b.made = w.to;
     b.built = sim.day;
   }
   b.wear = 0;
   b.work = undefined;
-  if (w.is === 'new') {
-    lists(sim, b, true);
-    if (b.landlord >= 0) sim.milestone(sim.people[b.landlord], 'built_house', { b: b.id });
-    sim.note('built', { b: b.id, o: b.landlord >= 0 ? b.landlord : undefined });
-  } else if (w.is === 'again') sim.note('rebuilt', { b: b.id, o: b.landlord >= 0 ? b.landlord : undefined });
+  const o = b.type === 'house' ? (b.landlord >= 0 ? b.landlord : undefined) : b.ownerId >= 0 ? b.ownerId : undefined;
+  if (w.is === 'again') sim.note('rebuilt', { b: b.id, o });
+  if (w.is !== 'new') return;
+  lists(sim, b, true);
+  if (b.type !== 'house') {
+    if (!sim.businesses.includes(b)) sim.businesses.push(b);
+    sim.note('opened', { b: b.id, o });
+    return;
+  }
+  const p = o !== undefined ? sim.people[o] : null;
+  if (w.home && p && p.alive) {
+    if (p.homeId !== b.id && !p.away && sim.home(p)?.landlord !== p.id) moveIn(sim, family(sim, p), b);
+    sim.milestone(p, w.own ? 'raised_house' : 'built_home', { b: b.id });
+    sim.note('raised', { b: b.id, o });
+    return;
+  }
+  if (p) sim.milestone(p, 'built_house', { b: b.id });
+  sim.note('built', { b: b.id, o });
 }
 
-/** One morning at a site: yesterday's work is paid for, stuff is carted in, and a crew is found. */
+// ---------------------------------------------------------------- a morning at a site
+/** Yesterday's work is paid for, stuff is carted in, and a crew is found. */
 function site(sim: Simulation, b: Building) {
   const w = b.work!;
   const W = sim.world;
-  let shop = w.by >= 0 ? W.buildings[w.by] : null;
-  if (w.done > 0 && shop) {
-    const due = Math.min(w.done * wage(sim) * MARGIN, b.landlord >= 0 ? sim.people[b.landlord].money : Math.max(0, sim.treasury));
-    spend(sim, b, due);
-    shop.cash += due;
-  }
-  w.done = 0;
+  if (w.who !== undefined && !(sim.people[w.who].alive && sim.people[w.who].homeId === b.id)) w.who = undefined;
+  reckon(sim, b);
   if (w.left <= 1e-6) return finish(sim, b);
-  if (shop && (shop.closed || shop.site !== b.id)) { shop.site = undefined; shop = null; w.by = -1; }
-  if (!shop) {
-    // whoever has hands to spare and knows how
-    const need = w.to === 2 ? KILN : w.to === 1 ? JOINTS : -1;
-    let most = 1;
-    for (const s of W.byType.workshop) {
-      if (s.site !== undefined || s.employees.length < 2) continue;
-      if (need >= 0 && !s.employees.some((id) => (sim.people[id].arts >> need) & 1)) continue;
-      if (s.employees.length > most) { most = s.employees.length; shop = s; }
-    }
-    if (shop) { shop.site = b.id; w.by = shop.id; }
+  if (WORKS.need && w.is === 'new' && w.come === 0 && w.left === w.all && townPays(b)) {
+    // the town puts up one thing at a time, and begins when the chest can bear it; a pegged-out plot loses nothing by waiting
+    const size = bulk(b);
+    if (purse(sim, b) < price(sim, 0, size) * 1.2 || W.buildings.some((x) => x !== b && rising(x) && townPays(x) && x.work!.come > 0)) return;
+    const to = within(sim, purse(sim, b), size);
+    if (to !== w.to) return void start(b, 'new', to);
   }
-  // a third of the way ahead of the work, out of what the workshops have on their shelves
   const far = 1 - w.left / w.all;
-  let want = Math.min(w.goods, w.goods * (far + 0.34)) - w.come;
-  const each = goodsPrice(sim);
-  for (const s of shop ? [shop, ...W.byType.workshop.filter((x) => x !== shop)] : []) {
-    const q = Math.min(want, s.stockGoods, purse(sim, b) / each);
-    if (q <= 0) continue;
-    s.stockGoods -= q;
-    s.cash += q * each;
-    spend(sim, b, q * each);
-    w.come += q;
-    want -= q;
-  }
+  // enough for a third of the job ahead of the work
+  const want = Math.min(w.goods, w.goods * (far + 0.34)) - w.come;
+  const stuff = () => w.come >= Math.min(w.goods, w.goods * (far + 0.1)) - 1e-6;
+  // Posts and thatch can go up without a nail, pegged and lashed. A hand at a workbench makes about two goods in a day; out
+  // here one a day (a guess). So a hut never waits for a shop, and the first workshop does not have to wait for a workshop.
+  const makeDo = () => {
+    if (!WORKS.need || w.to > 0 || stuff()) return;
+    w.left += w.goods - w.come;
+    w.all += w.goods - w.come;
+    w.goods = w.come;
+  };
   w.crew.length = 0;
-  if (shop) for (const id of shop.employees) {
-    const p = sim.people[id];
-    if (w.crew.length < Math.min(CREW, shop.employees.length - 1) && !p.away && !p.sick) w.crew.push(id);
+
+  if (w.own) {
+    // Straw, clay and poles cost only time, and a family has that on the days nobody employs them. Neighbours carried and
+    // walled for one another (custumal of Sturminster Newton, in Dyer 1986); that is left out here.
+    if (want > 0) supply(sim, b, want, null);
+    makeDo();
+    w.go = stuff();
+    const p = payer(sim, b);
+    const hands = new Set(b.residents.map((id) => sim.people[id]));
+    if (p && w.is === 'new') for (const q of family(sim, p)) hands.add(q);
+    if (w.go) for (const q of hands) if (w.left > 0 && idle(sim, q)) {
+      w.left = Math.max(0, w.left - 1);
+      q.fun = Math.max(0, q.fun - 0.05);
+    }
+  } else {
+    let shop = w.by >= 0 ? W.buildings[w.by] : null;
+    if (shop && (shop.closed || shop.site !== b.id)) { release(sim, b); shop = null; }
+    const need = w.to === 2 ? KILN : w.to === 1 ? JOINTS : -1;
+    const knows = (id: number) => need < 0 || ((sim.people[id].arts >> need) & 1) === 1;
+    // those who work here put their own hands to it, all of them while there is nothing else to do
+    const busy = b.site !== undefined ? W.buildings[b.site].work?.crew : undefined;
+    const ours = b.type === 'house' || isPublic(b) ? [] : b.employees.filter((id) => fit(sim, sim.people[id]) && !busy?.includes(id));
+    if (!shop && (!ours.some(knows) || (w.to > 0 && purse(sim, b) > price(sim, w.to, bulk(b)) * (w.left / w.all) * 1.6))) {
+      let most = 1;
+      for (const s of W.byType.workshop) {
+        if (s === b || s.site !== undefined || s.employees.length < 2 || !s.employees.some(knows)) continue;
+        if (s.employees.length > most) { most = s.employees.length; shop = s; }
+      }
+      if (shop) { shop.site = b.id; w.by = shop.id; }
+    }
+    const can = ours.some(knows) || !!shop;
+    if (can && want > 0) supply(sim, b, want, shop);
+    if (can) makeDo();
+    if (shop) for (const id of shop.employees) if (w.crew.length < Math.min(CREW, shop.employees.length - 1) && fit(sim, sim.people[id])) w.crew.push(id);
+    if (purse(sim, b) < w.crew.length * wage(sim) * MARGIN) w.crew.length = 0;
+    if (can) w.crew.push(...ours.slice(0, w.is === 'new' ? ours.length : Math.min(CREW, Math.max(1, ours.length - 1))));
+    w.go = w.crew.length > 0 && stuff();
+    if (!can && w.wait === 12 && w.to > best(sim)) { // nobody left who knows how: it will have to be something plainer
+      const plain = start(b, w.is, w.is === 'mend' ? w.to : best(sim), w.is === 'mend' ? w.goods / (KINDS[w.to].goods * bulk(b)) : 1);
+      Object.assign(plain, { left: plain.all * (1 - far), come: Math.min(plain.goods, w.come), wait: 13, home: w.home, who: w.who });
+      return;
+    }
   }
-  w.go = !!shop && w.crew.length > 0 && w.come >= Math.min(w.goods, w.goods * (far + 0.1)) - 1e-6 && purse(sim, b) >= w.crew.length * wage(sim) * MARGIN;
   w.wait = w.go ? 0 : w.wait + 1;
-  if (w.wait > YEAR / 2) {
-    if (shop) shop.site = undefined;
-    if (w.is !== 'new') b.work = undefined; // it will have to do as it is
-    else { b.landlord = -1; w.by = -1; w.wait = 0; } // half a house, and nobody's
-  }
+  if (w.wait <= YEAR / 2 || (w.is === 'new' && b.residents.length)) return; // whoever lives on the plot goes on trying
+  if (w.is === 'new' && mine(b)) return sim.closeDown(b);
+  if (w.is === 'new' && b.landlord >= 0) { release(sim, b); b.landlord = -1; w.home = false; w.wait = 0; } // half a house, and nobody's: perhaps the town will finish it
+  else drop(sim, b);
 }
 
-/** Too far gone to live in. */
+// ---------------------------------------------------------------- wear
+/** Too far gone to use. */
 function fall(sim: Simulation, h: Building) {
-  if (h.work?.by !== undefined && h.work.by >= 0) sim.world.buildings[h.work.by].site = undefined;
+  if (h.work) release(sim, h);
   h.work = undefined;
   const ids = h.residents.slice();
   lists(sim, h, false);
   const to = sim.vacantHouse();
   for (const id of ids) {
     const p = sim.people[id];
+    // what was in the pantry goes with them
+    if (to) to.food += h.food / ids.length;
+    else p.pack += h.food / ids.length;
     sim.setHome(p, to);
     if (sim.age(p) >= 16) { p.moodMod -= 0.25; remember(sim, p, 'lost_home', -1, -0.8, 6); }
   }
@@ -223,49 +456,166 @@ export function dailyWorks(sim: Simulation) {
   const W = sim.world;
   const day = sim.day;
   for (const h of W.buildings) {
-    if (h.type !== 'house' || h.gone) continue;
+    if (h.gone || !ages(h)) continue;
     const was = sight(h);
     if (h.landlord >= 0 && !sim.people[h.landlord].alive) h.landlord = -1;
     if (WORKS.wear) {
       if (h.ruin && !h.work) {
         // posts and thatch go back to the ground in a few years; brick takes a lifetime
-        if (day - (h.built ?? 0) > kind(h).bare * YEAR) {
-          h.gone = true;
-          for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) W.tiles[y * W.w + x] = TILE.GRASS;
-          W.reset();
-        }
-      } else if (h.work?.is !== 'new') upkeep(sim, h, day);
+        if (day - (h.built ?? 0) > kind(h).bare * YEAR) clear(sim, h);
+      } else if (!rising(h)) (h.type === 'house' ? upkeep : repairs)(sim, h, day);
     }
     if (h.work) site(sim, h);
+    if (rising(h)) for (const id of h.residents) { // camping on the plot, under whatever is up so far
+      const p = sim.people[id];
+      p.comfort = Math.max(0, p.comfort - 0.05);
+      if (sim.season === 3) p.health -= 0.01;
+    }
     if (sight(h) !== was) W.version++;
   }
 }
 
+const decay = (sim: Simulation, b: Building) => {
+  b.wear = Math.min(1, (b.wear ?? 0) + 1 / (kind(b).bare * WORKS.life * YEAR));
+  return sim.day - (b.built ?? 0) > kind(b).frame * WORKS.life * (0.7 + 0.6 * hash2(b.id + 3, 17)) * YEAR; // the frame itself is rotten
+};
+
 function upkeep(sim: Simulation, h: Building, day: number) {
-  const K = kind(h);
-  h.wear = (h.wear ?? 0) + 1 / (K.bare * WORKS.life * YEAR);
-  const spent = day - (h.built ?? 0) > K.frame * WORKS.life * (0.7 + 0.6 * hash2(h.id + 3, 17)) * YEAR; // the frame itself is rotten
-  if (h.wear >= 1) return fall(sim, h);
+  const K = kind(h), made = h.made ?? 0;
+  const spent = decay(sim, h);
+  if (h.wear! >= 1) return fall(sim, h);
   if (h.work) return;
-  if (h.wear < 0.3) return;
-  // Thatch and daub anybody can see to: straw, clay and wattle cost nothing but the time of whoever lives there and is free today.
-  if (h.residents.length && !spent && h.made === 0) {
+  if (h.wear! < 0.3) return;
+  // Thatch and daub anybody can see to: straw, clay and wattle cost nothing but the time of whoever lives there and is free
+  // today. On a framed house that keeps the rain out and no more; the timbers want a carpenter.
+  if (h.residents.length && !spent && (made === 0 || (WORKS.need && made === 1 && h.wear! > 0.45))) {
+    const low = made ? 0.45 : 0.1;
     for (const id of h.residents) {
-      const p = sim.people[id], age = sim.age(p);
-      if (h.wear < 0.1 || !p.alive || p.away || p.sick || age < 14 || age > 68 || (p.jobId >= 0 && (day + p.id) % 6)) continue;
-      h.wear = Math.max(0, h.wear - 0.3 / (K.days * WORKS.days));
+      const p = sim.people[id];
+      if (h.wear! < low || !idle(sim, p)) continue;
+      h.wear = Math.max(0, h.wear! - 0.3 / (K.days * WORKS.days));
       p.fun = Math.max(0, p.fun - 0.05);
     }
-    return;
+    if (!made) return;
   }
   if ((day + h.id) % 6 || !(h.residents.length || h.landlord >= 0)) return;
   // The rest takes a builder, and so somebody who can pay one. With money to spare they would rather have it better than it was.
   const money = purse(sim, h);
   const top = best(sim);
-  for (let k = top; k > (h.made ?? 0); k--) if (h.wear > 0.45 && money > price(sim, k) * 2) return start(h, 'again', k);
+  for (let k = top; k > made; k--) if (h.wear! > 0.45 && money > price(sim, k) * 2) return void start(h, 'again', k);
+  // The one of the household who could best pay. Repairs were the tenant's duty as far back as manors kept records (Dyer 1986).
+  let tenant: Person | null = null;
+  if (WORKS.need) for (const id of h.residents) if (id !== h.landlord && sim.age(sim.people[id]) >= 16 && (!tenant || sim.people[id].money > tenant.money)) tenant = sim.people[id];
   if (spent) {
-    if (h.wear > 0.6) for (let k = Math.min(top, h.made ?? 0); k >= 0; k--) if (money > price(sim, k) * 1.2) return start(h, 'again', k);
+    if (h.wear! < 0.6) return;
+    for (let k = Math.min(top, made); k >= 0; k--) if (money > price(sim, k) * 1.2) return void start(h, 'again', k);
+    // nobody to pay a builder: those who live in it take it down and put it up again themselves, as plainly as may be
+    if (!WORKS.need || !h.residents.length) return;
+    Object.assign(start(h, 'again', 0), { own: true, who: tenant?.id });
     return;
   }
-  if (money > price(sim, h.made ?? 0, h.wear * 0.5) * 1.5) start(h, 'mend', h.made ?? 0, h.wear * 0.5);
+  const cost = price(sim, made, bill(h.wear!));
+  if (money > cost * 1.5) start(h, 'mend', made, bill(h.wear!));
+  else if (tenant && tenant.money > cost * 2) start(h, 'mend', made, bill(h.wear!)).who = tenant.id;
+}
+
+/**
+ * A place of work. Whoever works there sees to it in working hours, so a leaking barn costs a day's threshing and a few
+ * nails, and only what none of them can do costs a builder. One that is in use is never given up for its roof: it goes on
+ * working badly until somebody can pay. A closed one has nobody.
+ */
+function repairs(sim: Simulation, b: Building, day: number) {
+  const made = b.made ?? 0;
+  const spent = decay(sim, b);
+  if (b.closed) { if (b.wear! >= 1) fall(sim, b); return; }
+  if (b.work || b.wear! < 0.3 || (day + b.id) % 6) return;
+  const size = bulk(b), money = purse(sim, b), top = best(sim);
+  const need = made === 2 ? KILN : JOINTS;
+  const able = !isPublic(b) && b.employees.length > 0;
+  const ours = able && (made === 0 || b.employees.some((id) => (sim.people[id].arts >> need) & 1));
+  for (let k = top; k > made; k--) if (b.wear! > 0.45 && money > price(sim, k, size) * 2) return void start(b, 'again', k);
+  if (spent) {
+    if (b.wear! < 0.6) return;
+    for (let k = Math.min(top, made); k >= 0; k--) if (money > price(sim, k, size) * 1.2) return void start(b, 'again', k);
+    if (able) start(b, 'again', 0);
+    return;
+  }
+  const part = bill(b.wear!);
+  if (money > (ours ? KINDS[made].goods * goodsPrice(sim) * size * part * 1.2 : price(sim, made, size * part) * 1.5)) start(b, 'mend', made, part);
+}
+
+// ---------------------------------------------------------------- who needs a house
+/** Could the town find a place for one more family: an empty house, or ground to build on? */
+export const roomIn = (sim: Simulation) => !!sim.vacantHouse() || (WORKS.need && !sim.world.full);
+
+/** A family begins a house of its own: with a builder if they can pay one, else with their own hands. `stuff` is what they have by them already. */
+export function ownHouse(sim: Simulation, p: Person, g: Person[], camp: boolean, stuff = 0): boolean {
+  const h = plot(sim, p.id);
+  if (!h) return false;
+  h.landlord = p.id;
+  h.made = within(sim, p.money);
+  const w = start(h, 'new', h.made);
+  w.home = true;
+  w.own = p.money < price(sim, h.made) * 1.6;
+  w.come = Math.min(w.goods, stuff);
+  if (camp) moveIn(sim, g, h);
+  sim.note('begun', { b: h.id, o: p.id });
+  return true;
+}
+
+/**
+ * Every day: who has no roof, or shares one with too many. They take an empty house, or go to kin with room, or find a
+ * plot. Others put up houses to let when they can count on tenants. The town grows as far as there are people who want to
+ * live in it and ground to put them on, and nothing is built that nobody asked for.
+ */
+export function roofs(sim: Simulation) {
+  const W = sim.world, day = sim.day;
+  let spare = 0;
+  for (const h of W.byType.house) if (!h.residents.length) spare++;
+  const begun = new Set<number>(); // those who have a house under way
+  for (const b of W.buildings) if (b.type === 'house' && rising(b)) { if (b.work!.home) begun.add(b.landlord); else if (b.landlord >= 0 || b.work!.come > 0) spare++; }
+  let seek = 0;
+  for (const p of sim.living) {
+    if (!p.alive || p.away || sim.age(p) < 18) continue;
+    const o = p.partnerId >= 0 && p.married ? sim.people[p.partnerId] : null;
+    const both = o && o.homeId === p.homeId && !o.away ? o : null;
+    if (both && both.id < p.id) continue; // counted with the other
+    if (begun.has(p.id) || (o && begun.has(o.id))) continue;
+    const h = sim.home(p);
+    // a couple crowded in with others: more than six under one roof, some of them neither theirs nor children of theirs
+    if (h && !(both && h.residents.length > 6 && h.landlord !== p.id && h.landlord !== both.id)) continue;
+    if (!h && p.jailUntil > sim.tick) continue;
+    const g = family(sim, p);
+    if (h && g.length === h.residents.length) continue;
+    seek++;
+    if ((day + p.id) % 6) continue; // they look round once a week
+    const lead = both && both.money > p.money ? both : p;
+    if (h) {
+      const v = sim.vacantHouse();
+      if (v && lead.money > 60 * sim.wageLevel) { moveIn(sim, g, v); continue; } // three weeks' rent in hand
+    } else {
+      const k = kin(sim, g);
+      if (k) {
+        for (const q of g) { sim.setHome(q, sim.home(k)); if (sim.age(q) >= 16) sim.milestone(q, 'moved_in', { o: k.id }); }
+        continue;
+      }
+    }
+    ownHouse(sim, lead, g, !h);
+  }
+  // Some houses always stand empty between one household and the next; about one in twenty is a guess, and the old rule of
+  // three came to the same in a town of sixty houses. Whoever builds to let looks for more tenants than there are houses.
+  if (seek + 0.05 * W.byType.house.length > spare) commission(sim);
+}
+
+/** A parent, grown child, brother or sister who has room for them all. */
+function kin(sim: Simulation, g: Person[]): Person | null {
+  for (const p of g) {
+    if (sim.age(p) < 18) continue;
+    for (const id of [...p.parents, ...p.children, ...p.parents.flatMap((q) => sim.people[q].children)]) {
+      const k = sim.people[id];
+      if (!k.alive || k.away || k.homeId < 0 || g.includes(k) || sim.age(k) < 18 || (p.rels.get(id)?.aff ?? 0) < 0) continue;
+      if (sim.world.buildings[k.homeId].residents.length + g.length <= 7) return k;
+    }
+  }
+  return null;
 }

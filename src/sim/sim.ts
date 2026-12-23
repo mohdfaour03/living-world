@@ -26,7 +26,7 @@ import {
 import { enterBuilding, leaveBuilding, updatePerson } from './mind.ts';
 import { holds, remember, setGoal, yearEnd } from './psyche.ts';
 import { firstArts, pickUp, practise, tillage } from './arts.ts';
-import { WORKS, commission, dailyWorks, oldHouses } from './works.ts';
+import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
 import { creedShares, dailyCreed } from './creed.ts';
 import { AXES, allLinks, applyValues, firstHabits, firstValues, inherit, type Links } from './culture.ts';
@@ -155,8 +155,11 @@ export class Simulation {
       this.tick = opts.tick;
       this.nextElection = this.day + 20;
     }
-    this.world = new World(this.rng, opts.population, this.townName);
-    this.businesses = this.world.buildings.filter((b) => BASE_WAGE[b.type] !== undefined);
+    const bare = !!opts.empty && WORKS.land; // settlers come to pegged-out ground, not to a town somebody left ready for them
+    this.world = new World(this.rng, opts.population, this.townName, bare);
+    // the plots for an inn, a school and the rest are in the plan; the town builds on them as it can afford to
+    if (bare && WORKS.shops) for (const b of this.world.buildings) if (b.type === 'tavern' || isPublic(b)) groundwork(this, b);
+    this.businesses = this.world.buildings.filter((b) => BASE_WAGE[b.type] !== undefined && b.work?.is !== 'new');
     if (!opts.empty) this.populate(opts.population);
     this.staff(opts);
     this.seedAcquaintances();
@@ -172,6 +175,10 @@ export class Simulation {
     for (const t of this.world.byType.tavern) t.stockFood = 40;
     for (const f of this.world.byType.farm) f.stockFood = 30;
     this.treasury = opts.empty ? 300 : pop * 18;
+    if (bare) { // whatever there is, they bring
+      this.treasury = 0;
+      for (const b of this.businesses) b.cash = b.stockFood = b.stockGoods = 0;
+    }
     this.living = this.people.slice();
     this.seasonMult = SEASON_YIELD[this.season];
     if (!opts.empty) this.note('founded', { n: pop });
@@ -467,7 +474,8 @@ export class Simulation {
 
   /** Build one household of newcomers or founders. */
   /** Business is over: hands are laid off, what is left goes to the owner, and the building stands empty. */
-  private closeDown(b: Building) {
+  closeDown(b: Building) {
+    downTools(this, b);
     const owner = b.ownerId >= 0 ? this.people[b.ownerId] : null;
     for (const id of b.employees.slice()) {
       const e = this.people[id];
@@ -487,7 +495,7 @@ export class Simulation {
     if (!owner?.alive) this.treasury += Math.max(0, b.cash); // nobody to claim it
     b.cash = 0;
     const list = this.world.byType[b.type];
-    list.splice(list.indexOf(b), 1);
+    if (list.includes(b)) list.splice(list.indexOf(b), 1); // a half-built one was never on it
     this.businesses.splice(this.businesses.indexOf(b), 1);
     // whatever is in the barn or the back room is sold off to the others in the trade
     if (list.length) {
@@ -500,9 +508,9 @@ export class Simulation {
     this.totals.closed = (this.totals.closed ?? 0) + 1;
     this.note('closed', { b: b.id, o: owner?.id });
   }
-  /** Take on an empty farm or workshop, if there is one. */
+  /** Take on an empty farm or workshop, if there is one; if it has fallen in, only the plot is of any use. */
   private reopen(type: 'farm' | 'workshop', surname: string): Building | null {
-    const b = this.world.buildings.find((x) => x.closed && x.type === type);
+    const b = this.world.buildings.find((x) => x.closed && !x.gone && x.type === type);
     if (!b) return null;
     b.closed = false;
     b.name = type === 'farm' ? `${surname} Farm` : b.name.replace(/^\S+/, surname);
@@ -845,8 +853,14 @@ export class Simulation {
     const shopPay = (m0?.priceGoods ?? 14) * 0.045 * this.craft;
     const first: 'farm' | 'workshop' = r.chance(farmPay ** 2 / (farmPay ** 2 + shopPay ** 2)) ? 'farm' : 'workshop';
     const other = first === 'farm' ? 'workshop' : 'farm';
-    const b = this.reopen(first, founder.last) ?? this.world.addBusiness(first, founder.last) ?? this.reopen(other, founder.last) ?? this.world.addBusiness(other, founder.last);
-    if (!b) return;
+    this.found(first, founder, other);
+  }
+  /** Someone puts their savings into a farm or a workshop, and sees whether they can run one. With `shops` on they have to build it first. */
+  found(first: 'farm' | 'workshop', founder: Person, other = first): Building | null {
+    const r = this.rng;
+    const before = this.world.buildings.length;
+    const b = this.reopen(first, founder.last) ?? this.world.addBusiness(first, founder.last) ?? (other === first ? null : this.reopen(other, founder.last) ?? this.world.addBusiness(other, founder.last));
+    if (!b) return null;
     b.knack = r.normal(-0.08, 0.35); // nobody knows until they try, and trading finds out (Jovanovic 1982)
     const stake = Math.min(founder.money * 0.7, 400);
     founder.money -= stake;
@@ -858,9 +872,11 @@ export class Simulation {
     this.businesses.push(b);
     if (founder.jobId >= 0) this.leaveJob(founder, 'quit');
     this.hire(founder, b, true);
+    if (WORKS.shops && (b.ruin || b.id >= before)) groundwork(this, b);
     this.milestone(founder, 'founded', { b: b.id });
     spread(this, 'founder', founder, 0.5, friendsOf(this, founder));
     this.note('new_business', { o: founder.id, b: b.id });
+    return b;
   }
 
   private payroll(b: Building) {
@@ -966,7 +982,8 @@ export class Simulation {
     let pay = 0;
     let hands = 0;
     for (const b of this.businesses) {
-      b.stockFood *= 0.997; // rats, damp and mould take about an eighth of a barn in a year
+      // rats, damp and mould take about an eighth of a barn in a year, and half of it under a roof that is falling in (a guess)
+      b.stockFood *= 0.997 - 0.011 * Math.max(0, ((b.type === 'house' ? 0 : b.wear ?? 0) - 0.55) / 0.45);
       b.soldToday = 0;
       pay += b.wage * b.employees.length;
       hands += b.employees.length;
@@ -978,7 +995,7 @@ export class Simulation {
       const owner = b.ownerId >= 0 ? this.people[b.ownerId] : null;
       b.luck = b.luck * 0.97 + r.normal(0, 0.05); // good and bad runs come and go
       const reserve = b.slots * b.wage * 7;
-      if (owner && owner.alive && b.cash > reserve) {
+      if (owner && owner.alive && b.cash > reserve && b.work?.is !== 'new') {
         const d = (b.cash - reserve) * 0.2;
         b.cash -= d;
         owner.money += d;
@@ -998,7 +1015,12 @@ export class Simulation {
     if (this.realm && hands) this.wageLevel += (clamp(pay / hands / 9, 0.5, 3) - this.wageLevel) * 0.05;
     // an owner who cannot make the wages, or makes a pittance while others pay well, gives up in the end
     for (const b of this.businesses.slice()) {
-      if ((b.type !== 'farm' && b.type !== 'workshop') || this.world.byType[b.type].length <= 2) continue;
+      if (b.work?.is === 'new') { // nothing to earn yet, so nothing to judge it by; but somebody has to be building it
+        if (!b.employees.length) this.closeDown(b);
+        continue;
+      }
+      // the last farm and the last workshop are never given up: too much else takes one of each for granted
+      if ((b.type !== 'farm' && b.type !== 'workshop') || this.world.byType[b.type].length <= (WORKS.need ? 1 : 2)) continue;
       // a place with an empty till that pays less than others in its trade is living on borrowed time
       const trade = this.world.byType[b.type];
       const usual = trade.reduce((s, x) => s + x.wage, 0) / trade.length;
@@ -1047,9 +1069,15 @@ export class Simulation {
     let vacant = 0;
     for (const h of this.world.byType.house) if (!h.residents.length) vacant++;
     // strangers from beyond the known world; far fewer once there are neighbouring towns to come from
-    if (vacant > 2 && r.chance((this.realm ? 0.012 : 0.1) * this.params.migration)) this.arrive();
-    if (vacant < 3) (WORKS.build ? commission : buildHouse)(this);
+    if ((WORKS.need || vacant > 2) && r.chance((this.realm ? 0.012 : 0.1) * this.params.migration)) this.arrive();
+    if (WORKS.build && WORKS.need) roofs(this);
+    else if (vacant < 3) (WORKS.build ? commission : buildHouse)(this);
     dailyWorks(this);
+    // in a place too small to have a town hall people ask each other for work
+    if (WORKS.land && !this.world.byType.townhall.length) for (const p of this.living) {
+      const a = this.age(p);
+      if (p.alive && !p.away && !p.sick && p.jobId < 0 && a >= 16 && a < 65 && p.jailUntil <= this.tick) this.tryHire(p);
+    }
     if (day % DAYS_PER_SEASON === DAYS_PER_SEASON - 1) this.holdFestival();
     if (day % 3 === 0) this.maybeFound();
     if (day >= this.nextElection) seat(this);
@@ -1770,7 +1798,7 @@ export class Simulation {
 
   private arrive() {
     const v = this.vacantHouse();
-    if (!v) return;
+    if (!v && !WORKS.need) return;
     const k = this.rng.next();
     const group = this.household(k < 0.4 ? 0.3 : k < 0.9 ? 0.6 : 0.8, v);
     for (const p of group) {

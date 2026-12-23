@@ -8,13 +8,14 @@ import { RNG, clamp, clamp01, hashSeed } from './rng.ts';
 import { Region, TRAVEL_PER_DAY } from './region.ts';
 import { FOOD_PAR, GOODS_PAR, Simulation } from './sim.ts';
 import { TOWN_NAMES } from './names.ts';
-import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, type Creed, type Depot, type Elsewhere, type Person, type TraitDef } from './types.ts';
+import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, type Building, type Creed, type Depot, type Elsewhere, type Person, type TraitDef } from './types.ts';
 import { remember, setGoal } from './psyche.ts';
 import { creedShares, witness } from './creed.ts';
 import { AXES, FORCE, OWN, RULE, SHARE, allLinks, hawk as warlike, near, type Links } from './culture.ts';
 import { chooseCharter, install, seat, under } from './law.ts';
 import { spread, townMedian } from './polity.ts';
 import { HOUSE_PRICE } from './economy.ts';
+import { KINDS, WORKS, ownHouse } from './works.ts';
 
 export interface Party {
   id: number;
@@ -689,10 +690,16 @@ export class Realm {
     const r = this.rng;
     const free = this.region.sites.map((_s, k) => k).filter((k) => !this.site.includes(k));
     if (!free.length || this.parties.some((p) => p.kind === 'settlers')) return;
+    if (WORKS.land && this.towns[0].season === 3) return; // nobody breaks new ground in winter
     for (const i of this.live()) {
       const S = this.stats[i];
-      const crowd = (S.pop > 230 ? 0.05 : 0) + (S.vacant < 2 && S.pop > 150 ? 0.05 : 0) + (S.employed < 0.85 ? 0.03 : 0);
+      // People set out when there is too little land for them at home: no room for another field or another house, a soil that
+      // is worn out, or no work. That a town had passed 230 people used to be reason enough, which held towns near that size.
+      const T = this.towns[i];
+      const crowd = WORKS.land ? (T.world.noField ? 0.05 : 0) + (T.world.full ? 0.05 : 0) + (T.soil < 0.86 ? 0.05 : 0) + (S.employed < 0.85 ? 0.03 : 0)
+        : (S.pop > 230 ? 0.05 : 0) + (S.vacant < 2 && S.pop > 150 ? 0.05 : 0) + (S.employed < 0.85 ? 0.03 : 0);
       if (!crowd || this.atWar(i) || !r.chance(crowd)) continue;
+      const most = WORKS.land ? Math.min(34, S.pop / 4) : 34; // no more than the place they leave can spare
       const sim = this.towns[i];
       const at = free.map((k) => ({ k, d: this.region.route(this.site[i], k).days })).sort((a, b) => a.d - b.d)[0];
       if (!Number.isFinite(at.d) || at.d > 5) continue;
@@ -700,7 +707,7 @@ export class Realm {
       const pool = r.shuffle(sim.living.filter((p) => p.alive && !p.away && !p.owner && sim.age(p) >= 19 && sim.age(p) < 46)).sort((a, b) => b.t.open - a.t.open);
       const groups: Person[][] = [];
       for (const p of pool) {
-        if (picked.length >= 34) break;
+        if (picked.length >= most) break;
         if (picked.includes(p)) continue;
         const g = this.household(sim, p);
         if (!g || g.some((x) => picked.includes(x))) continue;
@@ -708,20 +715,56 @@ export class Realm {
         picked.push(...g);
       }
       if (picked.length < 20) continue;
+      // nobody takes children into the wild on an empty cart: if the barns or their purses cannot fill it they stay
+      if (WORKS.land && !this.outfit(sim, picked, groups.length, at.d, Math.min(1200, sim.treasury * 0.4), false)) continue;
       const group = groups.flatMap((g) => this.uproot(sim, g, 'the frontier'));
       this.event('settlers', i, { n: group.length, p: { w: i, id: group[0].id } });
       sim.note('settlers', { o: group[0].id, n: group.length });
       const grant = Math.min(1200, sim.treasury * 0.4);
       sim.treasury -= grant;
-      this.send({ kind: 'settlers', from: i, to: at.k, people: [], group, food: 200, goods: 0, coin: grant }, at.d);
+      this.send({ kind: 'settlers', from: i, to: at.k, people: [], group, ...((WORKS.land && this.outfit(sim, group, groups.length, at.d, grant, true)) || { food: 200, goods: 0, coin: grant }) }, at.d);
       return;
     }
+  }
+  /**
+   * What settlers load on their carts, bought at home out of what the town gave them and then out of their own purses. The
+   * rest of the coin goes along. Null when there is not food enough to be had for it. Nothing changes hands unless `buy`.
+   */
+  private outfit(sim: Simulation, group: Person[], homes: number, days: number, grant: number, buy: boolean): { food: number; goods: number; coin: number } | null {
+    const S = this.stats[sim.idx];
+    const W = sim.world.byType;
+    const own = group.reduce((s, p) => s + p.money, 0) * 0.5; // the other half they will need when they get there
+    let left = grant + own;
+    const load = (from: Building[], key: 'stockFood' | 'stockGoods', want: number, part: number, each: number) => {
+      let got = 0;
+      for (const b of from) {
+        const q = Math.min(want - got, b[key] * part, left / each);
+        if (!(q > 0)) continue;
+        left -= q * each;
+        got += q;
+        if (!buy) continue;
+        b[key] -= q;
+        b.cash += q * each;
+      }
+      return got;
+    };
+    // Everybody eats about 1.7 meals a day here. Enough for the road, and for eight days more: two or three to raise a barn
+    // with four pairs of hands, and the rest until the field behind it has fed them all once round (a guess).
+    const need = group.length * 1.7 * (days + 8);
+    const food = load([...W.farm, ...W.market], 'stockFood', need, 0.4, S.price * 0.65);
+    // nails, hinges and a pot for each hearth, and something for the first barn
+    const goods = load([...W.workshop, ...W.market], 'stockGoods', homes * KINDS[0].goods + 4, 1, S.goods * 0.65);
+    if (!buy) return food < need * 0.8 ? null : { food, goods, coin: left };
+    const paid = Math.max(0, own - left);
+    if (own > 0) for (const p of group) p.money -= (p.money * 0.5 * paid) / own;
+    return { food, goods, coin: Math.max(0, left - own) };
   }
   private plant(p: Party) {
     const sim = this.addTown(p.to, 110, true);
     this.region.connect(this.live().map((k) => this.site[k]));
-    sim.treasury += p.coin + 500;
-    for (const m of sim.world.byType.market) m.stockFood += p.food;
+    sim.treasury += p.coin + (WORKS.land ? 0 : 500);
+    if (!WORKS.land) for (const m of sim.world.byType.market) m.stockFood += p.food;
+    let kit = p.goods;
     // each household keeps to itself on arrival
     const left = new Set(p.group);
     const from = p.from;
@@ -732,6 +775,23 @@ export class Realm {
       const g = [...left].filter((q) => q === lead || q.id === lead.partnerId || lead.id === q.partnerId || q.parents.includes(lead.id) || (lead.partnerId >= 0 && q.parents.includes(lead.partnerId)) || lead.parents.includes(q.id));
       for (const q of g) left.delete(q);
       this.admit(g, from, sim.idx);
+      if (!WORKS.land) continue;
+      // They take their share of what was carried, choose a plot and camp on it while they build.
+      const head = g.reduce((a, b) => (sim.age(b) >= 18 && (sim.age(a) < 18 || b.money > a.money) ? b : a));
+      const nails = Math.min(kit, KINDS[0].goods);
+      if (ownHouse(sim, head, g, true, nails)) kit -= nails;
+      const share = (p.food * g.length) / p.group.length;
+      const h = sim.home(head);
+      if (h) h.food += share;
+      else head.pack += share;
+    }
+    if (WORKS.land) {
+      for (const m of sim.world.byType.market) m.stockGoods += kit / sim.world.byType.market.length;
+      // Before anything else they need a field; four pairs of hands on one feed about 25 people through a winter. And a forge.
+      const nerve = (q: Person) => q.money * (q.goal === 'wealth' || q.goal === 'standing' ? 2 : 1) * Math.exp(q.h[3]);
+      const bold = sim.living.filter((q) => sim.age(q) >= 20 && sim.age(q) < 60).sort((a, b) => nerve(b) - nerve(a));
+      const farms = Math.max(1, Math.round(p.group.length / 25));
+      bold.slice(0, farms + 1).forEach((q, k) => sim.found(k < farms ? 'farm' : 'workshop', q));
     }
     for (const q of sim.living) if (sim.age(q) >= 18 && q.jobId < 0) sim.tryHire(q);
     for (const q of sim.living) sim.known |= q.arts; // what they set out knowing is no news to them
@@ -749,6 +809,16 @@ export class Realm {
   private abandon(i: number) {
     const sim = this.towns[i];
     const near = this.live().filter((k) => k !== i).sort((a, b) => this.route(i, a).days - this.route(i, b).days)[0];
+    if (WORKS.land) {
+      // what is in the chest, the tills and the lenders' box is shared out among those who leave
+      const heads = sim.living.filter((p) => p.alive && !p.away && sim.age(p) >= 18);
+      if (heads.length) {
+        let pot = sim.treasury + sim.bank + sim.farmFund + sim.craftFund;
+        sim.treasury = sim.bank = sim.farmFund = sim.craftFund = 0;
+        for (const b of sim.businesses) { pot += b.cash; b.cash = 0; }
+        for (const p of heads) p.money += pot / heads.length;
+      }
+    }
     for (const p of sim.living.slice()) {
       if (!p.alive || p.away || sim.age(p) < 18) continue;
       if (p.id === sim.mayor) sim.mayor = -1;

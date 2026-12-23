@@ -1,6 +1,7 @@
-import { RNG } from './rng.ts';
+import { RNG, hash2 } from './rng.ts';
 import type { Building, BType, Rect } from './types.ts';
 import { MARKET_NAMES, PARK_NAMES, SURNAMES, TAVERN_NAMES, WORKSHOP_KINDS } from './names.ts';
+import { WORKS } from './works.ts';
 
 export const TILE = {
   GRASS: 0,
@@ -46,10 +47,16 @@ export class World {
   version = 0;
   /** builds one more house on a free roadside lot, if any is left */
   addHouse: () => Building | null = () => null;
+  /** no room was found for another house, the last time somebody looked */
+  full = false;
+  noField = false; // and for another farm
+  /** after loading: lanes trodden since the town was laid out have lots along them too */
+  relist: () => void = () => {};
   /** founds a new farm (with a field) or workshop where there is room */
   addBusiness: (type: 'farm' | 'workshop', surname: string) => Building | null = () => null;
 
-  constructor(rng: RNG, population: number, townName: string) {
+  /** `bare`: streets and plots pegged out and a market place, as planted towns began, but no houses, farms or workshops. */
+  constructor(rng: RNG, population: number, townName: string, bare = false) {
     const nHouses = Math.ceil((population / 3.0) * 1.22) + 4;
     const nFarms = Math.max(3, Math.round(population / 45));
     const nWorkshops = Math.max(2, Math.round(population / 60));
@@ -234,33 +241,39 @@ export class World {
     for (let i = 0; i < nClinics; i++) place('clinic', `${townName} Clinic${i ? ' ' + (i + 1) : ''}`, 3, 3, 0.05 + i * 0.3);
     for (let i = 0; i < nSchools; i++) place('school', `${townName} School${i ? ' ' + (i + 1) : ''}`, 5, 3, 0.08 + i * 0.3);
     for (let i = 0; i < nParks; i++) place('park', parkNames[i % parkNames.length], 6, 4, 0.1 + (i / nParks) * 0.5, TILE.PARK);
-    for (let i = 0; i < nWorkshops; i++)
+    for (let i = 0; i < nWorkshops && !bare; i++)
       place('workshop', `${surn[i % surn.length]} ${WORKSHOP_KINDS[i % WORKSHOP_KINDS.length]}`, 3, 3, 0.2 + rng.range(0, 0.6));
     const sizes: [number, number][] = [[3, 2], [3, 2], [2, 2], [2, 2], [3, 3]];
-    for (let i = 0; i < nHouses; i++) {
+    for (let i = 0; i < nHouses && !bare; i++) {
       const [w, h] = rng.pick(sizes);
       if (!place('house', `House ${i + 1}`, w, h, 0) && !place('house', `House ${i + 1}`, 2, 2, 0)) break;
     }
 
     // --- farms along the roads leading out of town
     const farmCands = cands.filter((c) => !inTown(c));
+    /** A barn on this side of the road, and where its field would lie. */
+    const holding = (x: number, y: number, s: number): [Rect, Rect] | null => {
+      const r = sideRect(x, y, s, 3, 2);
+      if (!fits(r)) return null;
+      const opts: Rect[] =
+        s < 2
+          ? [
+              { x: r.x + r.w + 1, y: s === 0 ? y - 5 : y + 1, w: 7, h: 5 },
+              { x: r.x - 8, y: s === 0 ? y - 5 : y + 1, w: 7, h: 5 },
+            ]
+          : [
+              { x: s === 2 ? x - 5 : x + 1, y: r.y + r.h + 1, w: 5, h: 7 },
+              { x: s === 2 ? x - 5 : x + 1, y: r.y - 8, w: 5, h: 7 },
+            ];
+      const f = opts.find(fits);
+      return f ? [r, f] : null;
+    };
     const placeFarm = (name: string): Building | null => {
       for (const c of farmCands) {
         for (const s of rng.shuffle([0, 1, 2, 3])) {
-          const r = sideRect(c.x, c.y, s, 3, 2);
-          if (!fits(r)) continue;
-          const opts: Rect[] =
-            s < 2
-              ? [
-                  { x: r.x + r.w + 1, y: s === 0 ? c.y - 5 : c.y + 1, w: 7, h: 5 },
-                  { x: r.x - 8, y: s === 0 ? c.y - 5 : c.y + 1, w: 7, h: 5 },
-                ]
-              : [
-                  { x: s === 2 ? c.x - 5 : c.x + 1, y: r.y + r.h + 1, w: 5, h: 7 },
-                  { x: s === 2 ? c.x - 5 : c.x + 1, y: r.y - 8, w: 5, h: 7 },
-                ];
-          const f = opts.find(fits);
-          if (!f) continue;
+          const h = holding(c.x, c.y, s);
+          if (!h) continue;
+          const [r, f] = h;
           mark(r, TILE.BUILDING);
           mark(f, TILE.FIELD);
           const b = this.add('farm', name, r, c.x, c.y);
@@ -270,20 +283,60 @@ export class World {
       }
       return null;
     };
-    for (let i = 0; i < nFarms; i++) if (!placeFarm(`${surn[(i + 11) % surn.length]} Farm`)) break;
+    for (let i = 0; i < nFarms && !bare; i++) if (!placeFarm(`${surn[(i + 11) % surn.length]} Farm`)) break;
 
+    // Lots lie along roads, and the roads were drawn for the people the town began with. When every lot is taken a lane is
+    // trodden a little further out, as near the middle as there is open ground for one and for what is to stand on it. So
+    // what ends a town's growth on the ground is water, fields and the edge of the map.
+    const known = new Set(cands.map((c) => at(c.x, c.y)));
+    const byDistance = (a: { d: number }, b: { d: number }) => a.d - b.d;
+    const enlist = (x: number, y: number) => {
+      const c = { x, y, d: Math.hypot((x - cx) / 1.35, y - cy) + hash2(x + 1, y + 1) * 3 };
+      known.add(at(x, y));
+      cands.push(c);
+      if (!inTown(c)) farmCands.push(c);
+    };
+    const lane = (room: (x: number, y: number, side: number) => boolean, long: number): boolean => {
+      const open = (x: number, y: number) => x > 1 && y > 1 && x < W - 2 && y < H - 2 && free(tiles[at(x, y)]);
+      for (const c of cands) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        let n = 0;
+        while (n < long && open(c.x + dx * (n + 1), c.y + dy * (n + 1))) n++;
+        if (n < long) continue;
+        const half = (long >> 1) + 1;
+        if (!(dx ? [0, 1] : [2, 3]).some((s) => room(c.x + dx * half, c.y + dy * half, s))) continue;
+        for (let k = 1; k <= long; k++) {
+          tiles[at(c.x + dx * k, c.y + dy * k)] = TILE.ROAD;
+          enlist(c.x + dx * k, c.y + dy * k);
+        }
+        cands.sort(byDistance);
+        farmCands.sort(byDistance);
+        this.reset();
+        return true;
+      }
+      return false;
+    };
+    this.relist = () => {
+      for (let i = 0; i < W * H; i++) if (tiles[i] === TILE.ROAD && !known.has(i)) enlist(i % W, (i / W) | 0);
+      cands.sort(byDistance);
+      farmCands.sort(byDistance);
+    };
     this.addBusiness = (type, surname) => {
-      const b =
+      const build = () =>
         type === 'farm'
           ? placeFarm(`${surname} Farm`)
           : place('workshop', `${surname} ${rng.pick(WORKSHOP_KINDS)}`, 3, 3, rng.range(0.1, 0.9), TILE.BUILDING, cands);
+      const room = type === 'farm' ? (x: number, y: number, s: number) => !!holding(x, y, s) : (x: number, y: number, s: number) => fits(sideRect(x, y, s, 3, 3));
+      const b = build() ?? (WORKS.lanes && lane(room, type === 'farm' ? 10 : 7) ? build() : null);
       if (b) this.version++;
+      if (type === 'farm') this.noField = !b;
       return b;
     };
     this.addHouse = () => {
       const [w, h] = rng.pick(sizes);
       const name = `House ${this.byType.house.length + 1}`;
-      const b = place('house', name, w, h, 0, TILE.BUILDING, cands) ?? place('house', name, 2, 2, 0, TILE.BUILDING, cands);
+      const build = () => place('house', name, w, h, 0, TILE.BUILDING, cands) ?? place('house', name, 2, 2, 0, TILE.BUILDING, cands);
+      const b = build() ?? (WORKS.lanes && lane((x, y, s) => fits(sideRect(x, y, s, 3, 2)), 7) ? build() : null);
+      this.full = !b;
       if (b) this.version++; // cached paths that now hit the new walls are dropped lazily, see dropField
       return b;
     };
