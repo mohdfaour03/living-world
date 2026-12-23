@@ -8,17 +8,17 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const EDITS = {
-  base: [],
+  base: [['mind.ts', ' || (home.food < 1 && p.money * 0.8 >= market!.priceFood)', '']], // as it was: three loaves or nothing
   nodrought: [['realm.ts', 'for (const i of this.live()) this.towns[i].famine(', 'for (const i of [] as number[]) this.towns[i].famine(']],
   barns: [['sim.ts', 'const keep = (pop * (this.realm ? 9 : 4)) / Math.max(1, W.farm.length);', 'const keep = Infinity;']],
   roads: [['realm.ts', ' || sim.famineDays > 0) return;', ') return;'], ['sim.ts', 'if (this.famineDays <= 0) {\n      for (const m of markets) {', 'if (true) {\n      for (const m of markets) {']],
   // someone with the price of one loaf can buy one loaf
   loaf: [['mind.ts', 'Math.floor((p.money * 0.8) / price)));', 'Math.max(p.money >= price ? 1 : 0, Math.floor((p.money * 0.8) / price))));']],
-  // someone who shares a home and can pay for bread takes it home, and does not eat at the tavern instead
-  bread: [['mind.ts', 'else if (kitchenOpen && age >= 12 && tavern!.stockFood >= 1 && p.money >= tavern!.priceFood) {', 'else if (kitchenOpen && age >= 12 && tavern!.stockFood >= 1 && p.money >= tavern!.priceFood && !(home && home.residents.length > 1 && marketOpen && market!.stockFood >= 1 && p.money * 0.8 >= market!.priceFood)) {']],
-  // an empty pantry is reason enough to shop, for anyone who can pay for one loaf rather than three
-  notice: [['mind.ts', 'home.food < home.residents.length * 2 && p.money >= market!.priceFood * 3) {', 'home.food < home.residents.length * 2 && (p.money >= market!.priceFood * 3 || (home.food < 1 && p.money * 0.8 >= market!.priceFood))) {']],
-  family: [['mind.ts', 'else if (kitchenOpen && age >= 12 && tavern!.stockFood >= 1 && p.money >= tavern!.priceFood) {', 'else if (kitchenOpen && age >= 12 && tavern!.stockFood >= 1 && p.money >= tavern!.priceFood && !(home && home.residents.length > 1 && marketOpen && market!.stockFood >= 1 && p.money * 0.8 >= market!.priceFood)) {'], ['mind.ts', 'home.food < home.residents.length * 2 && p.money >= market!.priceFood * 3) {', 'home.food < home.residents.length * 2 && (p.money >= market!.priceFood * 3 || (home.food < 1 && p.money * 0.8 >= market!.priceFood))) {']],
+  // the rules as they stand on this branch, and with the numbers they lean on halved or doubled
+  notice: [],
+  emptyhalf: [['mind.ts', '(home.food < 1 && p.money * 0.8 >= market!.priceFood)', '(home.food < 0.5 && p.money * 0.8 >= market!.priceFood)']],
+  emptydouble: [['mind.ts', '(home.food < 1 && p.money * 0.8 >= market!.priceFood)', '(home.food < 2 && p.money * 0.8 >= market!.priceFood)']],
+  twoloaves: [['mind.ts', '(home.food < 1 && p.money * 0.8 >= market!.priceFood)', '(home.food < 1 && p.money * 0.8 >= market!.priceFood * 2)']],
 };
 const WHY = {
   bare: 'no food for sale anywhere', unsent: 'barns have food, the shop is bare', tavern: 'only the tavern has food', pantry: 'there is food at home', eating: 'past the worst, eating again',

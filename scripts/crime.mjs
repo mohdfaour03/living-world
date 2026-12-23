@@ -14,7 +14,8 @@ const MARKS = [
   ['realm.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, 'road');", 2],
 ];
 const EDITS = {
-  base: [],
+  base: [['mind.ts', ' || (home.food < 1 && p.money * 0.8 >= market!.priceFood)', '', 1]], // as it was: three loaves or nothing
+  notice: [], // the rules as they stand on this branch
   // school, clinic and town hall are staffed in proportion to the town, with no minimum of two each
   staff: [
     ['sim.ts', 'b.slots = Math.max(2, Math.ceil((share * workingAge) / this.world.byType[b.type].length));', 'b.slots = Math.round((share * workingAge) / this.world.byType[b.type].length);', 1],

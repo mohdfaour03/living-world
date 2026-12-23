@@ -633,7 +633,9 @@ export function decide(sim: Simulation, p: Person) {
       else consider('beg', urge);
     }
   }
-  if (age >= 14 && marketOpen && home && market!.stockFood >= 2 && home.food < home.residents.length * 2 && p.money >= market!.priceFood * 3) {
+  // People stock up when they have the price of a few loaves. An empty pantry is reason enough with the price of one, hungry or not:
+  // it is parents who go short so that children eat (McIntyre et al. 2003), and the smallest cannot go to the shop themselves.
+  if (age >= 14 && marketOpen && home && market!.stockFood >= 2 && home.food < home.residents.length * 2 && (p.money >= market!.priceFood * 3 || (home.food < 1 && p.money * 0.8 >= market!.priceFood))) {
     consider('shop', 0.75 + (home.food < 1 ? 0.35 : 0));
   } else if (age >= 16 && marketOpen && market!.stockGoods >= 1 && p.comfort < 0.4 && p.money > market!.priceGoods + 30) {
     consider('shop', 0.5);
