@@ -51,7 +51,7 @@ const EXPORT_FOOD = 0.9;
 const IMPORT_FOOD = 2.5;
 const EXPORT_GOODS = 7;
 export const SALES_TAX = 0.1;
-const SLOT_CAP: Partial<Record<BType, number>> = { farm: 10, workshop: 11, market: 9, tavern: 8 };
+export const SLOT_CAP: Partial<Record<BType, number>> = { farm: 10, workshop: 11, market: 9, tavern: 8 };
 const WEAR_PAR = 0.25; // an ordinary amount of wear, at which the life table is as written
 const ripen = (t: Traits, years: number, young: number) => {
   t.neuro = clamp(t.neuro - 0.003 * years, 0.02, 0.98);

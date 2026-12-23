@@ -14,7 +14,10 @@ const MARKS = [
   ['realm.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, 'road');", 2],
 ];
 const EDITS = {
-  base: [],
+  base: [['mind.ts', 'if (fields && hour >= fields.open[0]', 'if (false && fields && hour >= fields.open[0]', 1]], // nobody can work for grain, as before
+  grain: [], // the rules as they stand
+  grainhalf: [['mind.ts', 'Math.min(crop, wage / (sim.world.byType', 'Math.min(crop, (wage * 0.5) / (sim.world.byType', 1]],
+  graindouble: [['mind.ts', 'Math.min(crop, wage / (sim.world.byType', 'Math.min(crop, (wage * 2) / (sim.world.byType', 1]],
   // school, clinic and town hall are staffed in proportion to the town, with no minimum of two each
   staff: [
     ['sim.ts', 'b.slots = Math.max(2, Math.ceil((share * workingAge) / this.world.byType[b.type].length));', 'b.slots = Math.round((share * workingAge) / this.world.byType[b.type].length);', 1],

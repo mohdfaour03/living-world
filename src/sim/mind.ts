@@ -3,7 +3,7 @@ import { TILE_COST } from './world.ts';
 import { DAYS_PER_YEAR, TICKS_PER_DAY, type ActKind, type BType, type Building, type Person } from './types.ts';
 import { knowHow } from './arts.ts';
 import { clamp, hash2 } from './rng.ts';
-import { SALES_TAX } from './sim.ts';
+import { SALES_TAX, SLOT_CAP } from './sim.ts';
 import { maybeInteract } from './social.ts';
 import { holds, remember } from './psyche.ts';
 import { borrow } from './economy.ts';
@@ -12,7 +12,7 @@ import { FORCE, SHARE } from './culture.ts';
 
 // ------------------------------------------------------------------ being somewhere
 function placeInside(p: Person, b: Building) {
-  const r = b.type === 'farm' && b.field && p.act.kind === 'work' ? b.field : b;
+  const r = b.type === 'farm' && b.field && (p.act.kind === 'work' || p.act.kind === 'harvest') ? b.field : b;
   p.rx = r.x + 0.35 + hash2(p.id, b.id * 7 + 1) * (r.w - 0.7);
   p.ry = r.y + 0.35 + hash2(p.id, b.id * 13 + 5) * (r.h - 0.7);
 }
@@ -47,6 +47,28 @@ function nearest(sim: Simulation, p: Person, type: BType, stocked = false): Buil
   for (const b of sim.world.byType[type]) {
     let d = Math.abs(b.doorX - p.x) + Math.abs(b.doorY - p.y);
     if (stocked && b.stockFood < 3) d += 10000;
+    if (d < bd) {
+      bd = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+/** Everyone on a farm's land today: its own hands, and those working for grain. */
+function crew(sim: Simulation, b: Building): number {
+  let n = b.employees.length;
+  for (const id of b.occupants) if (sim.people[id].act.kind === 'harvest') n++;
+  return n;
+}
+
+/** The nearest farm at work today with room on its land for another pair of hands. */
+function fieldsFor(sim: Simulation, p: Person, day: number): Building | null {
+  let best: Building | null = null;
+  let bd = 1e9;
+  for (const b of sim.world.byType.farm) {
+    if (b.closed || !b.employees.length || b.restDay === day % 6 || crew(sim, b) >= SLOT_CAP.farm!) continue;
+    const d = Math.abs(b.doorX - p.x) + Math.abs(b.doorY - p.y);
     if (d < bd) {
       bd = d;
       best = b;
@@ -209,6 +231,10 @@ function onArrive(sim: Simulation, p: Person, b: Building) {
       a.until = shiftEnd(sim, b);
       sim.log(p, 'work', { b: b.id });
       break;
+    case 'harvest':
+      a.until = shiftEnd(sim, b);
+      sim.log(p, 'harvest', { b: b.id });
+      break;
     case 'school':
       a.until = shiftEnd(sim, b);
       sim.log(p, 'school', { b: b.id });
@@ -344,14 +370,24 @@ function during(sim: Simulation, p: Person) {
       if (p.hunger < 0.5) p.hunger = 0.5;
       if (p.energy < 0.5) p.energy = 0.5;
       return;
+    case 'harvest':
     case 'work': {
-      p.workTicks++;
+      if (a.kind === 'work') p.workTicks++;
       const out = (0.6 + p.skill * 0.8) * p.mods.productivity * (1 + p.h[1] * 0.14) * (p.sick ? 0.5 : 1) * (0.7 + p.energy * 0.3) * (p.drinker ? 1 - 0.3 * p.drink : 1);
       // land and tools are finite: past a certain crew size each extra hand adds less
       const run = Math.exp(b.luck + (b.knack ?? 0));
       if (b.type === 'farm') {
-        const crop = 0.42 * out * knowHow(p, true) * run * sim.seasonMult * Math.min(1, 8 / b.employees.length);
-        b.stockFood += crop;
+        const crop = 0.42 * out * knowHow(p, true) * run * sim.seasonMult * Math.min(1, 8 / crew(sim, b));
+        let kept = 0;
+        if (a.kind === 'harvest') {
+          // the farm's usual wage, paid in grain at today's price, and never more than they brought in
+          const wage = (b.wage * (0.55 + 0.9 * p.skill)) / ((b.open[1] - b.open[0]) * 6);
+          kept = Math.min(crop, wage / (sim.world.byType.market[0]?.priceFood ?? sim.usualBread));
+          const home = sim.home(p);
+          if (home) home.food += kept;
+          else p.pack += kept;
+        }
+        b.stockFood += crop - kept;
         sim.reaped += crop;
       }
       else if (b.type === 'workshop') b.stockGoods += 0.045 * out * knowHow(p, false) * run * sim.craft * Math.min(1, 9 / b.employees.length);
@@ -639,6 +675,14 @@ export function decide(sim: Simulation, p: Person) {
     consider('shop', 0.5);
   }
 
+  // No job, a thin pantry and too little money to fill it: there is a day's work to be had for grain. Farms short of coin
+  // took on hands this way, and grain was the largest part of most labourers' pay (Claridge, Delabastita & Gibbs 2024).
+  let fields: Building | null = null;
+  if (!job && age >= 14 && age < 65 && !p.sick && pantry < (home ? home.residents.length : 1) * 2 && p.money < (market ? market.priceFood : sim.usualBread) * 3) {
+    fields = fieldsFor(sim, p, day);
+    if (fields && hour >= fields.open[0] - 1.25 && hour < fields.open[1] - 1) consider('harvest', 1.05 + p.t.consc * 0.3 + p.h[1] * 0.12);
+  }
+
   // and some steal for the thrill of it, mostly in company that already does (Glaeser, Sacerdote & Scheinkman 1996)
   if (nerve > 0.05 && dark > 0.75 && marketOpen && !onShift && market!.stockFood >= 2 && r.chance(0.008)) {
     let bad = 0;
@@ -690,6 +734,8 @@ export function decide(sim: Simulation, p: Person) {
       return begin(sim, p, 'shop', market!, 3);
     case 'work':
       return begin(sim, p, 'work', job!, 1);
+    case 'harvest':
+      return begin(sim, p, 'harvest', fields!, 1);
     case 'school':
       return begin(sim, p, 'school', school!, 1);
     case 'social': {

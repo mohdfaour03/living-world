@@ -164,6 +164,7 @@ export function kitOf(sim: Simulation, p: Person): string {
   if (p.act.kind === 'protest') return 'sign';
   if (p.act.kind === 'shop') return 'basket';
   const job = p.jobId >= 0 ? sim.world.buildings[p.jobId]?.type : '';
+  if (p.act.kind === 'harvest') return 'straw';
   if (p.act.kind === 'work') return job === 'farm' ? 'straw' : job === 'workshop' || job === 'tavern' || job === 'market' ? 'apron' : '';
   return '';
 }

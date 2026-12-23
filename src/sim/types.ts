@@ -106,6 +106,7 @@ export type ActKind =
   | 'sleep'
   | 'eat'
   | 'work'
+  | 'harvest'
   | 'school'
   | 'shop'
   | 'social'

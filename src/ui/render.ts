@@ -12,7 +12,7 @@ export type ColorMode = 'look' | 'activity' | 'mood' | 'creed' | 'faith' | 'weal
 // Categorical slots (dark-surface steps of the reference palette), assigned in fixed order.
 export const SLOTS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
 export const ACTIVITY_GROUPS: { name: string; color: string; kinds: string[] }[] = [
-  { name: 'Working', color: SLOTS[0], kinds: ['work'] },
+  { name: 'Working', color: SLOTS[0], kinds: ['work', 'harvest'] },
   { name: 'Eating, shopping', color: SLOTS[1], kinds: ['eat', 'shop'] },
   { name: 'At home, relaxing', color: SLOTS[2], kinds: ['home', 'leisure'] },
   { name: 'School, play', color: SLOTS[3], kinds: ['school', 'play'] },
@@ -185,7 +185,7 @@ export class Renderer {
   private hidden(p: Person): boolean {
     if (p === this.selected || p.inside < 0) return false;
     const b = this.sim.world.buildings[p.inside];
-    return this.cam.zoom < ROOFS_OFF && b.type !== 'park' && b.type !== 'plaza' && b.type !== 'market' && !(b.type === 'farm' && p.act.kind === 'work');
+    return this.cam.zoom < ROOFS_OFF && b.type !== 'park' && b.type !== 'plaza' && b.type !== 'market' && !(b.type === 'farm' && (p.act.kind === 'work' || p.act.kind === 'harvest'));
   }
 
   colorOf(p: Person): string {

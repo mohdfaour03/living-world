@@ -68,6 +68,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'sleep': return `Went to sleep at ${b}.`;
     case 'wake': return 'Woke up.';
     case 'work': return `Started work at ${b}.`;
+    case 'harvest': return `Went to work the fields at ${b} for grain.`;
     case 'school': return `Went to lessons at ${b}.`;
     case 'eat_home': return 'Ate a meal at home.';
     case 'eat_tavern': return `Ate at ${b} for ${coins(e.m)}.`;
@@ -397,6 +398,7 @@ export function thought(sim: Simulation, p: Person): string {
       return p.t.consc > 0.6
         ? pick(['A job worth doing is worth doing properly.', 'Head down, get it done.', 'I am getting better at this.'])
         : pick(['Is it closing time yet?', 'Another day, another few coins.', 'My mind is anywhere but here.']);
+    case 'harvest': return pick(['A day in the fields, and bread to show for it.', 'No coin, but we will eat.', 'As long as they pay in grain.']);
     case 'school': return pick(['When is the break?', 'I think I actually understand this.', 'I hope nobody asks me the answer.']);
     case 'shop': return p.money < 15 ? pick(['Prices again. I have to count every coin.', 'What can I afford today?']) : pick(['The pantry is running low.', 'Bread, and maybe something nice.']);
     case 'social': return p.t.extra > 0.6 ? pick(['Who is about tonight?', 'I need people around me.', 'There is always a story going round.']) : pick(['A quiet corner will do.', 'I should show my face, I suppose.']);
