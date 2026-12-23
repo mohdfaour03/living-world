@@ -8,14 +8,15 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const EDITS = {
-  base: [['mind.ts', ' || (home.food < 1 && p.money * 0.8 >= market!.priceFood)', '']], // as it was: three loaves or nothing
+  base: [],
+  // as it was up to version 20: nobody shops with less than the price of three loaves, unless hungry themselves
+  threeloaves: [['mind.ts', ' || (home.food < 1 && p.money * 0.8 >= market!.priceFood)', '']],
   nodrought: [['realm.ts', 'for (const i of this.live()) this.towns[i].famine(', 'for (const i of [] as number[]) this.towns[i].famine(']],
   barns: [['sim.ts', 'const keep = (pop * (this.realm ? 9 : 4)) / Math.max(1, W.farm.length);', 'const keep = Infinity;']],
   roads: [['realm.ts', ' || sim.famineDays > 0) return;', ') return;'], ['sim.ts', 'if (this.famineDays <= 0) {\n      for (const m of markets) {', 'if (true) {\n      for (const m of markets) {']],
   // someone with the price of one loaf can buy one loaf
   loaf: [['mind.ts', 'Math.floor((p.money * 0.8) / price)));', 'Math.max(p.money >= price ? 1 : 0, Math.floor((p.money * 0.8) / price))));']],
-  // the rules as they stand on this branch, and with the numbers they lean on halved or doubled
-  notice: [],
+  // the numbers the one-loaf rule leans on, halved or doubled
   emptyhalf: [['mind.ts', '(home.food < 1 && p.money * 0.8 >= market!.priceFood)', '(home.food < 0.5 && p.money * 0.8 >= market!.priceFood)']],
   emptydouble: [['mind.ts', '(home.food < 1 && p.money * 0.8 >= market!.priceFood)', '(home.food < 2 && p.money * 0.8 >= market!.priceFood)']],
   twoloaves: [['mind.ts', '(home.food < 1 && p.money * 0.8 >= market!.priceFood)', '(home.food < 1 && p.money * 0.8 >= market!.priceFood * 2)']],

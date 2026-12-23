@@ -328,3 +328,35 @@ Predictions, written before the run, on 160 more new worlds:
 Decided in advance: the rule is adopted if 1, 2 and 4 hold.
 
 ### What the test showed
+
+160 more new worlds. Changes in hunger with their 95% range.
+
+| | Ordinary times | All times | Towns under 80 |
+|---|---|---|---|
+| The rule | **-25.2%** (-34.5 to -14.8) | -7.1% (-17.1 to +4.8) | -11.4% (-25.7 to +5.2) |
+| "Empty" halved | -13.6% (-23.4 to -2.8) | -11.2% (-20.8 to -0.8) | -8.1% (-21.6 to +8.9) |
+| "Empty" doubled | -26.5% (-34.4 to -18.1) | -13.2% (-22.6 to -2.4) | -15.3% (-28.8 to +0.2) |
+| Coin for two loaves needed | -11.8% (-21.8 to -1.5) | -7.7% (-17.8 to +3.5) | -9.9% (-24.3 to +7.1) |
+
+1. **Held.** Hunger in ordinary times fell by 25%, and the range leaves out zero.
+2. **Held.** It fell in all three variants, each beyond chance. The size depends on the numbers, the direction does not.
+3. **Half held.** The power went from 0.17 to 0.19 and still fails. Hunger theft in towns under 80 went from 18.8 to 17.2 per 100 a year, which
+   could be chance (change -1.6, range -4.8 to +1.7).
+4. **Held.** On the exams' ten worlds "divorce runs through friendships" fell to a fail (1.21 to 0.97 times), well inside chance: it rests on 21
+   break-ups. Totals went from 7 pass, 11 part, 1 fail to 9, 8 and 2. Ten worlds would miss a small side effect. Married people's
+   offences, 0.36 to 0.27 times those of the unmarried, are the one to watch: the change is at the edge of the 95% range.
+
+**Adopted, in version 21.** Both runs together, 320 worlds, worked out afterwards:
+
+| | Before | Version 21 | Change |
+|---|---|---|---|
+| Hungry in ordinary times | 0.52% | 0.41% | -21% (-28 to -14) |
+| Hungry in and after droughts | 8.4% | 7.6% | -9% (-14 to -4) |
+| Hungry, all times | 0.99% | 0.85% | -15% (-22 to -7) |
+| Hungry, towns under 80 | 1.74% | 1.51% | -14% (-23 to -3) |
+| Starved to death, per 100 a year | 0.18 | 0.14 | -24% (-35 to -13) |
+
+**So this fixes some hunger, not small-town crime.** Two things are left.
+- Food within reach is still the largest group of the hungry in ordinary times who have not eaten since: 0.74 per 1000 people a day, down
+  from 1.24. Next come homes where everyone fit to work has a job and still cannot pay (0.29, down from 0.43).
+- Nothing makes bigger towns more criminal. Without hunger theft the power would be 0.79, still short of 1.03.

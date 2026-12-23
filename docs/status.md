@@ -1,7 +1,7 @@
-# Status, 23 December 2026 (version 20)
+# Status, 23 December 2026 (version 21)
 
 What the current version does well, what it gets wrong, and what to work on next. Exam history is in [exam-results.md](exam-results.md).
-A fix to theft came after the figures below; see [crime-diagnosis.md](crime-diagnosis.md).
+The figures further down are for version 20. What came after is in [crime-diagnosis.md](crime-diagnosis.md).
 The same world comes out identical on Windows and on GitHub's Linux machines, checked on five seeds.
 
 ## Run it
@@ -11,6 +11,14 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
   About 13 to 28 minutes for 10 to 12 worlds at once on a 14-thread computer.
 - `node scripts/warbench.mjs . <seed> 1 300`: many wars from one world, about a minute. Armies only, no daily life.
 - `node scripts/couples.mjs . <seed> 270`: couples' likeness and break-ups on a small island, 270 seconds.
+
+## What changed in version 21
+- **An empty pantry is reason enough to shop** (`mind.ts`, `decide`), with the price of one loaf instead of three. Over 320 worlds hunger fell
+  by 15% (range 7% to 22%) and deaths from hunger by 24% (13% to 35%).
+- **Only those who cannot pay steal from hunger** (`mind.ts`, `decide`). Offences in towns under 80 halved on ten worlds.
+- Tried and left out, because nothing showed they work: fewer officials in small towns, work paid in grain, bread before the tavern.
+- On the exams' ten worlds: 9 pass, 8 part, 2 fail of 19 (practice, not blind).
+- **40 worlds cannot show a change in hunger smaller than about 20%.** Use 160 (tick `many` when starting Measure on GitHub).
 
 ## What changed in version 20
 - **Wars** (`realm.ts`: `declare`, `march`, `battle`, `aftermath`, `press`). Each war has a `heat`. It starts low, usually as a raid.
@@ -44,8 +52,9 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
   assumption put in by hand, not something the island explains, and the strength was first chosen with the exam's mark in view.
 
 ## Next
-1. Small towns still have about twice the crime per head of big ones, after a fix that halved it. The likely cause is famine.
-   The -0.46 quoted above came from five islands and was mostly chance; see [crime-diagnosis.md](crime-diagnosis.md).
+1. Small towns still have more than twice the crime per head of big ones, because of hunger theft. Next to look at: the hungry who still
+   have food within reach, homes where everyone works and the pay does not feed them, and why bigger towns are not more criminal, as real ones are. An earlier power of -0.46 came from
+   five islands and was mostly chance; see [crime-diagnosis.md](crime-diagnosis.md).
 2. Find out why most wars start small, instead of assuming it.
 3. Check whether the fall in farmers' sons farming is real, on new seeds.
 4. Contentment barely changes from year to year.
