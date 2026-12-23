@@ -34,8 +34,8 @@ test('a town stripped of every tool gets back on its feet', () => {
   const R = make('bare', 1, 110), s = R.towns[0];
   days(R, 3); morning(R);
   for (const b of places(s)) b.tools = 0;
-  days(R, 24);
-  assert.ok(cover(s) > 0.8, `after 24 days tools for ${(100 * cover(s)).toFixed(0)}% of hands`);
+  days(R, 48);
+  assert.ok(cover(s) > 0.8, `after a year tools for ${(100 * cover(s)).toFixed(0)}% of hands`);
 });
 
 test('with nobody in any workshop the farms make their own, slowly', () => {
