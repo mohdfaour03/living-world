@@ -20,6 +20,15 @@ const SEAS = inks([SEA, '#235684', '#2c6793', '#3a7da3', '#5599b4', '#7ab8c4']);
 const SURF = inks(['#dff0ef', '#9fd0d4']);
 const ROCK = inks(['#565a68', '#70747f', '#8c8f96', '#aaaba9', '#c3d0dc', '#f7fafc']);
 
+/** Roofs by how a house is built: thatch, slate or thatch on a frame, tiles. Light, dark. */
+const TOPS = [['#d3b25c', '#9c7a37'], ['#7c8ea6', '#56677f'], ['#c65c43', '#8e3d30']].map(inks);
+const WALLS = inks(['#eadfc6', '#b9a98a', '#8f8a80', '#6a655e']);
+const TIMBER = inks(['#dcb172', '#9b7044']);
+const RUBBLE = [['#7d8a55', '#8e8778', '#5f5a50'], ['#6f8249', '#8e8778', '#5f5a50'], ['#8a8a4c', '#8e8778', '#5f5a50'], ['#e6eef4', '#a7a49c', '#6b675f']].map(inks);
+/** A town as seen from far above: every second house, and every workplace, where it really stands and in the state it is in. */
+interface Mini { cv: HTMLCanvasElement; key: string; at: number; lights: [number, number][]; low: number; wide: number }
+const MW = 72, MH = 60; // art pixels, with the market square in the middle
+
 export const townColor = (R: Realm, i: number) => (R.root(i) < SLOTS.length ? SLOTS[R.root(i)] : '#9c9c9c');
 
 export class WorldMap {
@@ -29,6 +38,8 @@ export class WorldMap {
   cam = { x: 75, y: 48, zoom: 6 };
   selected = -1; // town index
   private base: HTMLCanvasElement | null = null;
+  private bases = new Map<string, HTMLCanvasElement>(); // the four seasons, kept until towns come or go
+  private minis: (Mini | undefined)[] = [];
   private shade: HTMLCanvasElement | null = null;
   private baseKey = '';
   private shadeKey = '';
@@ -45,6 +56,8 @@ export class WorldMap {
     this.realm = R;
     this.base = this.shade = null;
     this.baseKey = this.shadeKey = '';
+    this.bases.clear();
+    this.minis = [];
     this.selected = -1;
     this.resize();
     // open with the land filling the view
@@ -201,7 +214,8 @@ export class WorldMap {
     const near = (x: number, y: number) => homes.some((s) => Math.abs(s.x - x) <= 3 && Math.abs(s.y - y) <= 2);
     homes.forEach((s, i) => {
       if (s.gone) return;
-      for (let k = 0; k < 9; k++) {
+      const farms = this.realm.towns[i].world.byType.farm.filter((f) => !f.closed && !f.ruin && !f.gone).length;
+      for (let k = 0; k < Math.min(16, 3 + farms * 2); k++) {
         const a = hash2(i * 20 + k + 1, 36) * 6.28;
         const x = Math.round((s.x + Math.cos(a) * (3.4 + hash2(k + 1, 37) * 1.6)) * S);
         const y = Math.round((s.y + Math.sin(a) * (2.6 + hash2(k + 1, 38) * 1.2)) * S);
@@ -251,7 +265,7 @@ export class WorldMap {
     }
     spots.sort((p, q) => p.y - q.y);
     for (const p of spots) p.draw();
-    this.base = g.canvas(this.base ?? undefined);
+    this.base = g.canvas();
   }
   /** A light wash of colour over the country each polity can reach. */
   private wash() {
@@ -287,6 +301,57 @@ export class WorldMap {
     this.shade = cv;
   }
 
+  private mini(i: number, season: number): Mini {
+    const R = this.realm, sim = R.towns[i], W = sim.world, lost = R.ruined[i];
+    const old = this.minis[i], now = performance.now();
+    if (old && now - old.at < 400) return old;
+    const key = `${season}/${W.version}/${lost ? 1 : 0}/${W.buildings.length}`;
+    if (old && old.key === key) { old.at = now; return old; }
+    const g = new Pix(MW, MH, MW >> 1, (MH >> 1) + 2);
+    const G = R.region, home = G.sites[R.site[i]];
+    const lights: [number, number][] = [];
+    let low = 4, wide = 6;
+    const homes = W.buildings.filter((b) => !b.gone && (b.type === 'house' ? b.id % 2 === 0 : ['farm', 'workshop', 'tavern', 'school', 'clinic'].includes(b.type)));
+    const spot = (b: (typeof homes)[number]): [number, number] => {
+      const dx = b.x + b.w / 2 - W.cx - 0.5, dy = b.y + b.h / 2 - W.cy - 0.5, d = Math.hypot(dx, dy) || 1;
+      let s = (d < 22 ? d : 22 + (d - 22) * 0.3) / d; // farms lie far out: drawn in a little
+      const wet = () => G.tiles[Math.round(home.y + dy * s * 0.18) * G.w + Math.round(home.x + dx * s * 0.2)] <= LAND.SHALLOW;
+      for (let n = 0; n < 14 && wet(); n++) s *= 0.86; // the coast is nearer here than in the town's own map
+      return [Math.max(-MW / 2 + 3, Math.min(MW / 2 - 5, Math.round(dx * s * 1.05))), Math.max(-MH / 2 + 5, Math.min(MH / 2 - 6, Math.round(dy * s * 0.95)))];
+    };
+    for (const [b, x, y] of homes.map((b) => [b, ...spot(b)] as const).sort((p, q) => p[2] - q[2])) {
+      const house = b.type === 'house', w = house && b.w < 3 ? 3 : 4, wear = b.wear ?? 0;
+      low = Math.max(low, y + 3);
+      wide = Math.max(wide, Math.abs(x) + 4);
+      if (b.ruin && !b.work) { // stumps, going green
+        const c = RUBBLE[season];
+        g.rect(x - 1, y + 1, w, 2, c[0]);
+        g.set(x - 1, y, c[1]); g.set(x - 1, y + 1, c[2]); g.set(x + w - 2, y + 1, c[1]); g.set(x + (b.id & 1), y + 2, c[2]);
+        continue;
+      }
+      g.shadeRect(x, y + 3, w + 1, 1, 0.7);
+      if (b.work?.is === 'new') { // bare timber
+        g.rect(x - 1, y, 1, 3, TIMBER[0]); g.rect(x + w - 2, y, 1, 3, TIMBER[1]);
+        g.rect(x - 1, y - 1, w, 1, TIMBER[0]); g.rect(x, y + 2, w - 2, 1, TIMBER[1]);
+        continue;
+      }
+      const shell = lost || (house && !b.residents.length && wear > 0.8);
+      g.rect(x - 1, y + 1, w, 2, WALLS[lost ? 3 : wear > 0.55 ? 1 : 0]);
+      g.set(x + w - 2, y + 1, WALLS[lost ? 3 : 1]); g.set(x + w - 2, y + 2, WALLS[lost ? 3 : 1]);
+      const top = b.type === 'farm' ? [ink('#a8483a'), ink('#712f2b')] : house ? TOPS[b.made ?? Math.floor(hash2(b.id, 4) * 3)] : TOPS[1];
+      g.rect(x - 1, y - 2, w, 3, top[0]);
+      g.rect(x - 1, y, w, 1, top[1]);
+      g.rect(x + w - 2, y - 2, 1, 3, top[1]);
+      if (season === 3) g.rect(x - 1, y - 2, w - 1, 1, ROCK[5]);
+      if (wear > 0.55 || lost) { g.set(x + (b.id % 3) - 1, y - 1, RUBBLE[season][0]); g.set(x + ((b.id >> 1) % 3) - 1, y - 2, RUBBLE[season][0]); }
+      if (shell) g.set(x + ((b.id >> 1) % 2), y, WALLS[3]);
+      if (house && b.residents.length && !lost) lights.push([x, y + 1]);
+    }
+    const m: Mini = { cv: g.canvas(old?.cv), key, at: now, lights, low, wide };
+    this.minis[i] = m;
+    return m;
+  }
+
   // ---------------------------------------------------------------- frame
   draw() {
     const R = this.realm;
@@ -294,7 +359,13 @@ export class WorldMap {
     const season = R.towns[0].season;
     const live = R.live();
     const key = `${season}/${R.site.length}/${live.length}`;
-    if (key !== this.baseKey) { this.paint(season); this.baseKey = key; }
+    if (key !== this.baseKey) {
+      if (this.baseKey.slice(1) !== key.slice(1)) this.bases.clear();
+      const old = this.bases.get(key);
+      if (old) this.base = old;
+      else { this.paint(season); this.bases.set(key, this.base!); }
+      this.baseKey = key;
+    }
     const sk = R.lord.join() + key + live.map((k) => Math.round((R.stats[k]?.pop ?? 0) / 40)).join();
     if (sk !== this.shadeKey) { this.wash(); this.shadeKey = sk; }
     const g = this.ctx;
@@ -336,32 +407,17 @@ export class WorldMap {
     for (const a of live) for (const b of live) if (a < b && R.tie(a, b).allied && (this.selected < 0 || this.selected === a || this.selected === b)) line(a, b, 'rgba(120,225,140,0.75)', [3, 5], 2);
     for (const w of R.wars) if (w.end < 0 && !R.ruined[w.a] && !R.ruined[w.b]) line(w.a, w.b, 'rgba(235,70,70,0.95)', [8, 6], 3);
 
-    // towns: a little cluster that grows with the population
+    // towns: a miniature of each, so that a big one looks big, and one that is falling down looks it
     const k = Math.max(1, Math.round(z / 6 + 0.35));
+    const minis = R.site.map((_s, i) => this.mini(i, season));
     R.site.forEach((_s, i) => {
-      const [x, y] = spot(i);
-      const pop = R.stats[i]?.pop ?? 0;
-      const gone = R.ruined[i];
-      const n = gone ? 6 : Math.max(3, Math.round(pop / 13));
-      const roofs = gone ? ['#6b6560', '#58534f'] : ['#c0553e', '#6f8299', '#c9a956', '#9a5e7d', '#7b9460'];
-      const homes: [number, number, number][] = [];
-      for (let h = 0; h < n; h++) {
-        const a = h * 2.4 + hash2(i, 3) * 6;
-        const d = 2.2 + Math.sqrt(h) * 3.1;
-        homes.push([Math.round(x + Math.cos(a) * d * k * 1.25), Math.round(y + Math.sin(a) * d * k * 0.8), h]);
-      }
-      homes.sort((p, q) => p[1] - q[1]);
-      for (const [hx, hy, h] of homes) {
-        g.fillStyle = 'rgba(0,0,0,0.3)';
-        g.fillRect(hx - k, hy + k * 2, k * 4, k);
-        g.fillStyle = gone ? '#8a847c' : '#eadfc6';
-        g.fillRect(hx - k, hy, k * 3, k * 2);
-        g.fillStyle = roofs[Math.floor(hash2(i * 50 + h, 4) * roofs.length)];
-        g.fillRect(hx - k - Math.floor(k / 2), hy - k * 2, k * 3 + (Math.floor(k / 2) * 2), k * 2);
-        if (dark > 0.4 && !gone && hash2(i * 50 + h, 5) < 0.6) {
-          g.fillStyle = '#ffd97a';
-          g.fillRect(hx, hy, k, k);
-        }
+      const [x0, y0] = spot(i);
+      const x = Math.round(x0), y = Math.round(y0);
+      const gone = R.ruined[i], m = minis[i];
+      g.drawImage(m.cv, x - (MW >> 1) * k, y - ((MH >> 1) + 2) * k, MW * k, MH * k);
+      if (dark > 0.4) {
+        g.fillStyle = '#ffd97a';
+        m.lights.forEach(([lx, ly], h) => { if (hash2(i * 50 + h, 5) < 0.6) g.fillRect(x + lx * k, y + ly * k, k, k); });
       }
       if (!gone) {
         // the hall and its banner
@@ -379,9 +435,8 @@ export class WorldMap {
         g.strokeStyle = '#ffffff';
         g.lineWidth = 2;
         g.setLineDash([5, 4]);
-        const r = (6 + Math.sqrt(n) * 4) * k;
         g.beginPath();
-        g.ellipse(x, y, r * 1.2, r * 0.85, 0, 0, 6.3);
+        g.ellipse(x, y, (m.wide + 4) * k, (m.low + 5) * k, 0, 0, 6.3);
         g.stroke();
         g.setLineDash([]);
       }
@@ -395,6 +450,11 @@ export class WorldMap {
       const X = Math.round(ox + tx * z);
       const Y = Math.round(oy + ty * z);
       const r = (ax: number, ay: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(X + ax * pk, Y + ay * pk, w * pk, h * pk); };
+      if (p.kind === 'caravan' && (p as { carts?: number }).carts === 0) { // no cart to be had: a pack on the back
+        r(-1, 1, 4, 1, 'rgba(0,0,0,0.35)');
+        r(0, -3, 1, 1, '#e6b98f'); r(0, -2, 1, 2 + (step ? 1 : 0), '#5f7fa3'); r(-1, -2, 1, 2, p.food ? '#e3bd4b' : '#b48a5c');
+        continue;
+      }
       r(-4, 1, 9, 1, 'rgba(0,0,0,0.35)');
       if (p.kind === 'army') {
         const c = townColor(R, p.back ? p.to : p.from);
@@ -415,8 +475,9 @@ export class WorldMap {
         r(-4, -1, 5, 2, '#8a5a32');
         r(-4, -4, 5, 3, p.kind === 'settlers' ? '#f2efe6' : p.kind === 'aid' ? '#53c556' : p.food ? '#e3bd4b' : p.goods ? '#8b909b' : '#b48a5c');
         r(-3, 1, 1, 1, '#2f2118'); r(-0, 1, 1, 1, '#2f2118');
-        r(2, -1, 3, 2, '#6b4a2b'); r(4, -3, 1, 2, '#6b4a2b');
-        r(step ? 2 : 3, 1, 1, 1, '#4a321c'); r(step ? 4 : 5, 1, 1, 1, '#4a321c');
+        r(1, 0, 2, 0.5, '#6b4a2b'); // the shafts, and whoever pulls
+        r(3, -3, 1, 1, '#e6b98f'); r(3, -2, 1, 2, '#5f7fa3');
+        r(step ? 3 : 2.5, 0, 0.5, 2, '#4a321c'); r(step ? 3 : 4, 0, 0.5, 2, '#4a321c');
       }
     }
 
@@ -443,8 +504,7 @@ export class WorldMap {
     g.textAlign = 'center';
     R.site.forEach((_s, i) => {
       const [x, y] = spot(i);
-      const n = R.ruined[i] ? 6 : Math.max(3, (R.stats[i]?.pop ?? 0) / 13);
-      const ty = y + (5 + Math.sqrt(n) * 3) * k + 12;
+      const ty = y + (minis[i].low + 2) * k + 14;
       const label = (s: string, font: string, dy: number, c: string) => {
         g.font = font;
         g.lineWidth = 3;
