@@ -63,13 +63,13 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
    shops and offices of a bigger town (fixed in version 22). See [crime-diagnosis.md](crime-diagnosis.md) for what is known of the rest.
 2. Let technology grow without a ceiling. Know-how today is a fixed list of 16 ideas in `src/sim/arts.ts`, each worth the same, hit on by
    chance and not out of need. A person who knows all eight of a trade does about a quarter more in a day than one who knows the three common ones.
-   Being measured now, before designing anything: how often ideas appear, spread and get lost ([knowhow.md](knowhow.md)).
+   Over 80 years every town learns the whole list by about year 50, and then nothing new can happen ([knowhow.md](knowhow.md)).
 3. Find out why most wars start small, instead of assuming it.
 4. Check whether the fall in farmers' sons farming is real, on new seeds.
 5. Contentment barely changes from year to year.
 6. A new sealed exam by an independent examiner who does not read the rules.
-7. Speed. A 25-minute run of version 19 did not reach year 30 (29 to 47 s a year, with other tests running). Centuries are
-   untested, and 100,000 years is out of reach without a much faster, coarser mode.
+7. Speed. 40 worlds ran for 80 years in 10 to 16 minutes each on GitHub's machines, about 10 s a year. Longer is untested, and 100,000 years is out of
+   reach without a much faster, coarser mode.
 8. A small child who has lost its mother is in no more danger here than any other. In real early societies it always is.
 
 ## Working rule
