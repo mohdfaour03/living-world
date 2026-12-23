@@ -15,7 +15,7 @@ import { AXES, FORCE, OWN, RULE, SHARE, allLinks, hawk as warlike, near, type Li
 import { chooseCharter, install, seat, under } from './law.ts';
 import { spread, townMedian } from './polity.ts';
 import { HOUSE_PRICE } from './economy.ts';
-import { KINDS, WORKS, ownHouse } from './works.ts';
+import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 
 export interface Party {
@@ -437,6 +437,7 @@ export class Realm {
     const fee = cart ? Math.min(haul, hire(sim, days)) : 0; // out of which whoever owns the cart is paid for the wear
     if (cart) cart.cash += fee;
     for (const f of sim.world.byType.farm) f.cash += (haul - fee) / sim.world.byType.farm.length;
+    if (!sim.world.byType.farm.length) sim.treasury += haul - fee;
     const cost = q * best.buy + haul;
     merchant.money -= cost;
     merchant.earned -= cost;
@@ -562,12 +563,16 @@ export class Realm {
     const same = p.creed >= 0 && creedShares(s)[0]?.id === p.creed ? 0.12 : 0;
     return jobs + living + S.faith * 0.4 + s.params.welfare * (p.jobId < 0 ? 0.03 : 0.005) - danger + kin + same;
   }
+  /** Whoever moves to a town needs an empty house there, or ground to put one on. */
+  private hasRoom(j: number) {
+    return WORKS.need ? roomIn(this.towns[j]) : this.stats[j].vacant >= 1;
+  }
   bestMove(sim: Simulation, p: Person): { to: number; gain: number } | null {
     const i = sim.idx;
     const here = this.appeal(i, i, p);
     let best: { to: number; gain: number } | null = null;
     for (const j of this.live()) {
-      if (j === i || this.stats[j].vacant < 1 || this.warBetween(i, j)) continue;
+      if (j === i || !this.hasRoom(j) || this.warBetween(i, j)) continue;
       const gain = this.appeal(i, j, p) - here - this.route(i, j).days * 0.16;
       if (!best || gain > best.gain) best = { to: j, gain };
     }
@@ -1016,6 +1021,7 @@ export class Realm {
       const j = this.live().filter((k) => k !== i && this.stats[k].food > this.stats[k].pop * 2 && this.route(i, k).days < 3.2).sort((x, y) => this.route(i, x).days - this.route(i, y).days)[0];
       if (j === undefined) continue;
       const host = this.towns[j];
+      if (!host.world.byType.farm.length) continue;
       for (const p of s.living.slice()) {
         if (!p.alive || p.away || !p.starving || p.sick || s.age(p) < 16 || s.age(p) > 60 || p.jailUntil > s.tick || this.desperate(s, p) < 0.72 || !r.chance(0.08)) continue;
         const f = r.pick(host.world.byType.farm);
@@ -1055,7 +1061,7 @@ export class Realm {
     let to = -1;
     let bs = -Infinity;
     for (const j of this.live()) {
-      if (j === sim.idx || this.stats[j].vacant < 1 || this.warBetween(sim.idx, j)) continue;
+      if (j === sim.idx || !this.hasRoom(j) || this.warBetween(sim.idx, j)) continue;
       const s = near(p.v, this.towns[j].meanValues) * 3 - this.route(sim.idx, j).days * 0.2 + (creedShares(this.towns[j]).find((c) => c.id === p.creed)?.share ?? 0);
       if (s > bs) {
         bs = s;

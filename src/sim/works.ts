@@ -15,10 +15,8 @@ import { remember } from './psyche.ts';
  * one, and those who cannot pay a builder build for themselves. lanes: a lane is trodden further out when the lots run out.
  * land: settlers arrive at pegged-out ground and not at a finished town. shops: farms, workshops and public buildings are
  * built, wear and are mended as houses are.
- * `shops` stays off until mind.ts asks labour() what an hour of work went into: until then a crew sent to mend a barn would
- * grow corn there instead.
  */
-export const WORKS = { build: true, wear: true, need: true, lanes: true, land: true, shops: false, life: 1, days: 1 };
+export const WORKS = { build: true, wear: true, need: true, lanes: true, land: true, shops: true, life: 1, days: 1 };
 
 const YEAR = 48;
 const JOINTS = 10, KILN = 11; // what framing a house and burning brick call for, in arts.ts
@@ -172,6 +170,8 @@ function best(sim: Simulation): number {
   for (const w of sim.world.byType.workshop) for (const id of w.employees) known |= sim.people[id].arts;
   return (known >> KILN) & 1 ? 2 : (known >> JOINTS) & 1 ? 1 : 0;
 }
+/** What a job calls for. New brick has to be burnt; mending what stands is for anybody who can handle timber and mortar. */
+const craftFor = (is: Work['is'], to: number) => (to === 0 ? -1 : to === 2 && is !== 'mend' ? KILN : JOINTS);
 const start = (b: Building, is: Work['is'], to: number, part = 1): Work => {
   const days = Math.max(0.5, KINDS[to].days * WORKS.days * part * bulk(b));
   return (b.work = { is, to, all: days, left: days, goods: KINDS[to].goods * part * bulk(b), come: 0, by: -1, crew: [], done: 0, go: false, wait: 0 });
@@ -307,13 +307,22 @@ export function downTools(sim: Simulation, b: Building) {
   }
   if (b.work) drop(sim, b);
 }
+/** What was carted in and not yet built in goes back to the trade, as when a shop is sold up. */
+function cartBack(sim: Simulation, b: Building) {
+  const w = b.work!, left = w.come - w.goods * (1 - w.left / w.all);
+  const to = sim.world.byType.workshop[0] ?? sim.world.byType.market[0];
+  if (to && left > 0) to.stockGoods += left;
+  w.come -= Math.max(0, left);
+}
 /** Work stops for good. Half a repair is worth something; half a building is a heap that rots, or a bare plot if nobody had begun. */
 function drop(sim: Simulation, b: Building) {
   const w = b.work!;
+  const bare = !begun(b);
   release(sim, b);
+  cartBack(sim, b);
   b.work = undefined;
   if (w.is !== 'new') b.wear = (b.wear ?? 0) * (w.left / w.all);
-  else if (w.left < w.all || w.come > 0) { b.ruin = true; b.wear = 1; b.built = sim.day; }
+  else if (!bare) { b.ruin = true; b.wear = 1; b.built = sim.day; }
   else clear(sim, b);
 }
 /** Nothing is left to see: the plot, and the field if there was one, is grass again and anybody's. */
@@ -385,6 +394,7 @@ function site(sim: Simulation, b: Building) {
     w.goods = w.come;
   };
   w.crew.length = 0;
+  let queue = false; // there are builders who could do it, and they are all at work somewhere else
 
   if (w.own) {
     // Straw, clay and poles cost only time, and a family has that on the days nobody employs them. Neighbours carried and
@@ -402,9 +412,10 @@ function site(sim: Simulation, b: Building) {
     }
   } else {
     let shop = w.by >= 0 ? W.buildings[w.by] : null;
-    if (shop && (shop.closed || shop.site !== b.id)) { release(sim, b); shop = null; }
-    const need = w.to === 2 ? KILN : w.to === 1 ? JOINTS : -1;
+    const need = craftFor(w.is, w.to);
     const knows = (id: number) => need < 0 || ((sim.people[id].arts >> need) & 1) === 1;
+    // a shop that has shrunk to its master, or lost the one who knew how, gives the job back
+    if (shop && (shop.closed || shop.site !== b.id || shop.employees.length < 2 || !shop.employees.some(knows))) { release(sim, b); shop = null; }
     // those who work here put their own hands to it, all of them while there is nothing else to do
     const busy = b.site !== undefined ? W.buildings[b.site].work?.crew : undefined;
     const ours = b.type === 'house' || isPublic(b) ? [] : b.employees.filter((id) => fit(sim, sim.people[id]) && !busy?.includes(id));
@@ -417,6 +428,7 @@ function site(sim: Simulation, b: Building) {
       if (shop) { shop.site = b.id; w.by = shop.id; }
     }
     const can = ours.some(knows) || !!shop;
+    queue = !can && W.byType.workshop.some((s) => s !== b && s.employees.length > 1 && s.employees.some(knows));
     if (can && want > 0) supply(sim, b, want, shop);
     if (can) makeDo();
     if (shop) for (const id of shop.employees) if (w.crew.length < Math.min(CREW, shop.employees.length - 1) && fit(sim, sim.people[id])) w.crew.push(id);
@@ -429,7 +441,7 @@ function site(sim: Simulation, b: Building) {
       return;
     }
   }
-  w.wait = w.go ? 0 : w.wait + 1;
+  if (!queue) w.wait = w.go ? 0 : w.wait + 1; // waiting one's turn is not giving up
   if (w.wait <= YEAR / 2 || (w.is === 'new' && b.residents.length)) return; // whoever lives on the plot goes on trying
   if (w.is === 'new' && mine(b)) return sim.closeDown(b);
   if (w.is === 'new' && b.landlord >= 0) { release(sim, b); b.landlord = -1; w.home = false; w.wait = 0; } // half a house, and nobody's: perhaps the town will finish it
@@ -439,7 +451,7 @@ function site(sim: Simulation, b: Building) {
 // ---------------------------------------------------------------- wear
 /** Too far gone to use. */
 function fall(sim: Simulation, h: Building) {
-  if (h.work) release(sim, h);
+  if (h.work) { release(sim, h); cartBack(sim, h); }
   h.work = undefined;
   const ids = h.residents.slice();
   lists(sim, h, false);
@@ -484,7 +496,7 @@ export function dailyWorks(sim: Simulation) {
 }
 
 const decay = (sim: Simulation, b: Building) => {
-  b.wear = Math.min(1, (b.wear ?? 0) + 1 / (kind(b).bare * WORKS.life * YEAR));
+  if (!b.work?.go) b.wear = Math.min(1, (b.wear ?? 0) + 1 / (kind(b).bare * WORKS.life * YEAR)); // builders prop up what they are working on
   return sim.day - (b.built ?? 0) > kind(b).frame * WORKS.life * (0.7 + 0.6 * hash2(b.id + 3, 17)) * YEAR; // the frame itself is rotten
 };
 
@@ -493,6 +505,11 @@ function upkeep(sim: Simulation, h: Building, day: number) {
   const spent = decay(sim, h);
   if (h.wear! >= 1) return fall(sim, h);
   if (h.work) return;
+  // Somebody with money to spare who lives in a house of their own wants a better one, however sound the old one is. Whoever
+  // only lets it out gets the same rent for either, and waits until it has to be seen to anyway.
+  if (WORKS.need && h.landlord >= 0 && h.residents.includes(h.landlord) && !((day + h.id) % 6)) {
+    for (let k = best(sim), money = purse(sim, h); k > made; k--) if (money > price(sim, k) * 2) return void start(h, 'again', k);
+  }
   if (h.wear! < 0.3) return;
   // Thatch and daub anybody can see to: straw, clay and wattle cost nothing but the time of whoever lives there and is free
   // today. On a framed house that keeps the rain out and no more; the timbers want a carpenter.
@@ -538,7 +555,7 @@ function repairs(sim: Simulation, b: Building, day: number) {
   if (b.closed) { if (b.wear! >= 1) fall(sim, b); return; }
   if (b.work || b.wear! < 0.3 || (day + b.id) % 6) return;
   const size = bulk(b), money = purse(sim, b), top = best(sim);
-  const need = made === 2 ? KILN : JOINTS;
+  const need = craftFor('mend', made);
   const able = !isPublic(b) && b.employees.length > 0;
   const ours = able && (made === 0 || b.employees.some((id) => (sim.people[id].arts >> need) & 1));
   for (let k = top; k > made; k--) if (b.wear! > 0.45 && money > price(sim, k, size) * 2) return void start(b, 'again', k);

@@ -1,5 +1,6 @@
 // The town as you see it, frame by frame. paint.ts makes the still picture once a season and folk.ts the
 // people; this lays them together with smoke, weather, dusk and lamplight. No image files anywhere.
+import { TOOLS } from '../sim/tools.ts';
 import type { Simulation } from '../sim/sim.ts';
 import { TILE } from '../sim/world.ts';
 import type { Building, Person } from '../sim/types.ts';
@@ -249,7 +250,7 @@ export class Renderer {
     if (p.kind === 'army') who.slice(0, 26).forEach((e, i) => put(e.q, e.s, (i >> 1) * 0.9, 'spear', i % 2 ? 0.45 : -0.25));
     else if (p.group.length) p.group.slice(0, 14).forEach((q, i) => put(q, R.towns[p.from], i * 0.9 + (p.kind === 'settlers' && i ? 1.4 : 0), i || p.kind !== 'settlers' ? 'pack' : 'shafts', (i % 2) * 0.35, !i && p.kind === 'settlers' ? cartArt('cover', dir, spin) : undefined));
     else if (who.length) {
-      const bare = (p as { carts?: number }).carts === 0; // no cart to be had: what they trade goes on their back
+      const bare = p.kind === 'caravan' && TOOLS.carts && !p.cart; // no cart to be had: what they trade goes on their back
       put(who[0].q, who[0].s, 0, bare ? 'pack' : 'shafts', 0, bare ? undefined : cartArt(p.food ? 'food' : p.goods ? 'goods' : '', dir, spin));
     }
   }
@@ -336,6 +337,7 @@ export class Renderer {
     }
   }
 
+  private artAt = 0;
   /** The painted town, kept up to date a few milliseconds at a time. */
   private scene(): Layer {
     const sim = this.sim, { x, y } = this.cam;
@@ -345,12 +347,15 @@ export class Renderer {
       this.art.work(120, x, y); // what is in view first
     } else if (this.artTick !== sim.tick) this.art.refresh();
     this.artTick = sim.tick;
-    const ready = this.art.work(this.next ? 4 : 8, x, y);
+    // when frames come slowly, at full speed or on a small machine, more is painted in each, or the seasons would run ahead of the picture
+    const now = performance.now(), more = Math.max(1, Math.min(8, (now - this.artAt) / 40));
+    this.artAt = now;
+    const ready = this.art.work((this.next ? 4 : 8) * more, x, y);
     if (!this.next && ready && this.art.season !== sim.season) {
       this.next = new Layer(sim, sim.season, this.spare);
       this.spare = undefined;
     }
-    if (this.next && ready && this.next.work(6, x, y)) {
+    if (this.next && ready && this.next.work(6 * more, x, y)) {
       this.next.refresh(); // whatever changed while it was being painted
       this.next.work(30, x, y);
       this.spare = this.art.cv;

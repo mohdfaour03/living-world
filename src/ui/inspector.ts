@@ -216,7 +216,6 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 /** Fields other parts of the simulation may or may not fill in. */
-type Fitted = Building & { tools?: number; carts?: number };
 const years = (n: number) => (n < 1 ? 'less than a year' : n < 2 ? 'a year' : `${Math.floor(n)} years`);
 const MADE = [
   'Posts set straight into the ground, walls of daub, a roof of thatch. Quick and cheap to put up, and the damp gets at the posts.',
@@ -274,7 +273,7 @@ export function roofsHTML(sim: Simulation): string {
 }
 
 export function buildingHTML(sim: Simulation, b: Building): string {
-  const fit = b as Fitted;
+  const fit = b;
   const up = !b.gone && !(b.ruin && !b.work) && b.work?.is !== 'new'; // it can be lived or worked in
   let h = `<div class="insp-head"><h2>${esc(b.name)}</h2><div class="sub">${TYPE_LABEL[b.type]}`;
   if (b.gone) h += ' · gone';

@@ -33,8 +33,7 @@ const rolling = (h: Sample[], f: (s: Sample) => number, n = 12) => {
   return out;
 };
 
-// Counts of buildings, once the simulation writes them down; until then the chart stays away.
-type Roofs = Sample & { houses?: number; empty?: number; sites?: number; ruins?: number };
+// Counts of buildings. Worlds saved before they were written down go without the chart.
 const ROOFS: [string, 'houses' | 'empty' | 'sites' | 'ruins'][] = [['Houses', 'houses'], ['Empty', 'empty'], ['Being built', 'sites'], ['In ruins', 'ruins']];
 
 const CHARTS: ChartDef[] = [
@@ -43,7 +42,7 @@ const CHARTS: ChartDef[] = [
     title: 'Houses',
     fmt: (v) => (Number.isFinite(v) ? String(Math.round(v)) : '–'),
     zero: true,
-    series: (h) => ROOFS.filter(([, k]) => (h[h.length - 1] as Roofs | undefined)?.[k] !== undefined).map(([name, k], i) => ({ name, color: SLOTS[i], values: h.map((s) => (s as Roofs)[k] ?? NaN) })),
+    series: (h) => ROOFS.filter(([, k]) => h[h.length - 1]?.[k] !== undefined).map(([name, k], i) => ({ name, color: SLOTS[i], values: h.map((s) => s[k] ?? NaN) })),
   },
   {
     title: 'Births and deaths, per season',

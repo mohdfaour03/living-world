@@ -9,13 +9,16 @@ const VARIANTS = {
   old: 'nothing has to be built (every switch off)',
   new: 'the rule as it is',
   alone: 'houses only: whatever else has to be made is switched off',
+  noshops: 'farms, workshops and public buildings appear at once, as before', notools: 'nobody needs tools or carts', noneed: 'houses are ordered when few stand empty, as before',
   lifehalf: 'everything wears out twice as fast', lifedouble: 'and half as fast',
   dayshalf: 'building takes half the work', daysdouble: 'and twice the work',
 };
-const set = (W, v) => {
+const OFF = { noshops: ['shops'], notools: ['tools', 'carts'], noneed: ['need', 'lanes', 'land'] };
+const set = (W, v) => { // the switches of both rules, works.ts and tools.ts
+  for (const k of OFF[v] ?? []) if (k in W) W[k] = false;
   for (const k in W) if (typeof W[k] === 'boolean' && (v === 'old' || (v === 'alone' && k !== 'build' && k !== 'wear'))) W[k] = false;
   if (v.startsWith('life')) W.life = v === 'lifehalf' ? 0.5 : 2;
-  if (v.startsWith('days')) W.days = v === 'dayshalf' ? 0.5 : 2;
+  if (v.startsWith('days') && 'days' in W) W.days = v === 'dayshalf' ? 0.5 : 2;
 };
 const [mode, ...rest] = process.argv.slice(2);
 
@@ -23,14 +26,20 @@ if (mode === 'run') {
   const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '40,5,150').split(',').map(Number);
   if (!VARIANTS[variant]) throw new Error(`no such variant: ${variant}`);
   const from = (f) => import(new URL(`../src/sim/${f}.ts`, import.meta.url).href);
-  const { WORKS, KINDS, price } = await from('works'), { Realm } = await from('realm'), { RENT } = await from('economy');
+  const { WORKS, KINDS, price } = await from('works'), { TOOLS } = await from('tools'), { Realm } = await from('realm'), { RENT } = await from('economy');
   set(WORKS, variant);
+  set(TOOLS, variant);
   const R = new Realm({ seed, towns, population }), T = new Map(), jobs = new Map(), done = [];
   const sum = (a) => a.reduce((x, y) => x + y, 0), goodsPrice = (s) => s.world.byType.market[0]?.priceGoods ?? 14;
-  const fresh = () => ({ days: 0, homeless: 0, hungry: 0, goodsP: 0, shop: 0, site: 0, own: 0, rent: 0, worth: 0, mend: 0, again: 0, new: 0, town: 0, other: 0, otherFell: 0, tried: 0, refused: 0, fell: {}, old: 0, lost: [0, 0, 0], begun: 0, built: 0, rebuilt: 0 });
+  const fresh = () => ({ days: 0, homeless: 0, hungry: 0, goodsP: 0, foodP: 0, comfort: 0, body: 0, crowd: 0, cover: 0, why: {}, shop: 0, site: 0, own: 0, rent: 0, worth: 0, mend: 0, again: 0, new: 0, town: 0, other: 0, otherFell: 0, tried: 0, refused: 0, fell: {}, old: 0, lost: [0, 0, 0], begun: 0, built: 0, rebuilt: 0 });
   const start = (s, i, year) => {
     const t = { name: i, founded: year, ruined: -1, year: [], now: fresh(), last: null, age: new Map(), wear: new Map() };
-    const add = s.world.addHouse, note = s.note.bind(s);
+    const add = s.world.addHouse, note = s.note.bind(s), die = s.die.bind(s);
+    s.die = (p, c) => { // of what, and how old
+      const a = s.age(p), k = `${a < 5 ? 'small children' : a > 62 ? 'the old' : 'others'}: ${c === 'starvation' ? 'hunger' : c === 'childbirth' ? c : /old age|a fever|an accident|a sudden illness/.test(c) ? 'the everyday risk' : /wounds|bandits|feud/.test(c) ? 'violence' : 'an epidemic'}`;
+      if (p.alive) t.now.why[k] = (t.now.why[k] ?? 0) + 1;
+      return die(p, c);
+    };
     s.world.addHouse = () => { const b = add(); t.now.tried++; if (!b) t.now.refused++; return b; };
     s.note = (c, e) => {
       const kind = e?.b === undefined ? '' : s.world.buildings[e.b].type;
@@ -62,11 +71,11 @@ if (mode === 'run') {
         // whose house is better built: only houses put up since the record began, for the first ones were handed out by rule
         if (h.built > 0 && h.landlord >= 0 && h.residents.length) { const w = ten[s.people[h.landlord].homeId === h.id ? 'own' : 'let']; w[0]++; if (h.made > 0) w[1]++; }
       }
-      const { days, homeless, hungry, goodsP, ...n } = t.now, now = { died: s.totals.deaths, born: s.totals.births, came: s.totals.arrivals, left: s.totals.departures };
+      const { days, homeless, hungry, goodsP, foodP, comfort, body, crowd, cover, ...n } = t.now, now = { died: s.totals.deaths, born: s.totals.births, came: s.totals.arrivals, left: s.totals.departures };
       t.year.push({
         pop: alive.length, houses: H.length, empty: H.filter((h) => !h.residents.length).length, kinds, ten, wear: sum(H.map((h) => h.wear ?? 0)) / Math.max(1, H.length),
         ruins: B.filter((b) => b.type === 'house' && b.ruin && !b.work && !b.gone).length, sites: B.filter((b) => b.type === 'house' && b.work?.is === 'new').length, gone: B.filter((b) => b.type === 'house' && b.gone).length,
-        kiln: (s.known >> KILN) & 1, income: sum(alive.map((p) => Math.max(0, p.incomeLast))), homeless: homeless / Math.max(1, days), hungry: hungry / Math.max(1, days), goodsP: goodsP / YEAR, py: days / YEAR,
+        kiln: (s.known >> KILN) & 1, income: sum(alive.map((p) => Math.max(0, p.incomeLast))), homeless: homeless / Math.max(1, days), hungry: hungry / Math.max(1, days), goodsP: goodsP / YEAR, foodP: foodP / YEAR, cover: cover / YEAR, comfort: comfort / Math.max(1, days), body: body / Math.max(1, days), crowd: crowd / Math.max(1, days), py: days / YEAR,
         ...n, ...Object.fromEntries(Object.entries(now).map(([k, v]) => [k, t.last ? v - t.last[k] : 0])),
       });
       t.last = now; t.now = fresh();
@@ -117,8 +126,10 @@ if (mode === 'run') {
       for (let i = 0; i < R.towns.length; i++) {
         const s = R.towns[i], n = T.get(s)?.now;
         if (!n || R.ruined[i]) continue;
-        for (const p of s.living) if (p.alive && !p.away) { n.days++; if (p.homeId < 0) n.homeless++; if (p.starving) n.hungry++; }
-        n.goodsP += goodsPrice(s);
+        for (const p of s.living) if (p.alive && !p.away) { n.days++; if (p.homeId < 0) n.homeless++; if (p.starving) n.hungry++; n.comfort += p.comfort; n.body += p.wear; if (p.homeId >= 0 && s.world.buildings[p.homeId].residents.length > 6) n.crowd++; }
+        n.goodsP += goodsPrice(s); n.foodP += s.world.byType.market[0]?.priceFood ?? 0;
+        let hands = 0, held = 0; for (const b of [...s.world.byType.farm, ...s.world.byType.workshop]) { hands += b.employees.length; held += Math.min(b.employees.length, b.tools ?? b.employees.length); }
+        n.cover += hands ? held / hands : 1;
       }
     }
     look(y);
@@ -172,11 +183,13 @@ if (mode === 'run') {
   if (old.length) console.log('\nAGAINST THE OLD RULES, same seeds, change with its 95% range');
   const LINES = [
     ['(12) hungry on a given day', hunger], ['     homeless on a given day', homeless], ['     deaths per person-year', per('died', 'py')], ['     births per person-year', per('born', 'py')], ['     people', (A) => tot(A, 'py') / A.length],
-    ['     town size', (A) => tot(A, 'pop') / years(A).length], ['     houses', (A) => tot(A, 'houses') / A.length], ['     price of goods', (A) => tot(A, 'goodsP') / years(A).length], ['     craft hands at work', per((y) => y.shop + y.site, 'py')],
+    ['     town size', (A) => tot(A, 'pop') / years(A).length], ['     houses', (A) => tot(A, 'houses') / A.length], ['     price of goods', (A) => tot(A, 'goodsP') / years(A).length], ['     price of food', (A) => tot(A, 'foodP') / years(A).length, n2], ['     hands with tools', (A) => tot(A, 'cover') / years(A).length, pc],
+    ['     comfort, 0 to 1', (A) => tot(A, (y) => y.comfort * y.py) / tot(A, 'py'), n2], ['     worn-down bodies, 0 to 1', (A) => tot(A, (y) => y.body * y.py) / tot(A, 'py'), (x) => x.toFixed(3)], ['     living more than six to a house', (A) => tot(A, (y) => y.crowd * y.py) / tot(A, 'py'), pc],
+    ...[...new Set(W.flatMap((w) => w.towns.flatMap((t) => t.year.flatMap((y) => Object.keys(y.why ?? {})))))].sort().map((k) => [`     deaths per 1,000, ${k}`, (A) => (1000 * tot(A, (y) => y.why?.[k] ?? 0)) / tot(A, 'py'), n1]), ['     craft hands at work', per((y) => y.shop + y.site, 'py')],
   ];
   for (const v of Object.keys(VARIANTS)) {
     const P = old.map((o) => [o, W.find((w) => w.variant === v && w.seed === o.seed)]).filter((p) => p[1]); if (v === 'old' || !P.length) continue;
     console.log(`  ${v} (${P.length} pairs)`);
-    for (const [name, f] of LINES) { const a = f(P.map((p) => p[0])), b = f(P.map((p) => p[1])), small = name.includes('given day') || name.includes('per person'); const show = small ? (x) => (100 * x).toFixed(2) + '%' : n1; console.log(`    ${name.padEnd(30)} ${show(a)} to ${show(b)}, change ${a ? pc(b / a - 1) : 'none'} ${spread(P.length, (d) => f(d.map((i) => P[i][1])) / f(d.map((i) => P[i][0])) - 1, pc)}`); }
+    for (const [name, f, as] of LINES) { const a = f(P.map((p) => p[0])), b = f(P.map((p) => p[1])), small = name.includes('given day') || name.includes('per person'); const show = as ?? (small ? (x) => (100 * x).toFixed(2) + '%' : n1); console.log(`    ${name.padEnd(30)} ${show(a)} to ${show(b)}, change ${a ? pc(b / a - 1) : 'none'} ${spread(P.length, (d) => f(d.map((i) => P[i][1])) / f(d.map((i) => P[i][0])) - 1, pc)}`); }
   }
 }

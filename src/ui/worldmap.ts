@@ -1,5 +1,6 @@
 // The island seen from above, in the same pixel style as the towns. All drawn in code.
 // Everything that moves on it is real: each cart, column and banner is a party of actual people.
+import { TOOLS } from '../sim/tools.ts';
 import type { Party, Realm } from '../sim/realm.ts';
 import { LAND } from '../sim/region.ts';
 import { hash2 } from '../sim/rng.ts';
@@ -450,7 +451,7 @@ export class WorldMap {
       const X = Math.round(ox + tx * z);
       const Y = Math.round(oy + ty * z);
       const r = (ax: number, ay: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(X + ax * pk, Y + ay * pk, w * pk, h * pk); };
-      if (p.kind === 'caravan' && (p as { carts?: number }).carts === 0) { // no cart to be had: a pack on the back
+      if (p.kind === 'caravan' && TOOLS.carts && !p.cart) { // no cart to be had: a pack on the back
         r(-1, 1, 4, 1, 'rgba(0,0,0,0.35)');
         r(0, -3, 1, 1, '#e6b98f'); r(0, -2, 1, 2 + (step ? 1 : 0), '#5f7fa3'); r(-1, -2, 1, 2, p.food ? '#e3bd4b' : '#b48a5c');
         continue;

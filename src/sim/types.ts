@@ -390,6 +390,10 @@ export interface Sample {
   faith: number;
   creed: number; // share of adults following the largest creed
   traits: Record<string, number>;
+  houses?: number; // fit to live in; older records have none of these four
+  empty?: number;
+  sites?: number; // of every kind, going up
+  ruins?: number;
 }
 
 export interface Fx {

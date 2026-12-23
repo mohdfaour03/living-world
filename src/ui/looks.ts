@@ -134,7 +134,7 @@ export function heaps(b: Building): number {
 /** How long it has lain in ruins: 0 just fallen, 1 going green, 2 nearly back to earth. */
 export const ruinAge = (b: Building, day: number) => { const t = (day - (b.built ?? day)) / (KINDS[b.made ?? 1].bare * 48); return t < 0.2 ? 0 : t < 0.6 ? 1 : 2; };
 /** Carts standing by a workplace. */
-export const cartsAt = (b: Building) => Math.min(3, Math.ceil((b as { carts?: number }).carts ?? 0));
+export const cartsAt = (b: Building) => Math.min(3, Math.ceil(b.carts ?? 0));
 
 /** Everything about a building that can be seen from the street, in a few letters. It is painted again only when this changes. */
 export function sight(b: Building, day: number): string {

@@ -2025,7 +2025,13 @@ export class Simulation {
       faith: adults ? faith / adults : 0.6,
       creed: creedShares(this)[0]?.share ?? 0,
       traits: tr,
+      houses: this.world.byType.house.length,
+      empty: 0,
+      sites: 0,
+      ruins: 0,
     };
+    for (const h of this.world.byType.house) if (!h.residents.length) s.empty!++;
+    for (const b of this.world.buildings) if (b.work?.is === 'new') s.sites!++; else if (b.ruin && !b.gone) s.ruins!++;
     if (last && this.day % this.sampleStride !== 0) {
       // between kept samples, fold counts into the pending one
       last.births += s.births;
