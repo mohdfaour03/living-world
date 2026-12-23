@@ -13,8 +13,22 @@ Today's know-how is a list of 16 ideas, and every town has learned all of it by 
 - No language model. The nearest thing in research is Arthur & Polak 2006, who grew complicated circuits from simple ones
   ([working paper](https://sites.santafe.edu/~wbarthur/Papers/AP-Complexity.pdf)): useful results became the parts of later ones, in another order each time.
 
-**Honest limits.** Whoever writes the materials and the deeds sets how far things can go, so this moves the ceiling, it does not remove it. The figures for materials (hardness,
-firing and smelting heat, food energy) are from memory and need sources before anything rests on them.
+**Honest limits.** Whoever writes the materials and the deeds sets how far things can go, so this moves the ceiling, it does not remove it. Several figures for materials
+are still guesses (see the table below).
+
+## The figures and where they come from
+Checked after the model was built, from search results and tables, not by reading every paper in full.
+
+| Figure | In the model | Found | |
+|---|---|---|---|
+| Hardness of green stone (malachite) | 3.5 | [3.5 to 4](https://www.engineeringtoolbox.com/moh-mineral-hardness-d_1912.html) | fits |
+| Hardness of red stone (hematite) | 5.5 | [5 to 6.5](https://www.open.edu/openlearn/science-maths-technology/minerals-and-the-crystalline-state/content-section-3.6), tables differ | fits |
+| Hardness of granite | 6.5 | 6 to 7, a mixture of minerals | fits |
+| Hardness of iron | 4.5 | 4 to 5 | fits |
+| Hardness of copper | 3 | [about 3.5](https://en.wikibooks.org/wiki/Identifying_Rocks_and_Minerals/Hardness) for a copper coin | a little low |
+| Heat needed for iron | 1,250 | slag runs at [about 1,200](https://www.tf.uni-kiel.de/matwis/amat/iss/kap_a/backbone/ra_2_4.html) | a little high |
+| Cooking gives more than grinding | yes | [found in mice](https://pmc.ncbi.nlm.nih.gov/articles/PMC3228431), for meat and sweet potato | fits, amount unknown |
+| Flint, bone, wood; food energy of each kind; how bright a stone is | guesses | nothing found yet | **open** |
 
 ## What the first band did
 One band of 50 found fire, cooked grain, sewn hides and stone on a wooden handle within 40 years, and then hardly anything more. The number of things to try grows faster than people can try them.
@@ -85,3 +99,51 @@ Known and left alone for now: a handle changes how strong the head is, which fla
 If 4 fails, the cause named above was wrong or not the only one.
 
 ### What the second round showed
+1,000 new bands (run 51433138484). **Metal: nobody, in any of the ten ways.** The two causes named above were wrong, or not the ones that mattered.
+
+| | fired pot | beads | fire of 1,100 degrees, ever made | metal | useful things, first / second 500 years |
+|---|---|---|---|---|---|
+| `both` | 92% | - | 0% | 0% | 17.0 / 3.7 |
+| `firing` | 8% | - | 1% | 0% | 15.8 / 3.2 |
+| `looks` | 85% | 100% | 0% | 0% | 19.0 / 4.6 |
+| `full` | 9% | 100% | 0% | 0% | 18.1 / 4.0 |
+
+- **Failed:** 2 (1,100 degrees in 1% of bands, not half), 4 (metal in 0%, not 40%), 7 (0.22, not a quarter).
+- **Held:** 1 and 10 (22.5 useful things without need, 22.1 with). 3 and 6 held for an empty reason: there was no metal anywhere.
+- **Cannot be judged** without metal: 5, 8 and 9.
+- **Firing did harm:** a pot from a wood fire now holds water worse (0.65) than a hollowed piece of wood (0.70), so hardly anybody bothers with pots. Both figures are guesses. What the model lacks is
+  what a pot can do and a wooden bowl cannot: stand on the fire. The oldest known pots [were cooked in](https://www.nature.com/articles/nature12109.pdf).
+
+### Where the way to metal breaks
+Measured this time, before changing anything (30 bands; the last two ways are not meant to be real, 12 bands, and 4 bands over 300 years):
+
+| | tries per band | tries that come to nothing | people who know a charcoal fire, at any time | 1,100 degrees ever | metal in use |
+|---|---|---|---|---|---|
+| `full` | 48,000 | 95% | under 0.1% | 0% | 0% |
+| `undying`: nobody dies | 48,000 | 96% | 47% | 58% | 50% |
+| `tireless`: 50 times the tries | 720,000 | 95% | 2.6% | 75% | 0% |
+
+So metal is within reach of these rules, and even fifteen times the tries do not bring it. **It is forgotten.** Somebody makes a charcoal fire, nobody has a use for it yet, and it dies with them.
+
+The model has a plain hole there: at 14, everybody starts knowing nothing that people have made. Real children learn from those who bring them up. Among the Aka, children of ten
+[already knew some 70% of what it takes to live in the forest](https://pmc.ncbi.nlm.nih.gov/articles/PMC11621818/).
+
+## Third round: children learn from those who raise them
+Everybody who turns 14 has been brought up by two of the others, and has learned each thing they know with a chance of 80%, a guess (`raised`). `raisedhalf` takes 40%. In `raiseduse` children learn only
+what those two use, and what goes into it. `raisedplain` is without firing and looks.
+
+### Expectations, written before the run
+100 new bands each, 1,000 years, eight ways. Seen before: the table above, and that the new version runs.
+1. In `raised`, at least 1% of people know a charcoal fire at any time.
+2. `raised` puts metal to use in at least 20% of bands; `full` in at most 2%.
+3. `raiseduse` in at most 5%: nobody uses a charcoal fire, so nobody teaches it.
+4. `raisedhalf` in fewer than half as many bands as `raised`: what one person knows has to reach more than one child to last.
+5. `raisedmany` in more bands than `raisedfew`.
+6. `raisedplain` in fewer than half as many bands as `raised`. If not, firing and looks were not needed.
+7. Where metal is used, its first use is looks alone in at least two thirds of bands.
+8. `raised` in no more bands than `undying`.
+9. In `raised`, the second 500 years bring at least a quarter as many useful things as the first. This has failed twice.
+
+If 2 fails, the next thing to question is how people search, since 95% of what they try comes to nothing.
+
+### What the third round showed

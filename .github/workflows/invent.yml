@@ -10,12 +10,12 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix: { kind: [both, firing, looks, full, noneed, few, many, noclay, slow, fast] }
+      matrix: { kind: [full, raised, raisedhalf, raiseduse, raisedfew, raisedmany, raisedplain, undying] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: mkdir out && node scripts/invent.ts ${{ matrix.kind }} out/${{ matrix.kind }}.json 100 1000 round2
+      - run: mkdir out && node scripts/invent.ts ${{ matrix.kind }} out/${{ matrix.kind }}.json 100 1000 round3
       - uses: actions/upload-artifact@v4
         with: { name: 'bands-${{ matrix.kind }}', path: out }
   report:
