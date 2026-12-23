@@ -1,4 +1,4 @@
-# Runs one of the measuring scripts on 40 worlds. Started by hand: Actions, Measure, Run workflow.
+# Runs one of the measuring scripts on 40 worlds, or on 160 for effects under about 20%. Started by hand: Actions, Measure, Run workflow.
 name: Measure
 on:
   workflow_dispatch:
@@ -16,6 +16,10 @@ on:
       worlds:
         description: name of the set of worlds
         default: 'famine'
+      many:
+        description: 160 worlds instead of 40
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -25,8 +29,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        letter: [a, b, c, d, e, f, g, h]
-        number: [1, 2, 3, 4, 5]
+        letter: ${{ fromJSON(inputs.many && '["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p"]' || '["a","b","c","d","e","f","g","h"]') }}
+        number: ${{ fromJSON(inputs.many && '[1,2,3,4,5,6,7,8,9,10]' || '[1,2,3,4,5]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -257,3 +257,37 @@ Expectations, written before the 40 worlds. One tiny world of three years had be
 5. In towns under 80 `notice` lowers hunger by at least a fifth.
 
 ### What the seventh look showed
+
+40 worlds. Changes against the same worlds as they are, with their 95% range.
+
+| | `notice` | `bread` | `family` (both) |
+|---|---|---|---|
+| Hunger in ordinary times | -2.6% (-20.3 to +18.1) | -4.2% (-20.5 to +15.7) | -16.7% (-35.2 to +5.8) |
+| Hunger in towns under 80 | -11.9% (-33.3 to +16.9) | -4.5% (-29.6 to +29.6) | -12.5% (-37.0 to +23.6) |
+| Hungry with food in reach, per 1000 people a day in ordinary times (1.15 now) | 0.91 | 0.96 | 0.71 |
+
+1. **Failed, narrowly.** 56% of those with food within reach are under 5, not 60%. As expected there is almost never a meal at home (1.4%).
+2. **Failed.** `notice` changed hunger in ordinary times by -2.6%, not a quarter.
+3. **Held.** `bread` made no change larger than chance, and `family` is not clearly better than `notice`.
+4. **Held.** In and after droughts `notice` changed hunger by 7% (7.6% to 8.1% of people), which could be chance.
+5. **Failed.** In towns under 80 the change was -11.9%, not a fifth, and could be chance.
+
+**The test is too small for what it is asked.** With 40 worlds the range is about 20% either way in ordinary times and 27% in towns under 80.
+So "could be chance" here, and in the fourth look and the work-for-grain test, means *not shown*. It does not mean *no effect*. Those changes
+stay out because nothing showed they work, not because they were shown to fail. 160 worlds bring the range down to about 10% and 14%.
+
+## Eighth look: the same question on 160 new worlds
+`family` reached the people it was meant for, and its effect on all hunger is too small for 40 worlds to settle. It is run again with
+`notice` on 160 worlds with new seeds, since the old ones suggested the idea. Work for grain is not run again: it can reach only about 7% of the
+hungry, which 160 worlds could not show either.
+
+Expectations, written before the run:
+1. `family` lowers hunger in ordinary times by at least 10%, and the 95% range leaves out zero.
+2. It lowers the number of hungry people with food within reach by at least 30%.
+3. `notice` lowers hunger in ordinary times by less than `family` does.
+4. In and after droughts neither changes hunger by more than 10%.
+
+Decided in advance: `family` is built as a rule, and put through the tests, both exams and the halved and doubled numbers, only if the first
+holds. If it does not, both are dropped.
+
+### What the eighth look showed

@@ -133,6 +133,11 @@ if (mode === 'run') {
     console.log('\nFOOD WITHIN REACH AND STILL EMPTY, share of them: under 5, 5 to 11, 12 and over');
     for (const [k, l] of [['pantry', 'there is a meal at home'], ['buy', 'someone at home could buy at least one loaf'], ['short', 'someone has the price of a loaf, but may spend only 80% of a purse']]) console.log(`  ${['under 5', '5 to 11', '12 and over'].map((a) => pc(n(`${k} ${a}`) / t).padStart(6)).join(' ')}  ${l}`);
   }
+  if (B[0].homes) {
+    const CALM = ['war', 'lean', 'soil', 'other'], K = ['mending', 'bare', 'could', 'nohands', 'working', 'idleroom', 'idlefull'];
+    console.log('\nORDINARY TIMES, hungry per 1000 people a day: ' + ['ate since', 'shop bare', 'in reach', 'no hands', 'all work', 'jobless', 'no room', 'all'].map((x) => x.padStart(10)).join(''));
+    for (const v of Object.keys(EDITS)) { const A = by(v); if (!A.length || !A[0].homes) continue; const d = add(A, (w) => add(CALM, (k) => w.when[k].days)), r = K.map((k) => (1000 * add(A, (w) => (w.homes.small.calm[k] ?? 0) + (w.homes.other.calm[k] ?? 0))) / d); console.log(`  ${v.padEnd(44)}` + [...r, r.reduce((a, b) => a + b, 0)].map((x) => x.toFixed(2).padStart(10)).join('')); }
+  }
   const g = add(B, (w) => w.grown);
   console.log(`\nFOOD: of every 100 meals grown, ${((100 * add(B, (w) => w.exported)) / g).toFixed(1)} are sold down the river; councils buy back ${((100 * add(B, (w) => w.imported)) / g).toFixed(1)}`);
   const D = B.flatMap((w) => w.droughts);
