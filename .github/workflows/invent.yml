@@ -1,0 +1,31 @@
+# Bands with bare hands, apart from the world: can they invent things nobody listed? Runs on every push to the branch open-invention.
+name: Invent
+on:
+  push: { branches: [open-invention] }
+permissions:
+  contents: read
+jobs:
+  bands:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { kind: [blind, analogy, show, both, noneed, few, many, noclay, slow, fast] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir out && node scripts/invent.ts ${{ matrix.kind }} out/${{ matrix.kind }}.json 40 1000
+      - uses: actions/upload-artifact@v4
+        with: { name: 'bands-${{ matrix.kind }}', path: out }
+  report:
+    needs: bands
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: "{ echo '```'; node scripts/invent.ts report out/*.json; echo '```'; } | tee -a \"$GITHUB_STEP_SUMMARY\""
