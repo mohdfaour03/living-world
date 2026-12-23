@@ -316,6 +316,7 @@ export interface Person {
   since: number;
   pregnant: number; // days left, 0 = not
   lastBirth: number;
+  nurse?: number; // what a child at the breast costs her, as a share of her own needs
   desiredKids: number;
   parents: number[];
   children: number[];

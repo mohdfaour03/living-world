@@ -28,6 +28,7 @@ import { holds, remember, setGoal, yearEnd } from './psyche.ts';
 import { firstArts, pickUp, practise, tillage } from './arts.ts';
 import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
 import { dailyTools } from './tools.ts';
+import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
 import { creedShares, dailyCreed } from './creed.ts';
 import { AXES, allLinks, applyValues, firstHabits, firstValues, inherit, type Links } from './culture.ts';
@@ -498,7 +499,7 @@ export class Simulation {
     b.cash = 0;
     const list = this.world.byType[b.type];
     if (list.includes(b)) list.splice(list.indexOf(b), 1); // a half-built one was never on it
-    this.businesses.splice(this.businesses.indexOf(b), 1);
+    if (this.businesses.includes(b)) this.businesses.splice(this.businesses.indexOf(b), 1);
     // whatever is in the barn or the back room is sold off to the others in the trade
     if (list.length) {
       list[0].stockFood += b.stockFood;
@@ -1183,6 +1184,7 @@ export class Simulation {
     this.settleDown(p, day, age, ageDays);
     this.support(p, day, age, ageDays);
     this.childbearing(p, day, age, ageDays);
+    if (!p.alive) return;
     if (p.partnerId >= 0 && p.id < p.partnerId) this.coupleDaily(p, this.people[p.partnerId], day);
     this.oldWars(p, day, age, ageDays);
     this.leaveNest(p, day, age, ageDays);
@@ -1260,7 +1262,7 @@ export class Simulation {
       (p.homeId < 0 ? 0.3 : 0) + (p.debt > 40 ? 0.15 : 0) + (p.drink > 0.5 ? 0.35 * p.drink : 0)) * (1.5 - 0.09 * (this.links.given ? Math.min(10, p.close) : 4));
     p.wear = clamp01(p.wear + (strain - p.wear) / (strain > p.wear ? 25 : 70));
     // the first year is the most dangerous until old age, the next few less so
-    const small = age < 1 ? 0.045 : age < 5 ? 0.009 : 0;
+    const small = (age < 1 ? 0.045 : age < 5 ? 0.009 : 0) * (age < 2 ? unprotected(this, p, ageDays) : 1);
     const hazard = ((small + 0.0001 * Math.exp(0.085 * age)) / DAYS_PER_YEAR) * (this.params.mortality / p.mods.longevity) * (1 + (1 - p.health) * 3) * Math.exp(2 * (p.wear - WEAR_PAR) + 0.6 * Math.min(1, p.early)) * this.chill(p, age);
     if (r.next() < hazard) {
       this.die(p, age > 62 ? 'old age' : age < 5 ? 'a fever' : r.chance(0.5) ? 'an accident' : 'a sudden illness');
@@ -1336,6 +1338,7 @@ export class Simulation {
   /** Expecting, and hoping to be. */
   private childbearing(p: Person, day: number, age: number, ageDays: number): void {
     const r = this.rng;
+    if (p.sex === 'f') p.nurse = nurses(this, p);
     // children
     if (p.pregnant > 0) {
       if (--p.pregnant === 0) this.birth(p);
@@ -1348,7 +1351,7 @@ export class Simulation {
         // a hungry body conceives less, and couples wait out years when bread is dear (Galloway 1988)
         // a child at the breast holds the next one off until it is weaned, in the second year or so; if it dies, nothing does
         const last = p.children.length ? this.people[p.children[p.children.length - 1]] : null;
-        const nursing = last?.alive && day - p.lastBirth < 60 + hash2(p.key, 72) * 36 ? 0.12 : 1;
+        const nursing = last?.alive && day - p.lastBirth < weaning(p) ? 0.12 : 1;
         const ease = nursing * clamp((p.money + m.money) / 60, 0.4, 1) * clamp(0.3 + p.hunger, 0.3, 1) * this.dearth();
         if (kids < p.desiredKids && r.next() < (p.married ? 0.045 : 0.012) * this.params.fertility * p.mods.fertility * m.mods.fertility * ease) {
           p.pregnant = 36;
@@ -1668,6 +1671,7 @@ export class Simulation {
     this.totals.births++;
     this.note('birth', { o: baby.id, x: mother.id });
     this.emit(mother, 'baby');
+    if (CARE.birth && this.rng.chance(childbed(mother) * this.params.mortality)) this.die(mother, 'childbirth');
   }
 
   unplug(p: Person, heir: Person | null = null) {
