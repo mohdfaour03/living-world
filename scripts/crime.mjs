@@ -1,5 +1,5 @@
 // Who steals, why, and in how big a town? Watches a throwaway copy of the rules; the project is never changed.
-//   node scripts/crime.mjs run <out.json> <seed> base [years,towns,people]
+//   node scripts/crime.mjs run <out.json> <seed> <base|staff> [years,towns,people]
 //   node scripts/crime.mjs report <out*.json>
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,16 +13,24 @@ const MARKS = [
   ['mind.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, (p as any).motive, sim, b);", 1],
   ['realm.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, 'road');", 2],
 ];
-const KINDS = ['hunger', 'thrill', 'road'], BINS = [[0, 80], [80, 120], [120, 180], [180, 1e9]], YEAR = 48;
+const EDITS = {
+  base: [],
+  // school, clinic and town hall are staffed in proportion to the town, with no minimum of two each
+  staff: [
+    ['sim.ts', 'b.slots = Math.max(2, Math.ceil((share * workingAge) / this.world.byType[b.type].length));', 'b.slots = Math.round((share * workingAge) / this.world.byType[b.type].length);', 1],
+    ['sim.ts', 'const per = Math.max(2, Math.ceil((share * lean * A) / list.length));', 'const per = isPublic(list[0]) ? Math.round((share * lean * A) / list.length) : Math.max(2, Math.ceil((share * lean * A) / list.length));', 1],
+    ['sim.ts', 'const fill = Math.max(1, Math.round(per * 0.88));', 'const fill = isPublic(b) ? Math.round(per * 0.88) : Math.max(1, Math.round(per * 0.88));', 1],
+  ],
+};
+const JOBS = ['farm', 'workshop', 'market', 'tavern', 'public'], KINDS = ['hunger', 'thrill', 'road'], BINS = [[0, 80], [80, 120], [120, 180], [180, 1e9]], YEAR = 48;
 const [mode, ...rest] = process.argv.slice(2);
 
 if (mode === 'run') {
   const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '20,5,150').split(',').map(Number);
-  if (variant !== 'base') throw new Error('crime.mjs only watches the world as it is: use base');
   const dir = mkdtempSync(join(tmpdir(), 'crime-'));
   cpSync(new URL('../src/sim', import.meta.url), join(dir, 'sim'), { recursive: true });
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
-  for (const [f, a, b, n] of MARKS) {
+  for (const [f, a, b, n] of [...MARKS, ...EDITS[variant]]) {
     const p = join(dir, 'sim', f), s = readFileSync(p, 'utf8');
     if (s.split(a).length !== n + 1) throw new Error(`expected ${n} of "${a}" in ${f}`);
     writeFileSync(p, s.split(a).join(b));
@@ -45,7 +53,9 @@ if (mode === 'run') {
       const t = T.get(s) ?? []; T.set(s, t);
       const y = Math.floor((day - 1) / YEAR), pop = s.living.filter((p) => p.alive).length;
       if (!pop) continue;
-      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0 });
+      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0, work: 0, idle: 0, jobs: {} });
+      for (const b of s.businesses) { const k = JOBS.includes(b.type) ? b.type : 'public'; e.jobs[k] = (e.jobs[k] ?? 0) + b.employees.length; }
+      for (const p of s.living) if (p.alive) { const a = s.age(p); if (a >= 16 && a < 65) { e.work++; if (p.jobId < 0) e.idle++; } }
       const F = s.world.byType.farm, c = reaped.get(s);
       e.grown += c.sum; c.sum = 0; e.soil += s.soil; e.barn += F.reduce((a, f) => a + f.stockFood, 0); e.farms += F.filter((f) => f.employees.length).length; e.hands += F.reduce((a, f) => a + f.employees.length, 0);
       e.price += s.world.byType.market[0]?.priceFood ?? 1.5; e.coin += s.treasury; if (s.famineDays > 0) e.dry++;
@@ -62,7 +72,7 @@ if (mode === 'run') {
   writeFileSync(out, JSON.stringify({ seed, variant, years, towns: [...T.values()].map((t) => t.filter((e) => e && e.y >= 2 && e.days === YEAR)) }));
   rmSync(dir, { recursive: true, force: true });
 } else {
-  const W = rest.map((f) => JSON.parse(readFileSync(f, 'utf8'))), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const ALL = rest.map((f) => JSON.parse(readFileSync(f, 'utf8'))), W = ALL.filter((w) => w.variant === 'base'), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   let z = 5; const rnd = () => ((z = (z * 48271) % 2147483647) / 2147483647);
   const range = (f, d = 2) => { const r = []; for (let k = 0; k < 2000; k++) r.push(f(W.map(() => W[Math.floor(rnd() * W.length)]))); r.sort((a, b) => a - b); return `${f(W).toFixed(d)} (${r[50].toFixed(d)} to ${r[1949].toFixed(d)})`; };
   // the exam's own sum: log of offences a year against log of size, one point per town with eight years or more
@@ -100,5 +110,18 @@ if (mode === 'run') {
     table('IS THE THIEF KNOWN? thefts in the shop, by size in the same year', [
       ['people there', (S) => (sum(S, 'there') / sum(S, 'seen')).toFixed(1)], ['familiarity', (S) => (sum(S, 'know') / sum(S, 'there')).toFixed(3)], ['% nobody there', (S) => ((100 * sum(S, 'empty')) / sum(S, 'seen')).toFixed(1)], ['% only strangers', (S) => ((100 * sum(S, 'alone')) / sum(S, 'seen')).toFixed(1)], ['thefts', (S) => String(sum(S, 'seen'))],
     ], BINS.map((b) => [name(b), inBin(W, b)]));
+    const share = (k) => (S) => ((100 * S.reduce((a, e) => a + (e.jobs[k] ?? 0), 0)) / sum(S, 'work')).toFixed(1);
+    if (E[0].jobs) for (const v of Object.keys(EDITS)) {
+      const V = ALL.filter((w) => w.variant === v); if (!V.length) continue;
+      table(`WHERE PEOPLE OF 16 TO 64 WORK, %, ${v}, by size in the same year`, [...JOBS.map((k) => [k, share(k)]), ['no job', (S) => ((100 * sum(S, 'idle')) / sum(S, 'work')).toFixed(1)], ['meals grown', per('grown', 2)], ['% starving', (S) => ((100 * sum(S, 'hungry')) / sum(S, 'pop')).toFixed(2)], ['hunger theft', (S) => ((100 * sum(S, 'hunger')) / (sum(S, 'pop') / YEAR)).toFixed(1)], ['town years', (S) => String(S.length)]], BINS.map((b) => [name(b), inBin(V, b)]));
+      if (v === 'base') continue;
+      const P = W.map((b) => [b, V.find((w) => w.seed === b.seed)]).filter((p) => p[1]);
+      const vs = (label, f, d = 2) => { const r = []; for (let k = 0; k < 2000; k++) { const Q = P.map(() => P[Math.floor(rnd() * P.length)]); r.push(f(Q.map((p) => p[1])) - f(Q.map((p) => p[0]))); } r.sort((a, b) => a - b); const x = f(P.map((p) => p[0])), y = f(P.map((p) => p[1])); console.log(`  ${label.padEnd(44)} ${x.toFixed(d)} -> ${y.toFixed(d)}, change ${(y - x).toFixed(d)} (${r[50].toFixed(d)} to ${r[1949].toFixed(d)})`); };
+      const starve = (b) => (A) => { const S = inBin(A, b); return (100 * sum(S, 'hungry')) / sum(S, 'pop'); };
+      console.log(`\nWHAT IF: ${v} against base, same seeds, 95% range`);
+      vs('% starving, towns under 80', starve(BINS[0])); vs('% starving, towns of 180 and over', starve(BINS[3])); vs('% starving, all towns', starve([0, 1e9]));
+      vs('hunger theft per 100 a year, under 80', (A) => rate(A, BINS[0], 'hunger'), 1); vs('hunger theft per 100 a year, 180 and over', (A) => rate(A, BINS[3], 'hunger'), 1);
+      vs('power of all offences', slope(KINDS)); vs('people on the island', (A) => A.reduce((a, w) => a + w.towns.flat().reduce((x, e) => x + e.pop / e.days, 0), 0) / A.length / (A[0].years - 2), 0);
+    }
   }
 }

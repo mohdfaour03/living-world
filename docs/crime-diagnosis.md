@@ -91,3 +91,32 @@ Expectations, written before the run and after trying two tiny worlds:
 4. Even in the biggest towns, though, someone present usually knows the thief, so recognition can explain little at this scale.
 
 ### What the third look showed
+
+| Size three years earlier | Starving | Meals grown a head a day | People on farms | Land | Soil | Land x soil |
+|---|---|---|---|---|---|---|
+| Under 80, first towns (only 42 town years) | 1.72% | 1.7 | 22% | 0.47 | 1.02 | 0.48 |
+| Under 80, founded later | 1.23% | 2.5 | 23% | 0.57 | 1.02 | 0.58 |
+| 80 to 120, first towns | 1.20% | 2.0 | 21% | 0.51 | 0.98 | 0.50 |
+| 180 or more, first towns | 0.57% | 3.2 | 29% | 0.76 | 0.69 | 0.52 |
+
+1. **Half held.** Founded towns do stand on poorer land (0.57 when under 80, against 0.68 for the average first town). But it is not why
+   they are hungry: big towns have worn their soil down, and land times soil comes out about the same.
+2. **Failed.** Small first towns grow far less per head, not the same. They do have more lean years.
+3. **Held.** In the shop, familiarity with the thief falls from 0.46 in towns under 80 to 0.23 in towns of 180 or more.
+4. **Held.** Only about one theft in ten happens among strangers alone, in every size of town.
+
+The clearest difference is hands: 21% to 23% of people in small towns work on farms, against 29% in big ones.
+
+## Fourth look: too many officials in a hamlet?
+The rules give every school, clinic and town hall at least two workers, however small the town. In a village of 60 that is about six of
+some 35 workers. The first look noticed this (19% of workers against 10%) and set it aside because small towns did not look hungrier.
+They are, so it is back. The what-if `staff` staffs public buildings in proportion to the town, with no minimum.
+
+Expectations, written before the run:
+1. In towns under 80, public work takes at least 1.5 times the share of workers it takes in towns of 180 or more.
+2. `staff` lowers starving in towns under 80 by 10% to 40%, and hunger theft there with it. Freed hands have to find farm work first, so it
+   will not close the gap.
+3. In towns of 180 or more nothing noticeable changes.
+4. The power of all offences rises, but stays far below 1.
+
+### What the fourth look showed
