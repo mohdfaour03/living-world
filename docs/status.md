@@ -63,7 +63,7 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
    shops and offices of a bigger town (fixed in version 22). See [crime-diagnosis.md](crime-diagnosis.md) for what is known of the rest.
 2. Let technology grow without a ceiling. Know-how today is a fixed list of 16 ideas in `src/sim/arts.ts`, each worth the same, hit on by
    chance and not out of need. A person who knows all eight of a trade does about a quarter more in a day than one who knows the three common ones.
-   Next to look at: how often ideas appear, spread and get lost, before designing anything.
+   Being measured now, before designing anything: how often ideas appear, spread and get lost ([knowhow.md](knowhow.md)).
 3. Find out why most wars start small, instead of assuming it.
 4. Check whether the fall in farmers' sons farming is real, on new seeds.
 5. Contentment barely changes from year to year.
