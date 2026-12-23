@@ -120,3 +120,30 @@ Expectations, written before the run:
 4. The power of all offences rises, but stays far below 1.
 
 ### What the fourth look showed
+
+| 16 to 64 year olds, % | Farm | Workshop | Shop and tavern | Public | No job | Starving |
+|---|---|---|---|---|---|---|
+| Towns under 80, as it is | 34.6 | 14.5 | 24.7 | 16.4 | 11.4 | 1.80% |
+| Towns under 80, `staff` | 37.0 | 15.9 | 26.1 | 10.3 | 12.5 | 1.50% |
+| Towns of 180 or more, as it is | 49.1 | 18.5 | 15.2 | 10.3 | 12.7 | 0.61% |
+
+1. **Held.** Public work takes 1.6 times the share in small towns.
+2. **Failed.** Starving in small towns went from 1.80% to 1.50%, but that could be chance (change -0.30, range -0.89 to +0.29). Hunger theft
+   there did not fall (15.5 to 18.6 per 100, change +3.1, range -3.3 to +9.6).
+3. **Failed.** Starving in big towns fell slightly (0.61% to 0.39%, range -0.41 to -0.02).
+4. **Not shown.** The power went from 0.23 to 0.28 (change +0.04, range -0.16 to +0.24).
+
+So the rule was **not** changed. Officials are not what keeps small towns hungry.
+
+## Fifth look: why do idle people not farm when food is short?
+One worker in nine has no job, even in towns where people starve. Food can only be grown by someone a farm has hired. A farm adds a job only
+when it is full and holds 14 days of wages, while its owner takes out a fifth of everything above 7 days of wages each day. The code also has
+a remark that a struggling business "shrinks back", but no rule does it: the number of jobs in a shop or tavern never falls.
+
+Expectations, written before the run:
+1. On hungry days in towns under 80, most farms cannot take anyone on: they are full, or have no money to hire.
+2. The barrier is mostly money, not the limit of 10 hands to a farm.
+3. In small towns farms offer less than any other work, so people with a choice go elsewhere.
+4. Towns that have shrunk by a fifth or more keep a larger share of their people in shops and taverns than towns of the same size that have not.
+
+### What the fifth look showed

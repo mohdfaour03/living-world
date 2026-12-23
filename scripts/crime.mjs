@@ -41,7 +41,7 @@ if (mode === 'run') {
     done.push([p, kind, there]);
   };
   const { Realm } = await import(pathToFileURL(join(dir, 'sim', 'realm.ts')).href);
-  const R = new Realm({ seed, towns, population }), T = new Map(), first = new Set(R.towns), reaped = new Map();
+  const R = new Realm({ seed, towns, population }), T = new Map(), first = new Set(R.towns), reaped = new Map(), peak = new Map();
   for (let day = 1; day <= years * YEAR; day++) {
     for (let k = 0; k < 144; k++) {
       R.step();
@@ -53,8 +53,18 @@ if (mode === 'run') {
       const t = T.get(s) ?? []; T.set(s, t);
       const y = Math.floor((day - 1) / YEAR), pop = s.living.filter((p) => p.alive).length;
       if (!pop) continue;
-      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0, work: 0, idle: 0, jobs: {} });
-      for (const b of s.businesses) { const k = JOBS.includes(b.type) ? b.type : 'public'; e.jobs[k] = (e.jobs[k] ?? 0) + b.employees.length; }
+      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0, work: 0, idle: 0, jobs: {}, pay: {}, peak: 0, calm: {}, hungryDays: {} });
+      for (const b of s.businesses) { const k = JOBS.includes(b.type) ? b.type : 'public'; e.jobs[k] = (e.jobs[k] ?? 0) + b.employees.length; e.pay[k] = (e.pay[k] ?? 0) + b.wage * b.employees.length; }
+      // can someone without a job get one on a farm today? the same tests the rules use when hiring
+      const top = Math.max(pop, peak.get(s) ?? 0); peak.set(s, top); e.peak += top;
+      const starving = s.living.filter((p) => p.alive && p.starving).length / pop, D = starving >= 0.02 ? e.hungryDays : e.calm, inc = (k, n = 1) => (D[k] = (D[k] ?? 0) + n);
+      inc('days'); inc('idle', s.living.filter((p) => p.alive && !p.sick && s.age(p) >= 16 && s.age(p) < 65 && p.jobId < 0).length); inc('price', s.world.byType.market[0]?.priceFood ?? 1.5);
+      for (const f of F) {
+        if (f.closed) continue;
+        inc('farms');
+        const n = f.employees.length;
+        if (n < f.slots) inc(n && f.cash < f.wage * (n + 1) * 3 ? 'broke' : 'hiring'); else inc(f.slots >= 10 ? 'cap' : f.cash > f.slots * f.wage * 14 ? 'growing' : 'full');
+      }
       for (const p of s.living) if (p.alive) { const a = s.age(p); if (a >= 16 && a < 65) { e.work++; if (p.jobId < 0) e.idle++; } }
       const F = s.world.byType.farm, c = reaped.get(s);
       e.grown += c.sum; c.sum = 0; e.soil += s.soil; e.barn += F.reduce((a, f) => a + f.stockFood, 0); e.farms += F.filter((f) => f.employees.length).length; e.hands += F.reduce((a, f) => a + f.employees.length, 0);
@@ -122,6 +132,16 @@ if (mode === 'run') {
       vs('% starving, towns under 80', starve(BINS[0])); vs('% starving, towns of 180 and over', starve(BINS[3])); vs('% starving, all towns', starve([0, 1e9]));
       vs('hunger theft per 100 a year, under 80', (A) => rate(A, BINS[0], 'hunger'), 1); vs('hunger theft per 100 a year, 180 and over', (A) => rate(A, BINS[3], 'hunger'), 1);
       vs('power of all offences', slope(KINDS)); vs('people on the island', (A) => A.reduce((a, w) => a + w.towns.flat().reduce((x, e) => x + e.pop / e.days, 0), 0) / A.length / (A[0].years - 2), 0);
+    }
+    if (E[0].calm) {
+      for (const [label, key] of [['HUNGRY DAYS (2% or more of the town starving)', 'hungryDays'], ['OTHER DAYS', 'calm']]) {
+        const d = (S, k) => S.reduce((a, e) => a + (e[key][k] ?? 0), 0), of = (k) => (S) => ((100 * d(S, k)) / d(S, 'farms')).toFixed(1), a = (k, n) => (S) => (d(S, k) / d(S, 'days')).toFixed(n);
+        table(`CAN THE IDLE GET FARM WORK? ${label}, % of farms`, [['full, too poor', of('full')], ['full, at the limit', of('cap')], ['full, adding a job', of('growing')], ['vacancy, no money', of('broke')], ['hiring', of('hiring')], ['farms', a('farms', 1)], ['idle and well', a('idle', 1)], ['bread price', a('price', 2)], ['days', (S) => String(d(S, 'days'))]], BINS.map((b) => [name(b), inBin(W, b)]));
+      }
+      const pay = (k) => (S) => (S.reduce((a, e) => a + (e.pay[k] ?? 0), 0) / S.reduce((a, e) => a + (e.jobs[k] ?? 0), 0)).toFixed(1);
+      table('DAILY PAY OFFERED', JOBS.map((k) => [k, pay(k)]), BINS.map((b) => [name(b), inBin(W, b)]));
+      const shrunk = (S, yes) => S.filter((e) => e.pop / e.peak < 0.8 === yes);
+      table('DO SHOPS SHRINK WITH THEIR TOWN? % of people of 16 to 64', [['shop and tavern', (S) => (+share('market')(S) + +share('tavern')(S)).toFixed(1)], ['public', share('public')], ['farm', share('farm')], ['% starving', (S) => ((100 * sum(S, 'hungry')) / sum(S, 'pop')).toFixed(2)], ['town years', (S) => String(S.length)]], BINS.slice(0, 3).flatMap((b) => [[`${name(b)}, was larger`, shrunk(inBin(W, b), true)], [`${name(b)}, was not`, shrunk(inBin(W, b), false)]]));
     }
   }
 }
