@@ -257,3 +257,10 @@ for (const [what, wear] of [['is given up', 0.5], ['falls in half mended', 0.996
   o.money = 0;
   for (let i = 0; i < 40; i++) morning(T); // which checks the books
 });
+
+test('an owner with plenty of money has a thatched house built better', { todo: 'those who live there mend it first, so it is never worn enough until the posts rot, in 17 years at the earliest' }, () => {
+  const T = yard('better'), o = rich(T), h = T.world.byType.house.find((x) => x.residents.some((id) => T.age(T.people[id]) > 20 && T.age(T.people[id]) < 50))!;
+  h.landlord = o.id; h.made = 0;
+  work(T, 15 * YEAR, () => { o.money = 20000; });
+  assert.ok(h.made! > 0, '15 years, 20,000 coins, builders who can frame a house, and still thatch');
+});
