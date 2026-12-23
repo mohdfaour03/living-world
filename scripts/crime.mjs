@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 const MARKS = [
   ['mind.ts', "&& p.money < market.priceFood) consider('steal', urge);", "&& p.money < market.priceFood) { (p as any).motive = 'hunger'; consider('steal', urge); }", 1],
   ['mind.ts', "consider('steal', 2);", "{ (p as any).motive = 'thrill'; consider('steal', 2); }", 1],
-  ['mind.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, (p as any).motive);", 1],
+  ['mind.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, (p as any).motive, sim, b);", 1],
   ['realm.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, 'road');", 2],
 ];
 const KINDS = ['hunger', 'thrill', 'road'], BINS = [[0, 80], [80, 120], [120, 180], [180, 1e9]], YEAR = 48;
@@ -27,22 +27,36 @@ if (mode === 'run') {
     if (s.split(a).length !== n + 1) throw new Error(`expected ${n} of "${a}" in ${f}`);
     writeFileSync(p, s.split(a).join(b));
   }
-  const done = []; globalThis.crime = (p, kind) => done.push([p, kind]);
+  const done = []; globalThis.crime = (p, kind, sim, b) => {
+    // who was there, and how well did they know the thief? (0 a stranger, 1 as familiar as can be)
+    const there = b ? b.occupants.filter((id) => id !== p.id).map((id) => sim.people[id].rels.get(p.id)?.fam ?? 0) : null;
+    done.push([p, kind, there]);
+  };
   const { Realm } = await import(pathToFileURL(join(dir, 'sim', 'realm.ts')).href);
-  const R = new Realm({ seed, towns, population }), T = new Map();
+  const R = new Realm({ seed, towns, population }), T = new Map(), first = new Set(R.towns), reaped = new Map();
   for (let day = 1; day <= years * YEAR; day++) {
-    for (let k = 0; k < 144; k++) R.step();
+    for (let k = 0; k < 144; k++) {
+      R.step();
+      for (const s of R.towns) { const c = reaped.get(s) ?? { last: 0, sum: 0 }; reaped.set(s, c); if (s.reaped !== c.last) { c.sum += s.reaped > c.last ? s.reaped - c.last : s.reaped; c.last = s.reaped; } }
+    }
     const at = new Map();
     for (const s of R.towns) for (const p of s.living) if (p.alive) at.set(p, s);
     for (const s of R.towns) {
       const t = T.get(s) ?? []; T.set(s, t);
       const y = Math.floor((day - 1) / YEAR), pop = s.living.filter((p) => p.alive).length;
       if (!pop) continue;
-      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0 });
+      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0, founded: !first.has(s), land: s.land, soil: 0, grown: 0, barn: 0, farms: 0, hands: 0, price: 0, coin: 0, dry: 0, seen: 0, there: 0, know: 0, alone: 0, empty: 0 });
+      const F = s.world.byType.farm, c = reaped.get(s);
+      e.grown += c.sum; c.sum = 0; e.soil += s.soil; e.barn += F.reduce((a, f) => a + f.stockFood, 0); e.farms += F.filter((f) => f.employees.length).length; e.hands += F.reduce((a, f) => a + f.employees.length, 0);
+      e.price += s.world.byType.market[0]?.priceFood ?? 1.5; e.coin += s.treasury; if (s.famineDays > 0) e.dry++;
       e.days++; e.pop += pop;
       for (const p of s.living) if (p.alive) { if (p.starving) e.hungry++; const a = s.age(p); if (a >= 12 && a < 27) e.youth++; }
     }
-    for (const [p, kind] of done.splice(0)) { const s = at.get(p); if (s) T.get(s).at(-1)[kind]++; }
+    for (const [p, kind, there] of done.splice(0)) {
+      const s = at.get(p); if (!s) continue;
+      const e = T.get(s).at(-1); e[kind]++;
+      if (there) { e.seen++; e.there += there.length; e.know += there.reduce((a, x) => a + x, 0); if (!there.length) e.empty++; else if (!there.some((x) => x >= 0.2)) e.alone++; }
+    }
   }
   // the first two years are left out, as in the exam
   writeFileSync(out, JSON.stringify({ seed, variant, years, towns: [...T.values()].map((t) => t.filter((e) => e && e.y >= 2 && e.days === YEAR)) }));
@@ -70,4 +84,21 @@ if (mode === 'run') {
   console.log(`  thrill per youth ${range((A) => rate(A, small, 'thrill', 'youth') / rate(A, big, 'thrill', 'youth'))}`);
   const E = W.flatMap((w) => w.towns.flat()), byH = [...E].sort((a, b) => b.hunger - a.hunger), tot = E.reduce((a, e) => a + e.hunger, 0);
   console.log(`\nThe worst 5% of town years hold ${((100 * byH.slice(0, Math.ceil(E.length * 0.05)).reduce((a, e) => a + e.hunger, 0)) / tot).toFixed(0)}% of hunger theft`);
+  if (E[0].grown !== undefined) {
+    const table = (title, cols, sets) => {
+      console.log(`\n${title}\n  ${'town size'.padEnd(26)}${cols.map((c) => c[0].padStart(18)).join('')}`);
+      for (const [name, S] of sets) if (S.length) console.log(`  ${name.padEnd(26)}${cols.map((c) => c[1](S).padStart(18)).join('')}`);
+    };
+    const sum = (S, k) => S.reduce((a, e) => a + e[k], 0), per = (k, d) => (S) => (sum(S, k) / sum(S, 'pop')).toFixed(d), day = (k, d) => (S) => (sum(S, k) / sum(S, 'days')).toFixed(d);
+    // size three years earlier, so that a town made small by hunger is not counted as small
+    const past = (b, pick) => W.flatMap((w) => w.towns).flatMap((t) => t.filter((e, i) => i >= 3 && t[i - 3].pop / t[i - 3].days >= b[0] && t[i - 3].pop / t[i - 3].days < b[1] && pick(e)));
+    const name = (b) => (b[1] > 1e6 ? '180 and over' : b[0] ? `${b[0]} to ${b[1]}` : 'under 80');
+    table('WHY ARE SMALL TOWNS HUNGRY? by size three years earlier', [
+      ['% starving', (S) => ((100 * sum(S, 'hungry')) / sum(S, 'pop')).toFixed(2)], ['meals grown', per('grown', 2)], ['lean years %', (S) => ((100 * S.filter((e) => e.grown / e.pop < 1.8).length) / S.length).toFixed(0)],
+      ['farms', day('farms', 1)], ['% on farms', (S) => ((100 * sum(S, 'hands')) / sum(S, 'pop')).toFixed(1)], ['land', (S) => mean(S.map((e) => e.land)).toFixed(2)], ['soil', day('soil', 2)], ['meals stored', per('barn', 1)], ['bread price', day('price', 2)], ['council coin', per('coin', 0)], ['town years', (S) => String(S.length)],
+    ], [...BINS.map((b) => [`${name(b)}, first towns`, past(b, (e) => !e.founded)]), ...BINS.map((b) => [`${name(b)}, founded later`, past(b, (e) => e.founded)])]);
+    table('IS THE THIEF KNOWN? thefts in the shop, by size in the same year', [
+      ['people there', (S) => (sum(S, 'there') / sum(S, 'seen')).toFixed(1)], ['familiarity', (S) => (sum(S, 'know') / sum(S, 'there')).toFixed(3)], ['% nobody there', (S) => ((100 * sum(S, 'empty')) / sum(S, 'seen')).toFixed(1)], ['% only strangers', (S) => ((100 * sum(S, 'alone')) / sum(S, 'seen')).toFixed(1)], ['thefts', (S) => String(sum(S, 'seen'))],
+    ], BINS.map((b) => [name(b), inBin(W, b)]));
+  }
 }

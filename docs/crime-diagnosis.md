@@ -6,7 +6,7 @@
   comment on that rule says someone with coins waits for morning.
 - Towns shrink in famines (91 to 60 people, 81 to 58). So many small towns are small because they starved.
 - Ruled out: overhead. Small towns do have more public staff (19% of workers against 10%), but towns that begin small
-  are not hungrier than big ones. Staffing was left alone.
+  are not hungrier than big ones. Staffing was left alone. (The part about hunger was wrong: see the second look below.)
 
 ## The change
 Only someone who cannot pay steals from hunger. No number was added or altered.
@@ -54,3 +54,40 @@ neighbours' farms. No rule is changed. Expectations, written before the run, aft
 4. A few disasters decide it: the worst 5% of town years hold more than half of all hunger theft.
 
 ### What the 40 worlds showed
+
+290 towns, 4,997 town years.
+
+| Offences per 100 people a year | Hunger | Thrill | Road and raids | All |
+|---|---|---|---|---|
+| Towns under 80 people | 15.5 | 6.5 | 2.0 | 24.0 |
+| 80 to 120 | 9.9 | 7.0 | 1.7 | 18.6 |
+| 120 to 180 | 3.8 | 6.3 | 1.0 | 11.1 |
+| 180 or more | 2.1 | 6.7 | 1.1 | 9.9 |
+
+1. **Half held.** Hunger theft is 7.3 times as common per head in small towns (range 4.9 to 10.2), but it is 37% of all offences, not half.
+2. **Held.** Theft for the thrill of it has a power of 0.91 (0.81 to 1.01).
+3. **Half held.** Without hunger theft the power is 0.80 (0.71 to 0.88): it still fails, but it is below 1 and not near it.
+4. **Failed, narrowly.** The worst 5% of town years hold 46% of hunger theft, not more than half.
+
+With 40 worlds the power for all offences is 0.23 (0.10 to 0.36), against a real figure of about 1.16.
+
+**Which way round is it?** Both. After a year with more than 5% of its people starving a town is 7% smaller. But towns that were small three
+years earlier also starve about twice as often (1.26% against 0.57%), and towns first seen small, mostly newly founded ones, have 3.7
+times the hunger theft. The first look, which ruled this out, had too few towns to see it.
+
+## Third look: why small towns go hungry, and whether thieves are known
+One known reason why cities have more crime is that a thief there is less likely to be caught or recognised; it explains at most a fifth
+of the difference ([Glaeser & Sacerdote 1999](https://www.nber.org/papers/w5430), abstract). Here, the chance of being caught rises with
+the number of people in the shop, and whether any of them knows the thief makes no difference.
+
+A caution about the exam question itself: its 1.16 comes from modern American cities of many thousands to millions. Our towns have 50 to
+300 people. The question stays in the exam, but a miss here says less than a miss on village life would.
+
+Expectations, written before the run and after trying two tiny worlds:
+1. Towns founded later stand on poorer land than the first towns, and that is why they are hungrier.
+2. Among the first towns, small ones grow as much per head as big ones but have more lean years, because they have fewer farms to share out
+   good and bad luck.
+3. People in the shop know the thief less well in bigger towns.
+4. Even in the biggest towns, though, someone present usually knows the thief, so recognition can explain little at this scale.
+
+### What the third look showed
