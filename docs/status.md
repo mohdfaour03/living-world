@@ -56,11 +56,14 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
    shops and offices of a bigger town, which leaves too few hands on farms. Sizing those to the town cut hunger theft there by nearly half
    in a what-if on 160 worlds. Next: make it a rule and test it on new worlds with the exams. An earlier power of -0.46 came from
    five islands and was mostly chance; see [crime-diagnosis.md](crime-diagnosis.md).
-2. Find out why most wars start small, instead of assuming it.
-3. Check whether the fall in farmers' sons farming is real, on new seeds.
-4. Contentment barely changes from year to year.
-5. A new sealed exam by an independent examiner who does not read the rules.
-6. Speed. A 25-minute run of version 19 did not reach year 30 (29 to 47 s a year, with other tests running). Centuries are
+2. Let technology grow without a ceiling. Know-how today is a fixed list of 16 ideas in `src/sim/arts.ts`, each worth the same, hit on by
+   chance and not out of need. A person who knows all eight of a trade does about a quarter more in a day than one who knows the three common ones.
+   Next to look at: how often ideas appear, spread and get lost, before designing anything.
+3. Find out why most wars start small, instead of assuming it.
+4. Check whether the fall in farmers' sons farming is real, on new seeds.
+5. Contentment barely changes from year to year.
+6. A new sealed exam by an independent examiner who does not read the rules.
+7. Speed. A 25-minute run of version 19 did not reach year 30 (29 to 47 s a year, with other tests running). Centuries are
    untested, and 100,000 years is out of reach without a much faster, coarser mode.
 
 ## Working rule

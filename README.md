@@ -32,6 +32,8 @@ The goal is a whole world. Today it is one island of about six towns and 1,000 p
 
 - several lands and peoples, with seas between them
 - a beginning with small roaming bands, where fire, shelter and farming have to be discovered
+- inventions nobody listed in advance: people put them together from need, materials and what they already know, and each one opens the way
+  to others. Today there are 16 know-hows on a fixed list, found by chance, and together they add about a quarter to a day's work
 - histories that run for centuries and longer, which needs a much faster way of simulating quiet times
 
 ## Known problems

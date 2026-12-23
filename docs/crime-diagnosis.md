@@ -505,3 +505,27 @@ the gap in coin people hold. They still have 40% of workers on farms against 50%
 
 What this does not show: hunger over all towns together fell by 0.09 points, which could be chance (range -0.21 to +0.02), and big towns did not change.
 No rule has been changed yet. These worlds were used to find the cause, so a rule would be tested on new ones, with the exams.
+
+## The change being tested: posts that fit the town
+**The cause.** A shop or tavern adds a post whenever its till is full, but the number of hands there changes nothing it sells: one shopkeeper
+serves as many as four. The post then never goes away, however far the town shrinks. A school, clinic or town hall has two posts at least,
+in a hamlet as in a town. An extra hand on a farm does grow food. So the smaller the town, the more of its hands are where they add nothing.
+
+**The rule.** Shops, taverns, schools, clinics and town halls have posts in proportion to the people of working age, using the shares every
+town already begins with (10%, 8%, 3%, 2.5% and 3%). A shop or tavern keeps at least one. Nobody is dismissed: a post goes when its holder leaves.
+It is on the branch `posts-fit-town`, and gives the same worlds as the what-if `village`, checked on one small world.
+
+**The test.** 160 new worlds (seeds `posts`) with the rule, with the old rule (`fullposts`), and with the shares halved and doubled. Then exams 4
+and 6 on their ten worlds.
+
+Expectations, written before the run, for the rule against the old one:
+1. Hunger in towns under 80 falls by at least 15%, and the 95% range leaves out zero.
+2. Hunger theft there falls by at least 25%, and the range leaves out zero.
+3. Food grown a head there rises by at least 8%.
+4. Hunger in towns of 180 or more does not rise beyond chance.
+5. Halving the shares helps small towns at least as much as the rule. Doubling them helps less than half as much, because it brings the second post back.
+6. In exams 4 and 6 no more questions fail than now (2), beyond chance.
+
+The rule is kept if 1, 2, 4 and 6 hold.
+
+Known gap: a school with no teacher still teaches. That can only matter in hamlets with fewer than about 17 people of working age.
