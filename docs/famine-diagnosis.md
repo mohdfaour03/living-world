@@ -47,3 +47,17 @@ still food elsewhere in town, so barns and taverns are now counted apart.
 3. Most hungry children live with a grown-up who has some money. Few are orphans.
 
 ## What the second run showed
+
+The same 40 worlds, looked at each day at noon. Shares are of the hungry in ordinary times, away from droughts.
+
+1. **Held, just.** 36% had food within reach: it was already at home (13%), or a grown-up there could buy a little (16%) or plenty (6%).
+2. **Failed.** The loaf contradiction accounts for 1.5%, and removing it changed nothing we can measure (-0.3%, range -19% to +23%).
+3. **Failed.** Only 22% of hungry children live with another grown-up who could buy food. Few are orphans (0.8%), as expected.
+
+The largest group in ordinary times (34%) had already eaten and was recovering. In droughts 84% of the hungry faced a bare shop.
+
+## Is a famine here too deadly?
+No. A drought costs a town about 29% of a normal year's harvest, and 1.2% of its people starve during it or in the 24 days after. In
+the Great Famine of 1315-17 English harvests fell by roughly 40%, and estimates of the dead run from 10% to 15%
+([Wikipedia](https://en.wikipedia.org/wiki/Great_Famine_of_1315%E2%80%931317) and the studies it cites; most of those deaths were from
+disease). So "why do famines hit so hard?" was partly the wrong question, and softening them to lower crime would have been tuning.

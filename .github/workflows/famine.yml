@@ -1,8 +1,12 @@
-# Measures why people go hungry, on 40 worlds. Started by hand: Actions, Famine, Run workflow.
-name: Famine
+# Runs one of the measuring scripts on 40 worlds. Started by hand: Actions, Measure, Run workflow.
+name: Measure
 on:
   workflow_dispatch:
     inputs:
+      script:
+        description: famine or crime
+        type: choice
+        options: [famine, crime]
       size:
         description: years,towns,people per town
         default: '20,5,150'
@@ -32,9 +36,10 @@ jobs:
           SEED: ${{ inputs.worlds }}-${{ matrix.letter }}${{ matrix.number }}
           SIZE: ${{ inputs.size }}
           VARIANTS: ${{ inputs.variants }}
+          SCRIPT: ${{ inputs.script }}
         run: |
           mkdir out; pids=""
-          for v in $VARIANTS; do node scripts/famine.mjs run "out/$SEED-$v.json" "$SEED" $v "$SIZE" & pids="$pids $!"; done
+          for v in $VARIANTS; do node "scripts/$SCRIPT.mjs" run "out/$SEED-$v.json" "$SEED" $v "$SIZE" & pids="$pids $!"; done
           for p in $pids; do wait $p; done
       - uses: actions/upload-artifact@v4
         with: { name: "world-${{ matrix.letter }}${{ matrix.number }}", path: out }
@@ -48,5 +53,7 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
-      - run: |
-          { echo '```'; node scripts/famine.mjs report out/*.json; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - env:
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          { echo '```'; node "scripts/$SCRIPT.mjs" report out/*.json; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"

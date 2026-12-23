@@ -1,0 +1,73 @@
+// Who steals, why, and in how big a town? Watches a throwaway copy of the rules; the project is never changed.
+//   node scripts/crime.mjs run <out.json> <seed> base [years,towns,people]
+//   node scripts/crime.mjs report <out*.json>
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// only marks what is happening: no random number is drawn and no decision is altered
+const MARKS = [
+  ['mind.ts', "&& p.money < market.priceFood) consider('steal', urge);", "&& p.money < market.priceFood) { (p as any).motive = 'hunger'; consider('steal', urge); }", 1],
+  ['mind.ts', "consider('steal', 2);", "{ (p as any).motive = 'thrill'; consider('steal', 2); }", 1],
+  ['mind.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, (p as any).motive);", 1],
+  ['realm.ts', 'p.crimes++;', "p.crimes++; (globalThis as any).crime(p, 'road');", 2],
+];
+const KINDS = ['hunger', 'thrill', 'road'], BINS = [[0, 80], [80, 120], [120, 180], [180, 1e9]], YEAR = 48;
+const [mode, ...rest] = process.argv.slice(2);
+
+if (mode === 'run') {
+  const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '20,5,150').split(',').map(Number);
+  if (variant !== 'base') throw new Error('crime.mjs only watches the world as it is: use base');
+  const dir = mkdtempSync(join(tmpdir(), 'crime-'));
+  cpSync(new URL('../src/sim', import.meta.url), join(dir, 'sim'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+  for (const [f, a, b, n] of MARKS) {
+    const p = join(dir, 'sim', f), s = readFileSync(p, 'utf8');
+    if (s.split(a).length !== n + 1) throw new Error(`expected ${n} of "${a}" in ${f}`);
+    writeFileSync(p, s.split(a).join(b));
+  }
+  const done = []; globalThis.crime = (p, kind) => done.push([p, kind]);
+  const { Realm } = await import(pathToFileURL(join(dir, 'sim', 'realm.ts')).href);
+  const R = new Realm({ seed, towns, population }), T = new Map();
+  for (let day = 1; day <= years * YEAR; day++) {
+    for (let k = 0; k < 144; k++) R.step();
+    const at = new Map();
+    for (const s of R.towns) for (const p of s.living) if (p.alive) at.set(p, s);
+    for (const s of R.towns) {
+      const t = T.get(s) ?? []; T.set(s, t);
+      const y = Math.floor((day - 1) / YEAR), pop = s.living.filter((p) => p.alive).length;
+      if (!pop) continue;
+      const e = (t[y] ??= { y, days: 0, pop: 0, hungry: 0, youth: 0, hunger: 0, thrill: 0, road: 0 });
+      e.days++; e.pop += pop;
+      for (const p of s.living) if (p.alive) { if (p.starving) e.hungry++; const a = s.age(p); if (a >= 12 && a < 27) e.youth++; }
+    }
+    for (const [p, kind] of done.splice(0)) { const s = at.get(p); if (s) T.get(s).at(-1)[kind]++; }
+  }
+  // the first two years are left out, as in the exam
+  writeFileSync(out, JSON.stringify({ seed, variant, years, towns: [...T.values()].map((t) => t.filter((e) => e && e.y >= 2 && e.days === YEAR)) }));
+  rmSync(dir, { recursive: true, force: true });
+} else {
+  const W = rest.map((f) => JSON.parse(readFileSync(f, 'utf8'))), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  let z = 5; const rnd = () => ((z = (z * 48271) % 2147483647) / 2147483647);
+  const range = (f, d = 2) => { const r = []; for (let k = 0; k < 2000; k++) r.push(f(W.map(() => W[Math.floor(rnd() * W.length)]))); r.sort((a, b) => a - b); return `${f(W).toFixed(d)} (${r[50].toFixed(d)} to ${r[1949].toFixed(d)})`; };
+  // the exam's own sum: log of offences a year against log of size, one point per town with eight years or more
+  const slope = (kinds) => (A) => {
+    const P = A.flatMap((w) => w.towns).filter((t) => t.length >= 8).map((t) => [mean(t.map((e) => Math.log(e.pop / e.days))), Math.log((t.reduce((a, e) => a + kinds.reduce((b, k) => b + e[k], 0), 0) + 0.5) / t.length)]);
+    const mx = mean(P.map((p) => p[0])), my = mean(P.map((p) => p[1]));
+    return P.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / P.reduce((a, p) => a + (p[0] - mx) ** 2, 0);
+  };
+  const inBin = (A, b) => A.flatMap((w) => w.towns.flat()).filter((e) => e.pop / e.days >= b[0] && e.pop / e.days < b[1]);
+  const rate = (A, b, k, by = 'pop') => { const E = inBin(A, b); return (100 * E.reduce((a, e) => a + e[k], 0)) / (E.reduce((a, e) => a + e[by], 0) / YEAR); };
+  const all = [0, 1e9], n = W.flatMap((w) => w.towns).filter((t) => t.length >= 8).length;
+  console.log(`${W.length} worlds, ${n} towns with eight years or more\n\nOFFENCES per 100 people a year\n  town size      ${KINDS.map((k) => k.padStart(8)).join('')}     all   % starving  % aged 12-26  town years`);
+  for (const b of [...BINS, all]) { const E = inBin(W, b), pop = E.reduce((a, e) => a + e.pop, 0); console.log(`  ${(b === all ? 'all' : b[1] > 1e6 ? '180 and over' : b[0] ? `${b[0]} to ${b[1]}` : 'under 80').padEnd(14)} ${KINDS.map((k) => rate(W, b, k).toFixed(1).padStart(8)).join('')} ${KINDS.reduce((a, k) => a + rate(W, b, k), 0).toFixed(1).padStart(7)} ${((100 * E.reduce((a, e) => a + e.hungry, 0)) / pop).toFixed(2).padStart(12)} ${((100 * E.reduce((a, e) => a + e.youth, 0)) / pop).toFixed(1).padStart(13)} ${String(E.length).padStart(11)}`); }
+  console.log('\nPOWER with town size (1 means the same per head everywhere; the exam wants 1.03 to 1.45), with 95% range');
+  for (const [name, ks] of [['all offences', KINDS], ['hunger only', ['hunger']], ['thrill only', ['thrill']], ['road only', ['road']], ['all but hunger', ['thrill', 'road']]]) console.log(`  ${name.padEnd(15)} ${range(slope(ks))}`);
+  const small = BINS[0], big = BINS[3];
+  console.log(`\nSMALL AGAINST BIG (under 80 over 180 and over), with 95% range`);
+  for (const k of KINDS) console.log(`  ${k.padEnd(15)} ${range((A) => rate(A, small, k) / rate(A, big, k))}`);
+  console.log(`  thrill per youth ${range((A) => rate(A, small, 'thrill', 'youth') / rate(A, big, 'thrill', 'youth'))}`);
+  const E = W.flatMap((w) => w.towns.flat()), byH = [...E].sort((a, b) => b.hunger - a.hunger), tot = E.reduce((a, e) => a + e.hunger, 0);
+  console.log(`\nThe worst 5% of town years hold ${((100 * byH.slice(0, Math.ceil(E.length * 0.05)).reduce((a, e) => a + e.hunger, 0)) / tot).toFixed(0)}% of hunger theft`);
+}
