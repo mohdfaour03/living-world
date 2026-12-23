@@ -3,12 +3,14 @@
 A world simulation in which every person is simulated. They work, eat, fall in love, quarrel, pray, trade, steal, move away, found
 towns and go to war. Nobody scripts the history: it comes out of what people do. You watch it as pixel art in your browser.
 
+**[Play it in your browser](https://mohdfaour03.github.io/living-world/)**, nothing to install. It works best on a computer.
+
 ![A town by day](pictures/town-by-day.jpg)
 
 **Collaborators are welcome**, whether you write code, know social science or draw pixel art. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Run it
-You need [Node.js](https://nodejs.org) 22.18 or newer.
+## Run it on your computer
+To change the code, or to run it without the website, you need [Node.js](https://nodejs.org) 22.18 or newer.
 
 ```
 npm install
