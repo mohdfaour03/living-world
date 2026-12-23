@@ -1,0 +1,48 @@
+# Runs the exams on many worlds at once. Started by hand: Actions, Exams, Run workflow. Pick a branch to measure that version.
+name: Exams
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: years,towns,people per town
+        default: 20,5,150
+permissions:
+  contents: read
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [fen, gorse, hazel, ivy, juniper, larch, maple, nettle, oak, pine]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run one world for each exam
+        env:
+          SEED: ${{ matrix.seed }}
+          SIZE: ${{ inputs.size }}
+        run: |
+          mkdir out
+          node scripts/exam4.ts run "out/e4-$SEED.json" "$SEED" "$SIZE" & a=$!
+          node scripts/exam6.ts run "out/e6-$SEED.json" "$SEED" "$SIZE" & b=$!
+          wait $a; wait $b
+      - uses: actions/upload-artifact@v4
+        with: { name: "world-${{ matrix.seed }}", path: out }
+  mark:
+    needs: world
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Mark them
+        run: |
+          for e in 4 6; do
+            { echo "## Exam $e"; echo '```'; node scripts/exam$e.ts mark out/e$e-*.json; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          done
