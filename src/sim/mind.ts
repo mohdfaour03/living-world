@@ -1,13 +1,13 @@
 import type { Simulation } from './sim.ts';
 import { TILE_COST } from './world.ts';
 import { DAYS_PER_YEAR, TICKS_PER_DAY, type ActKind, type BType, type Building, type Person } from './types.ts';
-import { knowHow } from './arts.ts';
 import { clamp, hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
 import { maybeInteract } from './social.ts';
 import { holds, remember } from './psyche.ts';
 import { borrow } from './economy.ts';
 import { siteOf, toil } from './works.ts';
+import { craft, grip, makeshift, skilled, takeUp } from './tools.ts';
 import { spread } from './polity.ts';
 import { FORCE, SHARE } from './culture.ts';
 
@@ -347,16 +347,22 @@ function during(sim: Simulation, p: Person) {
       return;
     case 'work': {
       p.workTicks++;
-      const out = (0.6 + p.skill * 0.8) * p.mods.productivity * (1 + p.h[1] * 0.14) * (p.sick ? 0.5 : 1) * (0.7 + p.energy * 0.3) * (p.drinker ? 1 - 0.3 * p.drink : 1);
+      const cover = takeUp(p.jobId >= 0 ? sim.world.buildings[p.jobId] : b); // builders on a site use the tools of their shop
+      const out = (0.6 + p.skill * 0.8) * p.mods.productivity * (1 + p.h[1] * 0.14) * (p.sick ? 0.5 : 1) * (0.7 + p.energy * 0.3) * (p.drinker ? 1 - 0.3 * p.drink : 1) * grip(cover);
       // land and tools are finite: past a certain crew size each extra hand adds less
       const run = Math.exp(b.luck + (b.knack ?? 0));
-      if (b.type === 'farm') {
-        const crop = 0.42 * out * knowHow(p, true) * run * sim.seasonMult * Math.min(1, 8 / b.employees.length);
+      if (b.type === 'farm' && makeshift(b, out)) {
+        // no workshop to be had, or no coin for one: the day goes into tools of their own
+      } else if (b.type === 'farm') {
+        const crop = 0.42 * out * skilled(p, true, cover) * run * sim.seasonMult * Math.min(1, 8 / b.employees.length);
         b.stockFood += crop;
         sim.reaped += crop;
       }
       else if (b.type === 'house') toil(b, out, 48);
-      else if (b.type === 'workshop') b.stockGoods += 0.045 * out * knowHow(p, false) * run * sim.craft * Math.min(1, 9 / b.employees.length);
+      else if (b.type === 'workshop') {
+        const made = 0.045 * out * skilled(p, false, cover) * run * sim.craft * Math.min(1, 9 / b.employees.length);
+        if (!craft(b, out)) b.stockGoods += made; // what has been ordered comes first
+      }
       if (p.skill < 1) p.skill += 0.00004 * p.mods.learning * (p.goal === 'craft' ? 1.6 : 1) * (0.7 + p.edu * 0.6);
       if (p.hunger < 0.3) {
         const home = sim.home(p);

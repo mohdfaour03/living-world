@@ -27,6 +27,7 @@ import { enterBuilding, leaveBuilding, updatePerson } from './mind.ts';
 import { holds, remember, setGoal, yearEnd } from './psyche.ts';
 import { firstArts, pickUp, practise, tillage } from './arts.ts';
 import { WORKS, commission, dailyWorks, oldHouses } from './works.ts';
+import { dailyTools } from './tools.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
 import { creedShares, dailyCreed } from './creed.ts';
 import { AXES, allLinks, applyValues, firstHabits, firstValues, inherit, type Links } from './culture.ts';
@@ -1050,6 +1051,7 @@ export class Simulation {
     if (vacant > 2 && r.chance((this.realm ? 0.012 : 0.1) * this.params.migration)) this.arrive();
     if (vacant < 3) (WORKS.build ? commission : buildHouse)(this);
     dailyWorks(this);
+    dailyTools(this);
     if (day % DAYS_PER_SEASON === DAYS_PER_SEASON - 1) this.holdFestival();
     if (day % 3 === 0) this.maybeFound();
     if (day >= this.nextElection) seat(this);

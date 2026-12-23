@@ -1,0 +1,288 @@
+// What people hold in their hands, and what they carry things on. Farms and workshops keep tools, workshops make them in
+// hours that would otherwise go into other goods, and they wear out with use. A cart is made the same way, belongs to a farm
+// or a workshop, is hired by whoever has something to sell in the next town, and wears out on the road.
+// Written down here: how much work is in a set of tools or a cart, how long they last, that a place replaces what it has
+// worn out when it can pay, and that a merchant with more to sell than one back can carry asks for a cart.
+// Not written anywhere: how well equipped a town is, how many carts it has, or what a shortage of either does to it.
+import type { Simulation } from './sim.ts';
+import type { Building, Person } from './types.ts';
+import { bits, knowHow } from './arts.ts';
+import { hash2 } from './rng.ts';
+import { SALES_TAX } from './sim.ts';
+
+/** Switches, as in works.ts. With both off the world is the one it was before this file. `life` stretches how long things last. */
+export const TOOLS = { tools: true, carts: true, life: 1 };
+
+const SHIFT = 48; // ticks of work in a day, as in works.ts
+const MARGIN = 1.25; // a workshop asks the same for its hours here as for building (works.ts)
+const EDGE = 13; // hardened edges on tools, in arts.ts
+const TIED = 1 << 6 | 1 << 8 | 1 << 14 | 1 << 15; // know-how that is worth nothing without the thing itself: plough, foot wheel, pedal loom, gears
+
+/**
+ * A set of tools for one worker: days of a craftsman's work in it, and goods for iron, steel and timber. At Cuxham in 1316-17
+ * ploughs cost 326d without the shoeing, for some eleven years of work on the land, so 30d a head: 13d of it for smiths and
+ * hauling, 17d for steel, wheels and wood. A craftsman had 3d a day, and a year here has 40 days: 0.7 days, and stuff worth 0.9.
+ */
+const SET = { days: 0.7, goods: 0.6 };
+/**
+ * Working days a set lasts. On the land a year, which is what makes the line above a yearly cost. In a workshop three: a GUESS,
+ * between a carpenter's few irons (axe 5d, auger 3d, a week's pay for the lot) and an armourer's shop (£13 16s 11d in 1514).
+ */
+const LASTS = { farm: 40, workshop: 120 };
+/**
+ * What gets done with bare hands and makeshifts. Felling with a stone axe took 3.6 times as long as with a steel one (Saraydar &
+ * Shimada 1971). That half of a day's work turns on the tool is a GUESS: 1 / (0.5 + 0.5 * 3.6).
+ */
+const BARE = 0.43;
+/** Hard steel wears about a fifth as fast as soft iron (wear goes with hardness, Archard 1953). That half of what wears out is the edge is a GUESS. */
+const HARD = 0.65;
+const HOME = 1 / 3; // GUESS: how fast a farmhand without a forge makes what a craftsman makes
+const PARTS = 1.5; // days it takes to make one good's worth of parts by hand: what a craftsman needs in a town with ordinary ore and timber
+
+/**
+ * A cart: 4 days of work, and 2 goods for boards, nails and iron. About a fifth of a labourer's year. An iron-bound cart was
+ * 4s around 1350, a tenth of a year's pay (Dyer), and later ones were dearer, so this is a GUESS within a wide range.
+ */
+const CART = { days: 4, goods: 2 };
+/** Days on the road that use one up. Upkeep of two carts or more was 125d a year at Cuxham, an eighth of a labourer's year for each: about two years of steady use. */
+const ROAD = 96;
+/** What one person carries, against the 420 food or 26 goods that go on a cart: 18 kilos over 30 km in a day (Rodrigue), at about 0.45 kilos a meal. */
+export const BACK = { food: 40, goods: 2.5 };
+
+export interface Order {
+  is: 'tools' | 'cart';
+  for: number; // the farm or workshop it is meant for, by id
+  left: number; // days of work still to do
+  goods: number; // iron, boards and nails still to come; nobody can start without them
+}
+
+const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s = 0; for (const w of W) s += w.wage; return W.length ? s / W.length : 9 * sim.wageLevel; };
+const price = (sim: Simulation, k: typeof SET) => k.days * wage(sim) * MARGIN + k.goods * (sim.world.byType.market[0]?.priceGoods ?? 14);
+export const setPrice = (sim: Simulation) => price(sim, SET);
+export const cartPrice = (sim: Simulation) => price(sim, CART);
+const KIND = { tools: SET, cart: CART };
+
+// ------------------------------------------------------------------ at work
+/** How far the tools at this workplace go round, 0 to 1. Called for each tick somebody works, and wears them by as much. */
+export function takeUp(job: Building): number {
+  if (!TOOLS.tools || job.tools === undefined) return 1;
+  const cover = Math.min(1, job.tools / Math.max(1, job.employees.length));
+  const lasts = LASTS[job.type as 'farm' | 'workshop'] * TOOLS.life * (1 + HARD * (job.keen ?? 0));
+  job.tools = Math.max(0, job.tools - cover / (lasts * SHIFT));
+  return cover;
+}
+export const grip = (cover: number) => BARE + (1 - BARE) * cover;
+/** What someone's know-how adds. Knowing about a better plough is no use to a farm that has none. */
+export const skilled = (p: Person, farm: boolean, cover: number) => knowHow(p, farm) - 0.05 * (1 - cover) * bits(p.arts & TIED & (farm ? 0xff : 0xff00));
+
+/** Somebody at the bench puts the hour into what has been ordered, if there is anything they can get on with. */
+export function craft(b: Building, out: number): boolean {
+  const o = b.making?.find((x) => x.left > 0 && x.goods <= 0);
+  if (!o) return false;
+  o.left = Math.max(0, o.left - out / SHIFT);
+  return true;
+}
+/** The same on a farm, where nobody has a forge or the practice. */
+export const makeshift = (b: Building, out: number) => craft(b, out * HOME);
+
+// ------------------------------------------------------------------ each morning
+const add = (b: Building, n: number, keen: number) => {
+  const had = b.tools ?? 0;
+  b.keen = had + n > 0 ? ((b.keen ?? 0) * had + keen * n) / (had + n) : 0;
+  b.tools = had + n;
+};
+/** Hands left at the bench once the building crew has gone to its site. */
+const bench = (sim: Simulation, s: Building) => s.employees.length - (s.site !== undefined ? sim.world.buildings[s.site].work?.crew.length ?? 0 : 0);
+
+/** The workshop that would be done soonest. */
+function maker(sim: Simulation): Building | null {
+  let best: Building | null = null;
+  let soon = Infinity;
+  for (const s of sim.world.byType.workshop) {
+    const n = bench(sim, s);
+    if (n < 1) continue;
+    let t = 1;
+    for (const o of s.making ?? []) t += o.left;
+    if (t / n < soon) { soon = t / n; best = s; }
+  }
+  return best;
+}
+
+/** When the record begins, or an older world is opened, everybody at work has what they work with, and most farms a cart. */
+function first(sim: Simulation, places: Building[]) {
+  const B = sim.world.buildings;
+  const fresh = (k: 'tools' | 'carts') => !B.some((b) => b[k] !== undefined);
+  const tools = TOOLS.tools && fresh('tools');
+  const carts = TOOLS.carts && fresh('carts');
+  for (const b of places) {
+    if (TOOLS.tools) b.tools ??= 0; // somebody setting up on their own has to buy
+    if (TOOLS.tools) b.keen ??= 0;
+    if (TOOLS.carts) b.carts ??= 0;
+    if (TOOLS.carts) b.asked ??= 0;
+    b.making ??= [];
+  }
+  if (!tools && !carts) return;
+  const lead = sim.people[0];
+  const old = lead?.cameDay >= 0 && sim.day - lead.cameDay <= 2 && lead.origin && sim.realm ? sim.realm.towns[lead.origin.w] : null;
+  if (old) return bring(old, places, tools, carts);
+  for (const b of places) {
+    if (tools) b.tools = b.employees.length + hash2(b.id + 5, 31 + sim.idx);
+    if (carts && b.type === 'farm') b.carts = 0.2 + 0.8 * hash2(b.id + 5, 37 + sim.idx); // of every age
+  }
+}
+/** Settlers bring what they worked with at home, and one cart to put it on. The town they left has that much less. */
+function bring(old: Simulation, places: Building[], tools: boolean, carts: boolean) {
+  const from = [...old.world.byType.farm, ...old.world.byType.workshop];
+  if (tools) for (const b of places) for (let i = 0; i < b.employees.length; i++) {
+    const s = from.reduce((x, y) => ((y.tools ?? 0) - y.employees.length > (x.tools ?? 0) - x.employees.length ? y : x));
+    const n = Math.min(1, s.tools ?? 0);
+    if (n <= 0) break;
+    s.tools! -= n;
+    add(b, n, s.keen ?? 0);
+  }
+  const s = carts ? cartAt(old) : null;
+  if (s && places.length) places[0].carts = lend(s);
+}
+
+/** Iron, boards and nails: off the shop's own shelf, or bought at the market, where other towns' goods are sold as well. */
+function supply(sim: Simulation, s: Building, o: Order) {
+  const own = Math.min(o.goods, s.stockGoods);
+  s.stockGoods -= own;
+  o.goods -= own;
+  for (const m of sim.world.byType.market) {
+    const q = Math.min(o.goods, m.stockGoods, s.cash / m.priceGoods);
+    if (q <= 0) continue;
+    const sum = q * m.priceGoods;
+    s.cash -= sum; // shared out as whatever is sold over the counter, see shopAt in mind.ts
+    m.cash += sum * 0.25;
+    sim.craftFund += sum * 0.65;
+    sim.treasury += sum * SALES_TAX;
+    m.stockGoods -= q;
+    o.goods -= q;
+  }
+  if (o.goods < 1e-9) o.goods = 0;
+}
+
+/** A finished piece goes to whoever wanted it, against payment. If they cannot pay after all it stays with the maker, to use or to sell. */
+function handOver(sim: Simulation, s: Building, o: Order) {
+  const to = sim.world.buildings[o.for];
+  const sum = o.is === 'cart' ? cartPrice(sim) : setPrice(sim);
+  let at = s;
+  if (to !== s && !to.closed && to.cash >= sum) {
+    to.cash -= sum;
+    s.cash += sum;
+    at = to;
+  }
+  if (o.is === 'cart') {
+    at.carts = (at.carts ?? 0) + 1;
+    sim.note('cart', { b: at.id });
+  } else add(at, 1, s.type === 'workshop' && s.employees.some((id) => (sim.people[id].arts >> EDGE) & 1) ? 1 : 0);
+}
+
+export function dailyTools(sim: Simulation) {
+  if (!TOOLS.tools && !TOOLS.carts) return;
+  const B = sim.world.buildings;
+  const W = sim.world.byType;
+  const places = [...W.farm, ...W.workshop];
+  first(sim, places);
+  const coming = new Map<number, number>();
+  for (const s of B) {
+    if (!s.making?.length) continue;
+    if (s.closed) {
+      // half-made things are nobody's, and the stuff put by for them goes to the others in the trade
+      for (const o of s.making) if (s.type === 'workshop' && W.workshop.length) W.workshop[0].stockGoods += KIND[o.is].goods - o.goods;
+      s.making.length = 0;
+      continue;
+    }
+    const done = s.making.filter((o) => o.left <= 0);
+    if (done.length) s.making = s.making.filter((o) => o.left > 0);
+    for (const o of done) handOver(sim, s, o);
+    for (const o of s.making) if (o.goods > 0) supply(sim, s, o);
+    for (const o of s.making) if (o.is === 'tools') coming.set(o.for, (coming.get(o.for) ?? 0) + 1);
+  }
+  if (TOOLS.tools) for (const b of places) equip(sim, b, coming.get(b.id) ?? 0);
+  if (TOOLS.carts) for (const b of places) if (b.asked) {
+    b.asked = 0;
+    orderCart(sim, b);
+  }
+}
+
+/** Every place likes to have a set for each of its people and one to spare, so that nobody waits while the next is being made. */
+function equip(sim: Simulation, b: Building, coming: number) {
+  const hands = b.employees.length;
+  let want = Math.floor(hands + 1 - (b.tools ?? 0) - coming);
+  if (!hands || want < 1) return;
+  const each = setPrice(sim);
+  // what a workshop has over, or a place that closed down left behind
+  for (const s of sim.world.buildings) {
+    if (want < 1) return;
+    if (s === b || !s.tools || !(s.closed || s.type === 'workshop')) continue;
+    const n = Math.min(want, s.closed ? s.tools : s.tools - s.employees.length - 1, b.cash / each);
+    if (n < 0.1) continue;
+    b.cash -= n * each;
+    if (s.closed) sim.treasury += n * each; // its owner has gone, and the town sees to what is left
+    else s.cash += n * each;
+    s.tools -= n;
+    add(b, n, s.keen ?? 0);
+    want = Math.floor(want - n);
+  }
+  if (b.type === 'workshop') {
+    // its own first: without them everything else goes slowly
+    for (; want > 0; want--) b.making!.unshift({ is: 'tools', for: b.id, left: SET.days, goods: SET.goods });
+    return;
+  }
+  const s = maker(sim);
+  let purse = b.cash - coming * each;
+  if (s) for (; want > 0 && purse >= each; want--, purse -= each) s.making!.push({ is: 'tools', for: b.id, left: SET.days, goods: SET.goods });
+  // nobody to make them, or nothing to pay with: they make do with what they can knock together themselves
+  if (want > 0 && !coming && !b.making!.length && (b.tools ?? 0) <= hands - 1 && (!s || b.cash < each)) b.making!.push({ is: 'tools', for: b.id, left: SET.days + SET.goods * PARTS, goods: 0 });
+}
+
+// ------------------------------------------------------------------ carts
+/** The best cart standing in town today, by the place that owns it. */
+export function cartAt(sim: Simulation): Building | null {
+  let best: Building | null = null;
+  for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) if ((b.carts ?? 0) > 0.05 && Math.min(1, b.carts!) > Math.min(1, best?.carts ?? 0)) best = b;
+  return best;
+}
+/** One cart leaves the yard. The number is how much life is left in it. */
+export function lend(b: Building): number {
+  const n = Math.min(1, b.carts ?? 0);
+  b.carts = (b.carts ?? 0) - n;
+  return n;
+}
+/** What the road takes out of it, there and back, and what its owner asks for that. */
+export const roadWear = (days: number) => (2 * days) / (ROAD * TOOLS.life);
+export const hire = (sim: Simulation, days: number) => roadWear(days) * cartPrice(sim) * MARGIN;
+
+/** A merchant had more to sell than one back can carry and found no cart, and asks whoever could best afford to have one made. */
+export function askCart(sim: Simulation) {
+  const need = cartPrice(sim);
+  let best: Building | null = null;
+  for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) {
+    if (b.asked || b.making?.some((o) => o.is === 'cart')) return; // one is on its way
+    if (b.cash >= need + b.employees.length * b.wage * 3 && b.cash > (best?.cash ?? 0)) best = b;
+  }
+  if (best) best.asked = 1;
+}
+function orderCart(sim: Simulation, b: Building) {
+  for (const s of sim.world.buildings) {
+    if (!s.closed || !s.carts) continue;
+    const n = Math.min(1, s.carts);
+    if (b.cash < n * cartPrice(sim)) continue;
+    b.cash -= n * cartPrice(sim);
+    sim.treasury += n * cartPrice(sim);
+    b.carts = (b.carts ?? 0) + lend(s);
+    return;
+  }
+  const s = b.type === 'workshop' && bench(sim, b) > 0 ? b : maker(sim);
+  if (!s) return;
+  s.making!.push({ is: 'cart', for: b.id, left: CART.days, goods: CART.goods });
+}
+/** A cart whose driver will not be coming home stays where it is, at whichever farm has least to drive. */
+export function leaveCart(sim: Simulation, life: number) {
+  const F = sim.world.byType.farm;
+  if (!F.length || life <= 0) return;
+  const f = F.reduce((x, y) => ((y.carts ?? 0) < (x.carts ?? 0) ? y : x));
+  f.carts = (f.carts ?? 0) + life;
+}

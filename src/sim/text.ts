@@ -157,6 +157,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     // --- the wider world
     case 'merchant': return `Put their savings into a cargo and set out for ${s} for the first time.`;
     case 'caravan': return `Set out for ${s} with a cargo.`;
+    case 'on_foot': return `Set out for ${s} with a load on their back. There was no cart to be had.`;
     case 'robbed': return `Was robbed of a whole cargo on the road to ${s}.`;
     case 'seized': return `Had a cargo seized in ${s} because of the war.`;
     case 'marched': return `Marched to war against ${s}.`;
@@ -253,6 +254,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'rebuilt': return e.o !== undefined ? `${o} had ${b} built anew.` : `The town had ${b} built anew.`;
     case 'fell': return e.n ? `${b} is past living in. ${e.n === 1 ? 'The one person' : `The ${e.n} people`} inside had to get out.` : `${b}, long empty, fell in.`;
     case 'closed': return `${b} closed down.`;
+    case 'cart': return `A new cart was finished for ${b}.`;
     case 'new_business': return `${o} founded ${b}.`;
     case 'outbreak': return e.n ? `An unseen hand loosed ${s} on the town.` : `Cases of ${s} have appeared.`;
     case 'invented': return `${o} worked out a new way of working: ${s}.`;
