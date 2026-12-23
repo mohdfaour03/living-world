@@ -629,7 +629,7 @@ export function decide(sim: Simulation, p: Person) {
       // first resort is credit, if the lenders will still have them
       if (age >= 18 && p.money < 3 && borrow(sim, p, 25)) score = Math.max(score, 0.3);
       else if (leanOn(sim, p, market ? market.priceFood * 3 : 5)) score = Math.max(score, 0.3);
-      else if (age >= 14 && dark > 0.7 && p.hunger < 0.2 && market && market.stockFood >= 1 && p.money < market.priceFood) consider('steal', urge);
+      else if (age >= 14 && dark > 0.7 && p.hunger < 0.2 && market && market.stockFood >= 1) consider('steal', urge);
       else consider('beg', urge);
     }
   }
