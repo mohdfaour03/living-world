@@ -3,7 +3,7 @@
 A world simulation in which every person is simulated. They work, eat, fall in love, quarrel, pray, trade, steal, move away, found
 towns and go to war. Nobody scripts the history: it comes out of what people do. You watch it as pixel art in your browser.
 
-**[Play it in your browser](https://mohdfaour03.github.io/living-world/)**, nothing to install. It works best on a computer.
+**[Play it in your browser](https://mohdfaour03.github.io/living-world/)**, nothing to install. It works on phones too, though a computer shows more at once.
 
 ![A town by day](pictures/town-by-day.jpg)
 
@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5183. Double-click a town to enter it, scroll to zoom until the roofs come off, and click a person to read
+Open http://localhost:5183. Double-click a town to enter it, scroll or pinch to zoom until the roofs come off, and click a person to read
 their thoughts and life story. Space pauses.
 
 ## What makes it different

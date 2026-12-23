@@ -6,6 +6,7 @@ import { ACTIVITY_GROUPS, Renderer, SLOTS, type ColorMode } from './ui/render.ts
 import { Charts } from './ui/charts.ts';
 import { buildingHTML, personHTML } from './ui/inspector.ts';
 import { WorldMap } from './ui/worldmap.ts';
+import { pinch } from './ui/pinch.ts';
 import { RealmCharts } from './ui/realmCharts.ts';
 import { overviewHTML, partyLabel, townHTML } from './ui/realmPanels.ts';
 import { Realm } from './sim/realm.ts';
@@ -168,6 +169,27 @@ document.addEventListener('pointerdown', (e) => {
 // ------------------------------------------------------------------ map interaction
 const map = renderer.canvas;
 let drag: { x: number; y: number; moved: boolean } | null = null;
+pinch(map, {
+  zoom: (x, y, f) => {
+    const end = f < 1 && renderer.cam.zoom <= 4;
+    renderer.zoomAt(x, y, f);
+    return end;
+  },
+  pan: (dx, dy) => {
+    if (renderer.follow) return; // whoever is followed stays in the middle
+    renderer.cam.x -= dx / renderer.cam.zoom;
+    renderer.cam.y -= dy / renderer.cam.zoom;
+  },
+  through: (_x, _y, inward) => {
+    if (!inward) setView('world');
+    return !inward;
+  },
+  stop: () => {
+    drag = null;
+    map.classList.remove('drag');
+    tip.style.display = 'none';
+  },
+});
 map.addEventListener('pointerdown', (e) => {
   drag = { x: e.clientX, y: e.clientY, moved: false };
   map.setPointerCapture(e.pointerId);
@@ -231,6 +253,23 @@ map.addEventListener(
     const r = cv.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
+  pinch(cv, {
+    zoom: (x, y, f) => world.zoomAt(x, y, f),
+    pan: (dx, dy) => {
+      world.cam.x -= dx / world.cam.zoom;
+      world.cam.y -= dy / world.cam.zoom;
+    },
+    through: (x, y, inward) => {
+      const i = inward ? world.pickTown(x, y) : -1;
+      if (i >= 0) enterTown(i);
+      return i >= 0;
+    },
+    stop: () => {
+      d = null;
+      cv.classList.remove('drag');
+      tip.style.display = 'none';
+    },
+  });
   cv.addEventListener('pointerdown', (e) => {
     d = { x: e.clientX, y: e.clientY, moved: false };
     cv.setPointerCapture(e.pointerId);
