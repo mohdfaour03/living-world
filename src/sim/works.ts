@@ -79,6 +79,7 @@ const lists = (sim: Simulation, b: Building, on: boolean) => {
 };
 export const standing = (b: Building) => !b.closed && !b.ruin && !b.gone && b.work?.is !== 'new';
 const rising = (b: Building) => b.work?.is === 'new';
+const begun = (b: Building) => b.work!.come > 0 || b.work!.left < b.work!.all;
 const ages = (b: Building) => b.type === 'house' || (WORKS.shops && b.type !== 'park' && b.type !== 'plaza');
 
 /** The town as it is when the record begins: buildings of every age, the better houses belonging to those who own more. */
@@ -204,7 +205,7 @@ export function commission(sim: Simulation) {
     if (WORKS.need && sim.world.buildings.some((b) => b.type === 'house' && rising(b) && b.landlord === c.id)) continue;
     if (!who || c.money > who.money) who = c;
   }
-  if (!who && (sim.treasury - kept(sim) < price(sim, 0) || (WORKS.need && sim.world.buildings.some((b) => rising(b) && townPays(b) && (b.type === 'house' || b.work!.come > 0))))) return;
+  if (!who && (sim.treasury - kept(sim) < price(sim, 0) || (WORKS.need && sim.world.buildings.some((b) => rising(b) && townPays(b) && (b.type === 'house' || begun(b)))))) return;
   const h = plot(sim, who ? who.id : -1);
   if (!h) return;
   h.landlord = who ? who.id : -1;
@@ -359,13 +360,15 @@ function finish(sim: Simulation, b: Building) {
 function site(sim: Simulation, b: Building) {
   const w = b.work!;
   const W = sim.world;
+  // the family that began it is dead or gone: from here on it is a house like any other the town might finish
+  if (rising(b) && b.type === 'house' && b.landlord < 0 && !b.residents.length) w.own = w.home = undefined;
   if (w.who !== undefined && !(sim.people[w.who].alive && sim.people[w.who].homeId === b.id)) w.who = undefined;
   reckon(sim, b);
   if (w.left <= 1e-6) return finish(sim, b);
-  if (WORKS.need && w.is === 'new' && w.come === 0 && w.left === w.all && townPays(b)) {
+  if (WORKS.need && rising(b) && !begun(b) && townPays(b)) {
     // the town puts up one thing at a time, and begins when the chest can bear it; a pegged-out plot loses nothing by waiting
     const size = bulk(b);
-    if (purse(sim, b) < price(sim, 0, size) * 1.2 || W.buildings.some((x) => x !== b && rising(x) && townPays(x) && x.work!.come > 0)) return;
+    if (purse(sim, b) < price(sim, 0, size) * 1.2 || W.buildings.some((x) => x !== b && rising(x) && townPays(x) && begun(x))) return;
     const to = within(sim, purse(sim, b), size);
     if (to !== w.to) return void start(b, 'new', to);
   }
@@ -388,11 +391,12 @@ function site(sim: Simulation, b: Building) {
     // walled for one another (custumal of Sturminster Newton, in Dyer 1986); that is left out here.
     if (want > 0) supply(sim, b, want, null);
     makeDo();
-    w.go = stuff();
+    w.go = false;
     const p = payer(sim, b);
     const hands = new Set(b.residents.map((id) => sim.people[id]));
     if (p && w.is === 'new') for (const q of family(sim, p)) hands.add(q);
-    if (w.go) for (const q of hands) if (w.left > 0 && idle(sim, q)) {
+    if (stuff()) for (const q of hands) if (w.left > 0 && idle(sim, q)) {
+      w.go = true;
       w.left = Math.max(0, w.left - 1);
       q.fun = Math.max(0, q.fun - 0.05);
     }
@@ -576,15 +580,15 @@ export function roofs(sim: Simulation) {
   const W = sim.world, day = sim.day;
   let spare = 0;
   for (const h of W.byType.house) if (!h.residents.length) spare++;
-  const begun = new Set<number>(); // those who have a house under way
-  for (const b of W.buildings) if (b.type === 'house' && rising(b)) { if (b.work!.home) begun.add(b.landlord); else if (b.landlord >= 0 || b.work!.come > 0) spare++; }
+  const own = new Set<number>(); // those who have a house under way
+  for (const b of W.buildings) if (b.type === 'house' && rising(b)) { if (b.work!.home) own.add(b.landlord); else if (b.landlord >= 0 || begun(b)) spare++; }
   let seek = 0;
   for (const p of sim.living) {
     if (!p.alive || p.away || sim.age(p) < 18) continue;
     const o = p.partnerId >= 0 && p.married ? sim.people[p.partnerId] : null;
     const both = o && o.homeId === p.homeId && !o.away ? o : null;
     if (both && both.id < p.id) continue; // counted with the other
-    if (begun.has(p.id) || (o && begun.has(o.id))) continue;
+    if (own.has(p.id) || (o && own.has(o.id))) continue;
     const h = sim.home(p);
     // a couple crowded in with others: more than six under one roof, some of them neither theirs nor children of theirs
     if (h && !(both && h.residents.length > 6 && h.landlord !== p.id && h.landlord !== both.id)) continue;
