@@ -7,15 +7,15 @@ permissions:
 jobs:
   bands:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { kind: [full, raised, raisedhalf, raiseduse, raisedfew, raisedmany, raisedplain, undying] }
+      matrix: { kind: [full, raised, raisedhalf, raiseduse, raisedmany, raisedplain] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: mkdir out && node scripts/invent.ts ${{ matrix.kind }} out/${{ matrix.kind }}.json 100 1000 round3
+      - run: mkdir out && node scripts/invent.ts ${{ matrix.kind }} out/${{ matrix.kind }}.json 100 6000 round4
       - uses: actions/upload-artifact@v4
         with: { name: 'bands-${{ matrix.kind }}', path: out }
   report:

@@ -147,3 +147,44 @@ what those two use, and what goes into it. `raisedplain` is without firing and l
 If 2 fails, the next thing to question is how people search, since 95% of what they try comes to nothing.
 
 ### What the third round showed
+800 new bands (run 51434430523). **The first metal, in 2 bands of 100.** Far below the 20% expected.
+
+| | know a charcoal fire, at any time | 1,100 degrees ever | copper or iron ever made | metal in use |
+|---|---|---|---|---|
+| `full` | under 0.1% | 0% | 0% | 0% |
+| `raisedhalf` | 0.2% | 0% | 0% | 0% |
+| `raiseduse` | 0.1% | 0% | 0% | 0% |
+| `raised` | 16% | 23% | 4% | 2% |
+| `raisedfew` | 17% | 19% | 3% | 0% |
+| `raisedmany` | 21% | 46% | 11% | 1% |
+| `raisedplain` | 25% | 45% | 6% | 0% |
+| `undying` | 38% | 45% | 41% | 31% |
+
+- **Held:** 1 and 3, and 8. What children are taught decides whether a thing without a use yet lives on, and half the teaching is as good as none.
+- **Failed:** 2 (2%, not 20%) and 9 (an eighth, not a quarter).
+- **Too few bands with metal to judge:** 4, 5, 6 and 7. For the fire alone, 4 holds (0% against 23%), and more people do help (46% against 19%). Firing and looks do not help the fire: without them
+  it comes in more bands (45%).
+- **What the two bands did.** One smelted copper in year 828 because it was beautiful, had iron to cut with by 868, and iron on a handle by 941. The other found iron for cutting in 724 and made iron
+  beads by 913. Nobody wrote either story down.
+- **Late, and slow.** In `raised` the first hot enough fire came in year 721 in the middle band. Where it came before year 700, copper followed in 3 of 11 bands.
+
+"The second half brings a quarter as many new things" is also a poor measure of progress: children who learn the best tool at once skip the steps before it, so there are fewer first times while life
+gets better (food for an hour's work 2,787 kcal in `raised`, 2,432 in `full`).
+
+## Fourth round: the same rules, 6,000 years
+Is something still missing, or was 1,000 years short? In southwest Asia people wore green copper stones from about the eleventh millennium BC, and the oldest well-dated smelting, at Belovode, is some six
+thousand years younger ([review](https://discovery.ucl.ac.uk/1571679/1/Rehren_REVISION%20w%20figs%20EP%20ThR%20RPS.pdf), [Belovode](https://discovery-pp.ucl.ac.uk/10137844/1/Radivojevic_2007_MScThesis_Belovode.pdf)).
+No rule is changed.
+
+### Expectations, written before the run
+100 new bands each. Seen before: the third round, and that 6,000 years can be run.
+1. `raised` has metal in use in at least half of the bands by year 6,000.
+2. `full`, `raisedhalf` and `raiseduse` in at most 5%: without being taught what has no use yet, time does not help.
+3. `raisedmany` in more bands than `raised`.
+4. `raisedplain` in fewer than half as many bands as `raised`.
+5. Where `raised` uses metal, its first use is looks alone in at least half of the bands.
+6. In `raised`, the last 1,000 years still bring at least one new useful thing per band. If not, progress ends here as well, only later.
+
+If 1 fails, time was not what was missing.
+
+### What the fourth round showed
