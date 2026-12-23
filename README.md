@@ -33,7 +33,7 @@ The goal is a whole world. Today it is one island of about six towns and 1,000 p
 - histories that run for centuries and longer, which needs a much faster way of simulating quiet times
 
 ## Known problems
-- Small towns have too much crime per person, tied to hunger, and bigger towns do not have more, as real ones do
+- Small towns have too much crime per person, tied to hunger, and bigger towns do not have more, as real cities do
   ([what we found](docs/crime-diagnosis.md)).
 - People's contentment barely changes from year to year.
 - It is slow: a simulated year of five towns takes from several seconds to most of a minute. Runs of centuries are untested.

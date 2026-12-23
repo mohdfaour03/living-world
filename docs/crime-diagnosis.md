@@ -393,3 +393,46 @@ Expectations, written before 160 new worlds and after one small world of three t
 Decided in advance: a rule is changed only where it is wrong about people whatever the exam says, and its numbers must come from evidence.
 
 ### What the ninth look showed
+
+160 new worlds, version 21.
+
+| | Under 80 | 80 to 120 | 120 to 180 | 180 or more |
+|---|---|---|---|---|
+| Hunger theft per 100 a year | 17.0 | 11.4 | 4.2 | 2.2 |
+| Thrill theft per 100 a year | 7.0 | 7.1 | 6.1 | 6.5 |
+| A theft is worth, in days' pay | 1.30 | 1.36 | 1.15 | 1.04 |
+| Coin per grown-up | 190 | 277 | 365 | 438 |
+| People in the shop | 4.1 | 7.1 | 9.3 | 11.2 |
+| Thieves caught | 35.9% | 44.9% | 50.0% | 52.9% |
+| People who would steal for the thrill | 11.1% | 10.8% | 9.4% | 9.9% |
+| Fights per 100 a year | 7.1 | 5.1 | 3.5 | 4.5 |
+
+1. **Failed.** A theft is worth 20% *less* in the biggest towns, measured in days' pay, though people there hold 2.3 times as much coin.
+2. **Held.** The share caught rises with town size (tilt 0.30, range 0.28 to 0.32).
+3. **Half held.** Without friends' influence thrill theft fell by 34% (6.5 to 4.2), but its power did not fall (0.83 to 0.88, range of the change
+   -0.02 to +0.11). Company makes more thieves everywhere, not more in bigger towns.
+4. **Failed.** Small towns have slightly more people who would steal (tilt -0.15, range -0.18 to -0.11). Why is not known.
+5. **Failed, and the wrong way round.** Fights a head are commoner in small towns (tilt -0.55, range -0.65 to -0.44). Counting fights as offences
+   would move the power from 0.17 to 0.21.
+
+### Would thieves who weigh gain and risk change the picture?
+Worked out from these 160 worlds, without changing a rule. In London, thefts of a kind of goods rise by about 0.35% when its price rises by 1%
+([Draca, Koutmeridis & Machin](https://warwick.ac.uk/fac/soc/economics/research/centres/cage/manage/publications/351-2017_draca.pdf),
+2017 working paper). For risk we found no agreed figure for the chance of arrest. The nearest is -0.2, for property crime against the number of
+police (Chalfin & McCrary 2017, from a summary). It is a stand-in.
+
+| Response to gain, to risk | Power of thrill theft | All but hunger | All offences |
+|---|---|---|---|
+| None, as it is | 0.83 | 0.74 | 0.17 |
+| 0.35, -0.2 | 1.01 | 0.87 | 0.24 |
+| 0.35, -0.5 | 0.92 | 0.80 | 0.20 |
+| 1, -0.2 (three times the evidence) | 1.46 | 1.18 | 0.42 |
+
+This takes "gain" to be the coin people hold, so it assumes thieves could take coin, which they cannot do yet.
+
+**So neither gain nor risk is what holds the power down. Hunger theft in small towns is.** It makes up two thirds of their offences. Thieves who
+weigh nothing are still wrong about people, and worth putting right for that reason, but it would not close the gap.
+
+**The next lead: small towns are poor.** They have 2.8 times the hunger of the biggest towns but 7.7 times the hunger theft, so a hungry person
+there steals nearly three times as often. They also hold less than half the coin per grown-up. Someone hungry steals only when they cannot pay
+and nobody lends, gives or helps, and in a poor town fewer people can. That is a guess to be tested.

@@ -52,8 +52,9 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
   assumption put in by hand, not something the island explains, and the strength was first chosen with the exam's mark in view.
 
 ## Next
-1. Small towns still have more than twice the crime per head of big ones, because of hunger theft. Next to look at: the hungry who still
-   have food within reach, homes where everyone works and the pay does not feed them, and why bigger towns are not more criminal, as real ones are. An earlier power of -0.46 came from
+1. Small towns still have more than twice the crime per head of big ones, because of hunger theft. Next to look at: why small towns hold less than half the coin per
+   grown-up, and why their hungry steal nearly three times as often. Thieves who weigh gain and risk would be more like people, but would
+   not close the gap. An earlier power of -0.46 came from
    five islands and was mostly chance; see [crime-diagnosis.md](crime-diagnosis.md).
 2. Find out why most wars start small, instead of assuming it.
 3. Check whether the fall in farmers' sons farming is real, on new seeds.
