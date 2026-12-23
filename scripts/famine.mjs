@@ -1,0 +1,96 @@
+// Why do people go hungry? Measures it, and asks "what if" by switching one thing off in a throwaway copy of the rules.
+//   node scripts/famine.mjs run <out.json> <seed> <variant> [years,towns,people]
+//   node scripts/famine.mjs report <out*.json>
+// The project itself is never changed. Variants are for finding causes; they are not proposals.
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const EDITS = {
+  base: [],
+  nodrought: [['realm.ts', 'for (const i of this.live()) this.towns[i].famine(', 'for (const i of [] as number[]) this.towns[i].famine(']],
+  barns: [['sim.ts', 'const keep = (pop * (this.realm ? 9 : 4)) / Math.max(1, W.farm.length);', 'const keep = Infinity;']],
+  roads: [['realm.ts', ' || sim.famineDays > 0) return;', ') return;'], ['sim.ts', 'if (this.famineDays <= 0) {\n      for (const m of markets) {', 'if (true) {\n      for (const m of markets) {']],
+};
+const WHEN = ['drought', 'after', 'war', 'lean', 'soil', 'other'], YEAR = 48;
+const [mode, ...rest] = process.argv.slice(2);
+
+if (mode === 'run') {
+  const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '20,5,150').split(',').map(Number);
+  const dir = mkdtempSync(join(tmpdir(), 'famine-'));
+  cpSync(new URL('../src/sim', import.meta.url), join(dir, 'sim'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+  for (const [f, a, b] of EDITS[variant]) {
+    const p = join(dir, 'sim', f), s = readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+    if (s.split(a).length !== 2) throw new Error(`${variant}: expected exactly one match in ${f}`);
+    writeFileSync(p, s.replace(a, () => b));
+  }
+  const { Realm } = await import(pathToFileURL(join(dir, 'sim', 'realm.ts')).href);
+  const R = new Realm({ seed, towns, population });
+  const zero = () => ({ days: 0, starving: 0, dead: 0 });
+  const o = { seed, variant, years, py: 0, dead: 0, when: Object.fromEntries(WHEN.map((w) => [w, zero()])), small: zero(), who: { bare: 0, poor: 0, shut: 0, child: 0 }, grown: 0, exported: 0, imported: 0, droughts: [] };
+  const T = new Map(), gone = new Set();
+  const barn = (s) => s.businesses.reduce((a, b) => a + b.stockFood, 0);
+  for (let day = 1; day <= years * YEAR; day++) {
+    for (let k = 0; k < 144; k++) {
+      R.step();
+      for (const s of R.towns) {
+        const t = T.get(s) ?? { last: 0, grown: [], out: [], sold: s.totals.exported, bought: s.totals.imported, today: 0, since: 999, open: null }; T.set(s, t);
+        if (s.reaped !== t.last) { t.today += s.reaped > t.last ? s.reaped - t.last : s.reaped; t.last = s.reaped; }
+      }
+    }
+    for (let i = 0; i < R.towns.length; i++) {
+      const s = R.towns[i], t = T.get(s), pop = s.living.filter((p) => p.alive).length;
+      const sold = s.totals.exported - t.sold; t.sold += sold; o.exported += sold;
+      const bought = s.totals.imported - t.bought; t.bought += bought; o.imported += bought;
+      o.grown += t.today; t.grown.push(t.today); t.out.push(sold); t.today = 0;
+      if (!pop) continue;
+      const dry = s.famineDays > 0, food = barn(s), m = s.world.byType.market[0];
+      if (dry && !t.open) {
+        const sum = (a) => a.slice(-YEAR).reduce((x, y) => x + y, 0);
+        t.open = { pop, barnDays: food / pop, soldYear: sum(t.out) / pop, normal: sum(t.grown) / Math.min(YEAR, t.grown.length) / pop, days: 0, grown: 0, worst: 0, treasury: s.treasury / pop };
+      }
+      if (t.open && !dry) { o.droughts.push(t.open); t.open = null; t.since = 0; }
+      if (!dry) t.since++;
+      const war = R.wars.some((w) => w.end < 0 && (w.a === i || w.b === i));
+      const w = o.when[dry ? 'drought' : t.since <= 24 ? 'after' : war ? 'war' : s.weather < 0.8 ? 'lean' : s.soil < 0.86 ? 'soil' : 'other'];
+      let hungry = 0, dead = 0;
+      for (const p of s.living) if (p.alive && p.starving) {
+        hungry++;
+        const shop = m && m.stockFood >= 1;
+        if (!shop) o.who.bare++; else if (p.money < m.priceFood) o.who.poor++; else o.who.shut++;
+        if (s.age(p) < 16) o.who.child++;
+      }
+      for (const p of s.living) if (!p.alive && p.starving && !gone.has(p) && p.gone !== 'left') { gone.add(p); dead++; }
+      if (t.open) { t.open.days++; t.open.grown += t.grown.at(-1) / pop; t.open.worst = Math.max(t.open.worst, hungry / pop); }
+      for (const z of pop < 80 ? [w, o.small] : [w]) { z.days += pop; z.starving += hungry; z.dead += dead; }
+      o.py += pop / YEAR; o.dead += dead;
+    }
+  }
+  writeFileSync(out, JSON.stringify(o));
+  rmSync(dir, { recursive: true, force: true });
+} else {
+  const W = rest.map((f) => JSON.parse(readFileSync(f, 'utf8')));
+  const add = (A, f) => A.reduce((a, w) => a + f(w), 0), pc = (x) => (100 * x).toFixed(1) + '%', mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const hunger = (A) => add(A, (w) => add(WHEN, (k) => w.when[k].starving)) / add(A, (w) => w.py * YEAR), death = (A) => (100 * add(A, (w) => w.dead)) / add(A, (w) => w.py);
+  const by = (v) => W.filter((w) => w.variant === v), B = by('base'), all = add(B, (w) => add(WHEN, (k) => w.when[k].starving));
+  console.log(`${B.length} worlds, ${add(B, (w) => w.py).toFixed(0)} person-years. Starving on a given day: ${pc(hunger(B))}. Starved to death: ${death(B).toFixed(2)} per 100 a year.\n\nWHEN (share of time, share of all hunger, share starving at such times, deaths)`);
+  for (const k of WHEN) { const d = add(B, (w) => w.when[k].days), s = add(B, (w) => w.when[k].starving); console.log(`  ${k.padEnd(8)} ${pc(d / add(B, (w) => w.py * YEAR)).padStart(6)} ${pc(s / all).padStart(6)} ${pc(s / Math.max(1, d)).padStart(6)} ${add(B, (w) => w.when[k].dead)}`); }
+  console.log(`  towns under 80: ${pc(add(B, (w) => w.small.starving) / Math.max(1, add(B, (w) => w.small.days)))} starving`);
+  console.log(`\nWHO is starving: shop bare ${pc(add(B, (w) => w.who.bare) / all)}, food there but cannot pay ${pc(add(B, (w) => w.who.poor) / all)}, food there and could pay ${pc(add(B, (w) => w.who.shut) / all)}; under 16: ${pc(add(B, (w) => w.who.child) / all)}`);
+  const g = add(B, (w) => w.grown);
+  console.log(`\nFOOD: of every 100 meals grown, ${((100 * add(B, (w) => w.exported)) / g).toFixed(1)} are sold down the river; councils buy back ${((100 * add(B, (w) => w.imported)) / g).toFixed(1)}`);
+  const D = B.flatMap((w) => w.droughts);
+  if (D.length) console.log(`\nDROUGHTS: ${D.length} town droughts, ${mean(D.map((d) => d.days)).toFixed(1)} days. Meals per head in store at the start ${mean(D.map((d) => d.barnDays)).toFixed(1)}; sold off in the year before ${mean(D.map((d) => d.soldYear)).toFixed(1)}; harvest lost ${mean(D.map((d) => d.normal * d.days - d.grown)).toFixed(1)}; usually grown a day ${mean(D.map((d) => d.normal)).toFixed(2)}; worst day ${pc(mean(D.map((d) => d.worst)))} starving; council coin per head ${mean(D.map((d) => d.treasury)).toFixed(1)}`);
+  console.log('\nWHAT IF (same seeds, 95% range from redrawing the worlds)');
+  let z = 11; const rnd = () => ((z = (z * 48271) % 2147483647) / 2147483647);
+  for (const v of Object.keys(EDITS)) {
+    const P = B.map((b) => [b, W.find((w) => w.variant === v && w.seed === b.seed)]).filter((p) => p[1]); if (!P.length) continue;
+    const V = P.map((p) => p[1]), r = [];
+    for (let k = 0; k < 4000; k++) { const S = P.map(() => P[Math.floor(rnd() * P.length)]); r.push(hunger(S.map((p) => p[1])) / hunger(S.map((p) => p[0])) - 1); }
+    r.sort((a, b) => a - b);
+    const dr = add(V, (w) => w.when.drought.starving + w.when.after.starving) / Math.max(1, add(V, (w) => w.when.drought.days + w.when.after.days));
+    console.log(`  ${v.padEnd(10)} starving ${pc(hunger(V)).padStart(5)}  change ${pc(hunger(V) / hunger(B) - 1).padStart(7)} (${pc(r[100])} to ${pc(r[3899])})  deaths ${death(V).toFixed(2)}  in and after droughts ${pc(dr)}  people ${(add(V, (w) => w.py) / V.length / V[0].years).toFixed(0)}`);
+  }
+}

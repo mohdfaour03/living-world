@@ -1,0 +1,45 @@
+# Measures why people go hungry, on 40 worlds. Started by hand: Actions, Famine, Run workflow.
+name: Famine
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: years,towns,people per town
+        default: '20,5,150'
+permissions:
+  contents: read
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        letter: [a, b, c, d, e, f, g, h]
+        number: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run one world four ways
+        env:
+          SEED: famine-${{ matrix.letter }}${{ matrix.number }}
+          SIZE: ${{ inputs.size }}
+        run: |
+          mkdir out; pids=""
+          for v in base nodrought barns roads; do node scripts/famine.mjs run "out/$SEED-$v.json" "$SEED" $v "$SIZE" & pids="$pids $!"; done
+          for p in $pids; do wait $p; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "world-${{ matrix.letter }}${{ matrix.number }}", path: out }
+  report:
+    needs: world
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: |
+          { echo '```'; node scripts/famine.mjs report out/*.json; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
