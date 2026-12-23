@@ -13,6 +13,9 @@ Today's know-how is a list of 16 ideas, and every town has learned all of it by 
 - No language model. The nearest thing in research is Arthur & Polak 2006, who grew complicated circuits from simple ones
   ([working paper](https://sites.santafe.edu/~wbarthur/Papers/AP-Complexity.pdf)): useful results became the parts of later ones, in another order each time.
 
+**What is written by hand all the same.** How people behave (they tinker, keep what works better, copy, teach), what they want, and what each deed does. Some deeds are close to being the invention
+itself: `sow` is most of farming, and hot ore giving metal is a rule. What is not written is which things are combined, in what order, who finds them, whether they last, and which turn out best.
+
 **Honest limits.** Whoever writes the materials and the deeds sets how far things can go, so this moves the ceiling, it does not remove it. Several figures for materials
 are still guesses (see the table below).
 
@@ -149,7 +152,7 @@ If 2 fails, the next thing to question is how people search, since 95% of what t
 ### What the third round showed
 800 new bands (run 51434430523). **The first metal, in 2 bands of 100.** Far below the 20% expected.
 
-| | know a charcoal fire, at any time | 1,100 degrees ever | copper or iron ever made | metal in use |
+| | know a charcoal fire, at any time | 1,100 degrees ever | copper ever made | metal in use |
 |---|---|---|---|---|
 | `full` | under 0.1% | 0% | 0% | 0% |
 | `raisedhalf` | 0.2% | 0% | 0% | 0% |
@@ -188,3 +191,33 @@ No rule is changed.
 If 1 fails, time was not what was missing.
 
 ### What the fourth round showed
+600 new bands (run 51435277272).
+
+| Metal in use by year | 1,000 | 2,000 | 3,000 | 4,000 | 5,000 | 6,000 |
+|---|---|---|---|---|---|---|
+| `raised` | 1% | 5% | 11% | 17% | 23% | 27% |
+| `raisedmany` | 1% | 5% | 11% | 20% | 31% | 35% |
+| `raisedplain` | 0% | 0% | 2% | 3% | 3% | 3% |
+| `full`, `raisedhalf`, `raiseduse` | 0% | 0% | 0% | 0% | 0% | 0% |
+
+| New useful things in each 1,000 years | 1st | 2nd | 3rd | 4th | 5th | 6th |
+|---|---|---|---|---|---|---|
+| `raised` | 17.5 | 1.9 | 1.3 | 1.1 | 0.9 | 0.6 |
+| `raisedmany` | 24.7 | 1.8 | 1.2 | 0.9 | 0.9 | 0.9 |
+
+1. **Failed:** 27% (19 to 37), not half. Time helps, about 5 bands in 100 more with each 1,000 years, but it is not all that was missing.
+2. **Held:** without being taught what has no use yet, not one band in 300, in 6,000 years.
+3. **Undecided:** 35% against 27% is within chance.
+4. **Held:** 3% against 27%. Without firing and looks, copper was made in 17% of bands and never kept: nobody had a reason to. This is the clearest sign that metal came in through beauty here. That is
+   partly my doing, since I chose how bright copper is.
+5. **Held:** 78%.
+6. **Failed:** 0.6. **Progress fades here too.** Between year 1,000 and 6,000, food for an hour's work rose from 2,766 to 3,022 kcal and cutting from 2.26 to 2.38. That is hardly a world that gets far better.
+
+So the aim, technology that keeps growing, is **not reached**. Better than the list of 16 in that nobody wrote the order and that what is known can be lost; no better yet in that it slows almost to a stop.
+
+### What to question next
+- **How people search.** 95% of what they try comes to nothing, in every round, because they pick deeds and things almost blindly. People who have seen fire harden clay would try fire on other earths. What they
+  have seen should shape what they try, and that should come from their own experience, not from a rule about what to try.
+- **How many steps there are.** Whether the slowing comes from the search or from running out of what 14 deeds and 6 needs allow has not been measured. It should be, before anything is added.
+- **Deeds that are nearly inventions,** `sow` above all, should be split into smaller ones.
+- **A known fault:** a finished axe counts as a handle, so heads get tied onto heads.

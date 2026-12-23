@@ -1,7 +1,7 @@
-# Bands with bare hands, apart from the world: can they invent things nobody listed? Runs on every push to the branch open-invention.
+# Bands with bare hands, apart from the world: can they invent things nobody listed? Runs when the model changes on the branch open-invention.
 name: Invent
 on:
-  push: { branches: [open-invention] }
+  push: { branches: [open-invention], paths: [src/sim/matter.ts, scripts/invent.ts] }
 permissions:
   contents: read
 jobs:
