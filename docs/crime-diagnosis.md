@@ -133,7 +133,8 @@ Expectations, written before the run:
 3. **Failed.** Starving in big towns fell slightly (0.61% to 0.39%, range -0.41 to -0.02).
 4. **Not shown.** The power went from 0.23 to 0.28 (change +0.04, range -0.16 to +0.24).
 
-So the rule was **not** changed. Officials are not what keeps small towns hungry.
+So the rule was **not** changed. ~~Officials are not what keeps small towns hungry.~~ (Wrong: 40 worlds were too few to see it. With 160 they are
+part of it: see the tenth look.)
 
 ## Fifth look: why do idle people not farm when food is short?
 One worker in nine has no job, even in towns where people starve. Food can only be grown by someone a farm has hired. A farm adds a job only
@@ -474,3 +475,33 @@ Expectations, written before 160 new worlds and after one world of three small t
 5. Hunger theft there falls by at least 20%, and the 95% range leaves out zero.
 
 ### What the tenth look showed
+
+160 new worlds, each run four ways (640 runs, seeds `purse`). Towns under 80:
+
+| | As it is | `staff` | `trades` | `village` | Change with `village` (95% range) |
+|---|---|---|---|---|---|
+| Of 16 to 64 year olds, on farms | 35.1% | 37.2% | 36.8% | 39.6% | +4.5 (3.8 to 5.2) |
+| In workshops | 14.8% | 16.6% | 16.4% | 19.0% | |
+| In shops, taverns and public posts | 40.5% | 35.8% | 35.8% | 29.9% | |
+| With no job | 11.3% | 11.9% | 13.4% | 13.8% | +2.4 (1.7 to 3.1) |
+| Meals grown a head a day | 2.21 | 2.44 | 2.24 | 2.53 | +0.31 (0.21 to 0.42) |
+| Coin per grown-up | 191 | 225 | 219 | 260 | +69 (53 to 84) |
+| Starving | 1.52% | 1.21% | 1.41% | 1.09% | -0.43 (-0.63 to -0.21) |
+| Hunger theft per 100 a year | 17.3 | 12.7 | 16.1 | 9.4 | -7.9 (-10.2 to -5.6) |
+
+1. **Half held.** Towns under 80 take in 40% less coin a head from the river than towns of 180 or more (12.1 against 20.2 a year). But food is
+   not the largest source everywhere: in towns of 80 to 120, goods bring in more (8.8 against 7.1).
+2. **Held.** The share on farms rises by 4.5 points. Of every ten people freed, about four go to farms, four to workshops and two have no job.
+3. **Held.** Food grown a head rises by 14%.
+4. **Held.** Hunger falls by 28% (14% to 41%).
+5. **Held.** Hunger theft falls by 46% (32% to 59%).
+
+**Small towns are poor partly because they carry the shops and offices of a bigger one.** Too few hands are left to make what a town can eat
+or sell. The public posts matter most: `staff` alone lowers hunger beyond chance (-0.31, range -0.55 to -0.06), `trades` alone does not
+(-0.11, range -0.33 to +0.11), and both together do most.
+
+**It is not the whole cause.** With `village`, small towns close about a third of their gap to big ones in food grown a head, and about a quarter of
+the gap in coin people hold. They still have 40% of workers on farms against 50%. Coin also builds up with the years, and towns founded later have had fewer.
+
+What this does not show: hunger over all towns together fell by 0.09 points, which could be chance (range -0.21 to +0.02), and big towns did not change.
+No rule has been changed yet. These worlds were used to find the cause, so a rule would be tested on new ones, with the exams.
