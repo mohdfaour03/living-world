@@ -20,8 +20,9 @@ const TIED = 1 << 6 | 1 << 8 | 1 << 14 | 1 << 15; // know-how that is worth noth
 
 /**
  * A set of tools for one worker: days of a craftsman's work in it, and goods for iron, steel and timber. At Cuxham in 1316-17
- * ploughs cost 326d without the shoeing, for some eleven years of work on the land, so 30d a head: 13d of it for smiths and
- * hauling, 17d for steel, wheels and wood. A craftsman had 3d a day, and a year here has 40 days: 0.7 days, and stuff worth 0.9.
+ * ploughs cost 326d without the shoeing. Eight servants worked there, and the hired reaping, weeding and threshing comes to about
+ * three more, so 30d a head: 13d of it for smiths and hauling, 17d for steel, wheels and wood. A craftsman had 3d a day, and a
+ * year here has 40 working days for some 250: 0.7 days of work, and stuff worth 0.9 days of pay.
  */
 const SET = { days: 0.7, goods: 0.6 };
 /**
@@ -46,7 +47,7 @@ const PARTS = 1.5; // days it takes to make one good's worth of parts by hand: w
 const CART = { days: 4, goods: 2 };
 /** Days on the road that use one up. Upkeep of two carts or more was 125d a year at Cuxham, an eighth of a labourer's year for each: about two years of steady use. */
 const ROAD = 96;
-/** What one person carries, against the 420 food or 26 goods that go on a cart: 18 kilos over 30 km in a day (Rodrigue), at about 0.45 kilos a meal. */
+/** What one person carries, against the 420 food or 26 goods that go on a cart: 18 kilos over 30 km in a day (Rodrigue). That a meal weighs 0.45 kilos is a GUESS. */
 export const BACK = { food: 40, goods: 2.5 };
 
 export interface Order {

@@ -527,6 +527,7 @@ export class Realm {
       this.mingle(host, lead, home, 7);
       return this.homeward(p);
     }
+    if (p.cart && !this.ruined[p.to]) leaveCart(host, p.cart.life); // whoever drove it died on the way
     if (p.kind === 'aid' && !this.ruined[p.to]) {
       const m = host.world.byType.market;
       for (const b of m) b.stockFood += p.food / m.length;
