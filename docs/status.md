@@ -2,6 +2,7 @@
 
 What the current version does well, what it gets wrong, and what to work on next. Exam history is in [exam-results.md](exam-results.md).
 A fix to theft came after the figures below; see [crime-diagnosis.md](crime-diagnosis.md).
+The same world comes out identical on Windows and on GitHub's Linux machines, checked on five seeds.
 
 ## Run it
 - `npm run dev`, then http://localhost:5183
@@ -43,7 +44,8 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
   assumption put in by hand, not something the island explains, and the strength was first chosen with the exam's mark in view.
 
 ## Next
-1. Small towns have too much crime per head (power -0.46, real about +1.16).
+1. Small towns still have about twice the crime per head of big ones, after a fix that halved it. The likely cause is famine.
+   The -0.46 quoted above came from five islands and was mostly chance; see [crime-diagnosis.md](crime-diagnosis.md).
 2. Find out why most wars start small, instead of assuming it.
 3. Check whether the fall in farmers' sons farming is real, on new seeds.
 4. Contentment barely changes from year to year.
