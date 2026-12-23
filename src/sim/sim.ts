@@ -439,7 +439,8 @@ export class Simulation {
     if (house) {
       if (house.residents.length === 0) {
         house.name = `${p.last} home`;
-        if (house.food < 3) house.food = 3;
+        // three meals in the cupboard of every empty house were nobody's; after the first day people bring their own
+        if (house.food < 3 && !(WORKS.land && this.living.length)) house.food = 3;
       }
       house.residents.push(p.id);
     }

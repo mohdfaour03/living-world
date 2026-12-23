@@ -146,7 +146,8 @@ function supply(sim: Simulation, b: Building, want: number, first: Building | nu
     const q = Math.min(want, s.stockGoods, purse(sim, b) / each);
     if (!(q > 1e-9)) continue;
     s.stockGoods -= q;
-    s.cash += pay(sim, b, q * each);
+    const paid = pay(sim, b, q * each); // on its own line: a workshop mending itself pays out of the till it pays into
+    s.cash += paid;
     w.come += q;
     want -= q;
   }
@@ -280,7 +281,10 @@ function moveIn(sim: Simulation, g: Person[], h: Building) {
 /** The master sends in the bill for what his people have done since the last one. */
 function reckon(sim: Simulation, b: Building) {
   const w = b.work!;
-  if (w.done > 0 && w.by >= 0) sim.world.buildings[w.by].cash += pay(sim, b, w.done * wage(sim) * MARGIN);
+  if (w.done > 0 && w.by >= 0) {
+    const paid = pay(sim, b, w.done * wage(sim) * MARGIN);
+    sim.world.buildings[w.by].cash += paid;
+  }
   w.done = 0;
 }
 /** The workshop goes back to its bench. */
