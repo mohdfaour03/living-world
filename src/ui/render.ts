@@ -4,8 +4,11 @@ import type { Simulation } from '../sim/sim.ts';
 import { TILE } from '../sim/world.ts';
 import type { Building, Person } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
-import { MARGIN, S, paintRoom, paintTown, type Painting } from './paint.ts';
-import { FEET, SH, SW, clothes, kitOf, sprite, type Pose } from './folk.ts';
+import type { Party } from '../sim/realm.ts';
+import { Layer, MARGIN, S, paintRoom } from './paint.ts';
+import { cart, cartEnd, type Spot } from './sites.ts';
+import { clothes, feet, kitOf, sprite, type Pose } from './folk.ts';
+import { Pix } from './pix.ts';
 
 export type ColorMode = 'look' | 'activity' | 'mood' | 'creed' | 'faith' | 'wealth' | 'health' | 'age' | 'trait';
 
@@ -48,6 +51,27 @@ const BUBBLE = ['.XXXXXXX.', 'XXXXXXXXX', 'XX.X.X.XX', 'XXXXXXXXX', '.XXXXXXX.',
 const BANG = ['XX', 'XX', 'XX', 'XX', '..', 'XX', 'XX'];
 const STAR = ['X..X..X', '.X.X.X.', '..XXX..', 'XXXXXXX', '..XXX..', '.X.X.X.', 'X..X..X'];
 
+const carts = new Map<string, HTMLCanvasElement>();
+/** A cart on the move. dir as for people: 0 towards us, 1 away, 2 left, 3 right. */
+function cartArt(load: '' | 'food' | 'goods' | 'cover', dir: number, spin: number): HTMLCanvasElement {
+  const key = `${load}/${dir}/${spin}`;
+  const old = carts.get(key);
+  if (old) return old;
+  let g = new Pix(26, 24);
+  if (dir < 2) cartEnd(g, 5, 21, load, spin);
+  else cart(g, 2, 21, load, spin, true);
+  if (dir === 3) {
+    const m = new Pix(26, 24);
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 26; x++) m.buf[y * 26 + 25 - x] = g.buf[y * 26 + x];
+    g = m;
+  }
+  const cv = g.canvas();
+  carts.set(key, cv);
+  return cv;
+}
+/** Somebody to be drawn, and how. */
+interface Figure { x: number; y: number; p: Person; from: Simulation; dir?: number; pose?: Pose; kit?: string; cart?: HTMLCanvasElement }
+
 /** A soft round light, stepped so that it belongs with the pixels. */
 function glowDisc(): HTMLCanvasElement {
   const cv = document.createElement('canvas');
@@ -73,8 +97,13 @@ export class Renderer {
   mode: ColorMode = 'look';
   traitId = '';
   traitColor = SLOTS[0];
-  private art: Painting | null = null;
-  private artKey = '';
+  private art: Layer | null = null;
+  private next: Layer | null = null; // the coming season, being painted out of sight
+  private spare: HTMLCanvasElement | undefined;
+  private artTick = -1;
+  private clock = 0; // seconds of work done with hammer and hoe; stands still while the world does
+  private lastNow = 0;
+  private movedAt = 0;
   private rooms = new Map<string, HTMLCanvasElement>();
   private facing = new Map<number, number>();
   private night = document.createElement('canvas');
@@ -94,8 +123,9 @@ export class Renderer {
     const square = sim.world.byType.plaza[0];
     this.fountain = square ? { x: square.x + square.w / 2, y: square.y + square.h / 2 } : null;
     this.sim = sim;
-    this.art = null;
-    this.artKey = '';
+    this.spare ??= this.art?.cv;
+    this.art = this.next = null;
+    this.artTick = -1;
     this.rooms.clear();
     this.facing.clear();
     this.selected = null;
@@ -145,6 +175,8 @@ export class Renderer {
 
   /** Where someone is drawn, in tiles: where they are, but beside the fountain rather than in it. */
   private at(p: Person, alpha: number): [number, number] {
+    const job = this.jobOf(p);
+    if (job) return [job.x / S, job.y / S];
     const x = p.prx + (p.rx - p.prx) * alpha;
     const y = p.pry + (p.ry - p.pry) * alpha;
     const f = this.fountain;
@@ -155,6 +187,73 @@ export class Renderer {
     const a = d > 0.05 ? Math.atan2(dy, dx) : hash2(p.key, 9) * 6.283;
     return [f.x + Math.cos(a) * 1.05, f.y + Math.sin(a) * 0.85];
   }
+  /** The building site someone is working on at this moment, if they are. */
+  private siteOf(p: Person): Building | null {
+    if (p.act.kind !== 'work' || !p.act.arrived || p.inside < 0) return null;
+    const b = this.sim.world.buildings[p.inside];
+    return b.work?.crew.includes(p.id) ? b : null;
+  }
+  /** Which of the jobs on the site is theirs today, and where they are with it, in art pixels. */
+  private jobOf(p: Person): (Spot & { half: boolean; out: boolean }) | null {
+    const b = this.siteOf(p);
+    const spots = b && this.art?.spots.get(b.id);
+    if (!b || !spots?.length) return null;
+    const i = b.work!.crew.indexOf(p.id);
+    const s = spots[(i + this.sim.day) % spots.length];
+    const again = Math.floor(i / spots.length) * 6; // more hands than places: they stand a little apart
+    const t = this.clock + hash2(p.key, 77) * 5;
+    if (!s.to) return { ...s, x: s.x + again, half: (t * (s.job === 'saw' ? 1.6 : 1.15)) % 1 < 0.5, out: false };
+    // to and fro between the heap and the ladder, loaded one way only
+    const far = Math.hypot(s.to[0] - s.x, s.to[1] - s.y), way = ((t * 11) / Math.max(8, far)) % 2, f = way < 1 ? way : 2 - way;
+    const dx = (s.to[0] - s.x) * (way < 1 ? 1 : -1);
+    return { ...s, x: s.x + (s.to[0] - s.x) * f, y: s.y + (s.to[1] - s.y) * f + again, dir: dx < 0 ? 2 : 3, half: (t * 3) % 1 < 0.5, out: way < 1 };
+  }
+  /** Parties setting out from here or about to arrive, on the high road that leads towards the other town. The realm only says when they left and when they are due. */
+  private travellers(alpha: number): Figure[] {
+    const R = this.sim.realm;
+    const out: Figure[] = [];
+    if (!R) return out;
+    const W = this.sim.world, me = this.sim.idx, now = R.tick + alpha;
+    const PACE = 2.5; // tiles in ten minutes: under half of what somebody walks without a load
+    const place = (i: number) => R.region.sites[i];
+    const here = place(R.site[me]);
+    for (const p of R.parties) {
+      const leaving = p.from === me;
+      if (!leaving && (p.to !== me || p.kind === 'settlers')) continue;
+      const other = leaving ? (p.kind === 'settlers' ? place(p.to) : place(R.site[p.to])) : place(R.site[p.from]);
+      if (!other) continue;
+      const dx = other.x - here.x, dy = other.y - here.y;
+      const side: [number, number] = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1];
+      const far = (side[0] ? (side[0] > 0 ? W.w - W.cx : W.cx) : side[1] > 0 ? W.h - W.cy : W.cy) + MARGIN - 9; // out of sight in the haze
+      const gone = leaving ? (now - p.start) * PACE : far - (p.end - now) * PACE;
+      if (leaving ? gone > far || now > (p.start + p.end) / 2 : p.end - now > far / PACE || now < (p.start + p.end) / 2) continue;
+      const dir = side[0] ? (side[0] > 0 === leaving ? 3 : 2) : side[1] > 0 === leaving ? 0 : 1;
+      this.file(p, out, dir, (n) => {
+        const d = Math.max(2.4, leaving ? gone - n : far - gone + n); // n: tiles behind the first of them
+        return [W.cx + 0.5 + side[0] * d + (side[0] ? 0 : dir === 1 ? 0.3 : -0.3), W.cy + 0.55 + side[1] * d + (side[1] ? 0 : dir === 3 ? 0.25 : -0.1)];
+      });
+    }
+    return out;
+  }
+  /** One party, in marching order. */
+  private file(p: Party, out: Figure[], dir: number, at: (behind: number) => [number, number]) {
+    const R = this.sim.realm!;
+    const step = Math.floor(this.clock * 6);
+    const spin = step & 1;
+    const pose = (i: number): Pose => ((step + i) % 2 ? ((step + i) % 4 === 1 ? 'step1' : 'step2') : 'stand');
+    const put = (q: Person, from: Simulation, n: number, kit: string, off = 0, load?: HTMLCanvasElement) => {
+      const [x, y] = at(n);
+      out.push({ x: x + (dir < 2 ? off : 0), y: y + (dir < 2 ? 0 : off), p: q, from, dir, pose: pose(out.length), kit, cart: load });
+    };
+    const who = p.people.map((e) => ({ q: R.towns[e.w].people[e.id], s: R.towns[e.w] })).filter((e) => e.q?.alive);
+    if (p.kind === 'army') who.slice(0, 26).forEach((e, i) => put(e.q, e.s, (i >> 1) * 0.9, 'spear', i % 2 ? 0.45 : -0.25));
+    else if (p.group.length) p.group.slice(0, 14).forEach((q, i) => put(q, R.towns[p.from], i * 0.9 + (p.kind === 'settlers' && i ? 1.4 : 0), i || p.kind !== 'settlers' ? 'pack' : 'shafts', (i % 2) * 0.35, !i && p.kind === 'settlers' ? cartArt('cover', dir, spin) : undefined));
+    else if (who.length) {
+      const bare = (p as { carts?: number }).carts === 0; // no cart to be had: what they trade goes on their back
+      put(who[0].q, who[0].s, 0, bare ? 'pack' : 'shafts', 0, bare ? undefined : cartArt(p.food ? 'food' : p.goods ? 'goods' : '', dir, spin));
+    }
+  }
+
   pickPerson(px: number, py: number, alpha: number): Person | null {
     const t = this.toTile(px, py);
     t.y += 0.25; // sprites stand above their feet
@@ -183,10 +282,44 @@ export class Renderer {
   }
 
   /** Under a roof that is on, and so out of sight. */
+  /** Whoever clicks on a house wants to see inside, unless it is being built: then the building is the thing to see. */
+  private lookIn(b: Building): boolean {
+    return b === this.selectedBuilding && (!b.work || b.work.is === 'mend');
+  }
   private hidden(p: Person): boolean {
     if (p === this.selected || p.inside < 0) return false;
     const b = this.sim.world.buildings[p.inside];
-    return this.cam.zoom < ROOFS_OFF && b.type !== 'park' && b.type !== 'plaza' && b.type !== 'market' && !((b.type === 'farm' || b.work) && p.act.kind === 'work');
+    if (b.type === 'park' || b.type === 'plaza' || b.type === 'market') return false;
+    if (this.siteOf(p) || (b.type === 'farm' && b.field && p.act.kind === 'work')) return false; // out in the open
+    return this.cam.zoom < ROOFS_OFF || (!!b.work && !this.lookIn(b));
+  }
+
+  /** How somebody at work holds themselves: a hoe in the field, a hammer on the scaffold, a plank on the way there. */
+  private labour(p: Person, walking: boolean, dir: number, pose: Pose, kit: string): { dir: number; pose: Pose; kit: string } {
+    const sim = this.sim;
+    const same = { dir, pose, kit };
+    if (walking) {
+      const crew = sim.world.buildings[p.act.dest].work?.crew;
+      const i = crew ? crew.indexOf(p.id) : -1;
+      return i < 0 ? same : { dir, pose, kit: i === 1 ? 'plank' : 'tool' };
+    }
+    const job = this.jobOf(p);
+    if (job) {
+      if (job.to) return { dir: job.dir, pose: job.half ? 'step1' : 'step2', kit: job.out ? job.load ?? 'plank' : '' };
+      return { dir: job.dir, pose: job.half ? 'up' : 'down', kit: { dig: 'spade', hew: 'axe', saw: 'saw', nail: 'hammer', lay: 'hammer', haul: '' }[job.job] };
+    }
+    if (p.inside < 0) return same;
+    const b = sim.world.buildings[p.inside], t = this.clock + hash2(p.key, 77) * 5, side = hash2(p.key, sim.day + 78) < 0.5 ? 2 : 3;
+    if (b.type === 'farm' && b.field) {
+      if (sim.season === 3) return same;
+      // now and then they straighten their back
+      const rest = (t * 0.11) % 1 < 0.14;
+      return rest ? same : { dir: side, pose: (t * 0.8) % 1 < 0.5 ? 'up' : 'down', kit: sim.season === 2 ? 'scythe' : 'hoe' };
+    }
+    const trade = b.type === 'workshop' ? b.name.split(' ').pop() : '';
+    if (trade === 'Smithy' || trade === 'Coopers') return { dir: side, pose: t % 1 < 0.5 ? 'up' : 'down', kit: 'hammer' };
+    if (trade === 'Carpentry') return { dir: 0, pose: (t * 1.6) % 1 < 0.5 ? 'up' : 'down', kit: 'saw' };
+    return same;
   }
 
   colorOf(p: Person): string {
@@ -203,17 +336,39 @@ export class Renderer {
     }
   }
 
+  /** The painted town, kept up to date a few milliseconds at a time. */
+  private scene(): Layer {
+    const sim = this.sim, { x, y } = this.cam;
+    if (!this.art) {
+      this.art = new Layer(sim, sim.season, this.spare);
+      this.spare = undefined;
+      this.art.work(120, x, y); // what is in view first
+    } else if (this.artTick !== sim.tick) this.art.refresh();
+    this.artTick = sim.tick;
+    const ready = this.art.work(this.next ? 4 : 8, x, y);
+    if (!this.next && ready && this.art.season !== sim.season) {
+      this.next = new Layer(sim, sim.season, this.spare);
+      this.spare = undefined;
+    }
+    if (this.next && ready && this.next.work(6, x, y)) {
+      this.next.refresh(); // whatever changed while it was being painted
+      this.next.work(30, x, y);
+      this.spare = this.art.cv;
+      this.art = this.next;
+      this.next = null;
+    }
+    return this.art;
+  }
+
   // ---------------------------------------------------------------- frame
   draw(alpha: number, showFx: boolean) {
     const sim = this.sim;
     const W = sim.world;
-    const key = `${W.version}/${sim.season}`;
-    if (!this.art || this.artKey !== key) {
-      this.art = paintTown(sim, sim.season, this.art?.cv);
-      this.artKey = key;
-      this.rooms.clear();
-    }
-    const art = this.art;
+    const now = performance.now();
+    if (this.artTick !== sim.tick) this.movedAt = now;
+    if (now - this.movedAt < 400) this.clock += Math.min(100, now - this.lastNow) / 1000;
+    this.lastNow = now;
+    const art = this.scene();
     const g = this.ctx;
     const z = this.cam.zoom;
     const u = z / S; // screen pixels per art pixel
@@ -230,7 +385,6 @@ export class Renderer {
     g.imageSmoothingEnabled = u < 1;
     g.drawImage(art.cv, ox - MARGIN * z, oy - MARGIN * z, art.cv.width * u, art.cv.height * u);
     g.imageSmoothingEnabled = false;
-    const now = performance.now();
     const hour = sim.hour;
     const box = (x: number, y: number, w: number, h: number, c: string) => {
       g.fillStyle = c;
@@ -255,8 +409,8 @@ export class Renderer {
     for (const b of W.buildings) {
       if (b.type === 'park' || b.type === 'plaza' || b.gone || b.ruin || b.work?.is === 'new' || !seen(b.x * S + 24, b.y * S + 24, 60)) continue;
       const empty = b.type === 'house' ? !b.residents.length : !!b.closed;
-      if (open && b.type !== 'market' && (b.occupants.length || b === this.selectedBuilding)) {
-        const rk = `${b.id}/${b.residents.length}`;
+      if (open && b.type !== 'market' && (this.lookIn(b) || (!b.work && b.occupants.some((id) => !(b.type === 'farm' && b.field && sim.people[id].act.kind === 'work'))))) {
+        const rk = `${b.id}/${b.residents.length}/${b.made ?? ''}`;
         let room = this.rooms.get(rk);
         if (!room) this.rooms.set(rk, (room = paintRoom(b)));
         g.drawImage(room, ox + b.x * z, oy + b.y * z - 6 * u, b.w * z, b.h * z + 6 * u);
@@ -270,20 +424,29 @@ export class Renderer {
     const sel = this.selected;
 
     // --- people, back to front
-    const crowd: [number, number, Person][] = [];
+    const crowd: [number, number, Figure][] = [];
     for (const p of sim.living) {
       if (!p.alive || p.away || this.hidden(p)) continue;
       const [fx, fy] = pos(p);
-      if (fx > -30 && fy > -10 && fx < this.cw + 30 && fy < this.ch + 50) crowd.push([fy, fx, p]);
+      if (fx > -30 && fy > -10 && fx < this.cw + 30 && fy < this.ch + 50) crowd.push([fy, fx, { x: 0, y: 0, p, from: sim }]);
     }
+    for (const f of this.travellers(alpha)) crowd.push([oy + f.y * z, ox + f.x * z, f]);
     crowd.sort((a, b) => a[0] - b[0]);
     const beat = Math.floor(now / 160);
-    for (const [fy, fx, p] of crowd) {
-      const color = this.colorOf(p);
+    for (const [fy, fx, f] of crowd) {
+      const p = f.p;
+      const color = f.from === sim ? this.colorOf(p) : clothes(f.from, p);
       if (u < 1) {
         const X = Math.round(fx);
         const Y = Math.round(fy);
         const d = z < 8 ? 1 : 2;
+        if (f.cart) {
+          const q = f.dir === 2 ? d * 3 : f.dir === 3 ? -d * 3 : 0;
+          g.fillStyle = '#4f3626';
+          g.fillRect(X + q - d * 2, Y - d * 2, d * 4 + 1, d * 2 + 1);
+          g.fillStyle = '#dcb172';
+          g.fillRect(X + q - d * 2, Y - d * 3, d * 4 + 1, d);
+        }
         g.fillStyle = 'rgba(24,16,20,0.75)';
         g.fillRect(X - d, Y - d * 3, d * 2 + 1, d * 3 + 1);
         g.fillStyle = color;
@@ -292,24 +455,38 @@ export class Renderer {
         g.fillRect(X - d + 1, Y - d * 3 + 1, d * 2 - 1, d);
         continue;
       }
-      const dx = p.rx - p.prx;
-      const dy = p.ry - p.pry;
-      const walking = !p.act.arrived && Math.abs(dx) + Math.abs(dy) > 0.02;
-      if (walking) this.facing.set(p.id, Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : dy < 0 ? 1 : 0);
-      const asleep = p.act.kind === 'sleep' && p.act.arrived;
-      const dir = asleep ? 0 : walking ? this.facing.get(p.id)! : Math.floor(hash2(p.id + 1, sim.day * 7 + Math.floor(hour / 2)) * 4) % 4;
-      const f = (beat + p.id) % 4;
-      const pose: Pose = asleep ? 'lie' : walking && f % 2 ? (f === 1 ? 'step1' : 'step2') : 'stand';
-      const cv = sprite(p, sim.age(p), color, dir, pose, asleep ? '' : kitOf(sim, p));
+      let { dir, pose, kit } = f;
+      let still = false;
+      if (pose === undefined) {
+        const dx = p.rx - p.prx;
+        const dy = p.ry - p.pry;
+        const walking = !p.act.arrived && Math.abs(dx) + Math.abs(dy) > 0.02;
+        if (walking) this.facing.set(p.id, Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : dy < 0 ? 1 : 0);
+        const asleep = p.act.kind === 'sleep' && p.act.arrived;
+        dir = asleep ? 0 : walking ? this.facing.get(p.id)! : Math.floor(hash2(p.id + 1, sim.day * 7 + Math.floor(hour / 2)) * 4) % 4;
+        const s = (beat + p.id) % 4;
+        pose = asleep ? 'lie' : walking && s % 2 ? (s === 1 ? 'step1' : 'step2') : 'stand';
+        kit = asleep ? '' : kitOf(sim, p);
+        if (p.act.kind === 'work') ({ dir, pose, kit } = this.labour(p, walking, dir, pose, kit));
+        still = pose === 'stand';
+      }
+      const cv = sprite(p, f.from.age(p), color, dir!, pose, kit!);
+      const [ax, ay] = feet(cv);
       const X = Math.round(fx / u) * u;
       const Y = Math.round(fy / u) * u;
-      if (!asleep) {
+      const pull = () => { // the cart behind them
+        const back = dir === 2 ? -6 : dir === 3 ? -20 : -13, low = dir === 0 ? -34 : dir === 1 ? -5 : -20;
+        g.drawImage(f.cart!, X + back * u, Y + low * u, f.cart!.width * u, f.cart!.height * u);
+      };
+      if (pose !== 'lie') {
         g.fillStyle = 'rgba(16,14,34,0.3)';
         g.fillRect(X - 4 * u, Y - u, 9 * u, 2 * u);
         g.fillRect(X - 3 * u, Y - 2 * u, 7 * u, 4 * u);
       }
-      const idle = !walking && !asleep && (beat + p.id * 3) % 14 < 1 ? 1 : 0; // a small shift of weight now and then
-      g.drawImage(cv, X - FEET[0] * u, Y - (FEET[1] - idle) * u, SW * u, SH * u);
+      if (f.cart && dir !== 1) pull();
+      const idle = still && (beat + p.id * 3) % 14 < 1 ? 1 : 0; // a small shift of weight now and then
+      g.drawImage(cv, X - ax * u, Y - (ay - idle) * u, cv.width * u, cv.height * u);
+      if (f.cart && dir === 1) pull();
     }
 
     // --- smoke from the hearths that are lit
@@ -465,15 +642,16 @@ export class Renderer {
       g.font = '600 11px system-ui, sans-serif';
       g.textAlign = 'center';
       for (const b of W.buildings) {
-        if (b.type === 'house' && b !== this.selectedBuilding) continue;
+        if ((b.type === 'house' && b !== this.selectedBuilding) || b.gone) continue;
         const x = ox + (b.x + b.w / 2) * z;
         const y = oy + b.y * z - 14 * u;
         if (x < -80 || y < 0 || x > this.cw + 80 || y > this.ch + 10) continue;
         g.lineWidth = 3;
         g.strokeStyle = 'rgba(10,12,16,0.85)';
-        g.strokeText(b.name, x, y);
+        const name = b.ruin && !b.work ? `${b.name}, in ruins` : b.work?.is === 'new' && b.type !== 'house' ? `${b.name}, being built` : b.name;
+        g.strokeText(name, x, y);
         g.fillStyle = '#f2efe6';
-        g.fillText(b.name, x, y);
+        g.fillText(name, x, y);
       }
     }
 

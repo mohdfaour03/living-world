@@ -3,7 +3,7 @@ import { ARTS } from '../sim/arts.ts';
 import type { Party, Realm } from '../sim/realm.ts';
 import { creedShares, teachings, titheText } from '../sim/creed.ts';
 import { charterName, charterText, lawText, rulerTitle } from '../sim/law.ts';
-import { valuesHTML } from './inspector.ts';
+import { roofs, roofsHTML, valuesHTML } from './inspector.ts';
 import type { Simulation } from '../sim/sim.ts';
 import { platformName } from '../sim/polity.ts';
 import { CREED_CAUSE, esc, fmtDay } from '../sim/text.ts';
@@ -79,7 +79,10 @@ export function townHTML(R: Realm, i: number): string {
   const t = R.towns[i];
   const site = R.region.sites[R.site[i]];
   let h = `<div class="insp-head"><h2>${dot(townColor(R, i))}${esc(t.townName)}</h2><div class="sub">A ${site.kind}${R.lord[i] >= 0 ? `, ruled from ${townLink(R, R.lord[i])}` : R.polity(i).length > 1 ? `, ruling ${R.polity(i).filter((k) => k !== i).map((k) => townLink(R, k)).join(', ')}` : ''}</div></div>`;
-  if (R.ruined[i]) return h + '<div class="facts">Abandoned. Nobody lives here any more.</div>';
+  if (R.ruined[i]) {
+    const n = roofs(t);
+    return h + `<div class="facts">Abandoned. Nobody lives here any more. ${n.homes ? `${n.homes} house${n.homes === 1 ? ' still stands' : 's still stand'}, empty` : 'Not one house still stands'}${n.ruins ? `, and ${n.ruins} building${n.ruins === 1 ? ' has' : 's have'} fallen in` : ''}.</div>`;
+  }
   const s = R.stats[i];
   const last = t.history[t.history.length - 1];
   const good = (v: number) => (v > 0.66 ? 'rich' : v > 0.33 ? 'fair' : 'poor'); // against the best and worst on the island
@@ -87,6 +90,7 @@ export function townHTML(R: Realm, i: number): string {
   h += `<div class="grid4"><div><b>${s.pop}</b><span>people</span></div><div><b>${Math.round(last.mood * 100)}</b><span>mood</span></div><div><b>${Math.round(s.faith * 100)}</b><span>faith in town</span></div><div><b>${Math.round(s.employed * 100)}%</b><span>in work</span></div>`;
   h += `<div><b>${s.price.toFixed(2)}c</b><span>bread</span></div><div><b>${s.goods.toFixed(1)}c</b><span>goods</span></div><div><b>${Math.round(last.wealth)}c</b><span>avg savings</span></div><div><b>${Math.round(t.treasury)}c</b><span>treasury</span></div></div>`;
   h += `<div class="facts">Soil is ${good((site.land - 0.42) / 0.48)}${t.soil < 0.86 ? ', and <span class="bad">worn out by hard use</span>' : t.soil < 0.94 ? ', and getting tired' : t.soil > 1.03 ? ', and well rested' : ''}; ore, clay and timber are ${good((site.craft - 0.18) / 0.44)}. ${t.weather < 0.72 ? '<span class="bad">This is a bad year for the crops.</span>' : t.weather < 0.9 ? 'This is a thin year for the crops.' : t.weather > 1.3 ? 'This is a bumper year for the crops.' : 'This is an ordinary year for the crops.'}</div>`;
+  h += `<h3>Its roofs</h3>${roofsHTML(t)}`;
   const arts = ARTS.filter((_, k) => (t.known >> k) & 1);
   h += `<h3>What they know how to do</h3><div class="facts">${arts.length ? arts.map((a) => esc(a.name)).join(' · ') : 'Only the old ways.'}</div>`;
   if (t.outbreak) h += `<div class="facts bad">${esc(t.outbreak.name)} is going round: ${t.outbreak.cases} cases so far.</div>`;

@@ -6,7 +6,9 @@ import { Pix, ink } from './pix.ts';
 
 export const SW = 16;
 export const SH = 20;
-export const FEET: [number, number] = [8, 18]; // where the sprite touches the ground
+const REACH = 8; // extra room on every side for a raised tool or a load on the shoulder
+/** Where a sprite touches the ground. Those with something in hand are larger; the feet stay in the same place in either. */
+export const feet = (cv: { width: number; height: number }): [number, number] => (cv.width > SW ? [8 + REACH, 18 + REACH] : [8, 18]);
 
 const SKIN = [['#f2d0ae', '#d3a17c'], ['#e5b78c', '#bd875f'], ['#c79065', '#9c6845'], ['#a06d48', '#774c31'], ['#7a5035', '#573522']];
 const HAIR = ['#2a2023', '#4c3023', '#7a4d29', '#c79a49', '#9c4229', '#3a3f55'];
@@ -26,8 +28,91 @@ export function clothes(sim: Simulation, p: Person): string {
   return set[Math.floor(hash2(p.key, 13) * set.length)];
 }
 
+const HAFT = ink('#a07446');
+const IRON = [ink('#6f7680'), ink('#c3cad2')];
+const WOOD = [ink('#8d6338'), ink('#d3a566'), ink('#e8c78c')];
+const stick = (s: Pix, x0: number, y0: number, x1: number, y1: number, c: number) => {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let k = 0; k <= n; k++) s.set(Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), c);
+};
+
+/** Both arms and a tool, at the top or the bottom of the stroke. face: -1 left, 1 right, 0 towards us, 2 away. */
+function stroke(s: Pix, tool: string, up: boolean, face: number, x: number, by: number, w: number, c: number, cD: number, skin: number) {
+  if (tool === 'saw') { // two hands on the handle, to and fro across the log
+    const d = up ? -2 : 2;
+    s.rect(x - 1, by + 1, 1, 3, c);
+    s.rect(x + w, by + 1, 1, 3, cD);
+    s.rect(x + 1 + d, by + 4, 4, 1, skin);
+    s.rect(x - 4 + d, by + 5, 14, 1, IRON[1]);
+    for (let k = 0; k < 14; k += 2) s.set(x - 4 + d + k, by + 6, IRON[0]);
+    s.rect(x + 1 + d, by + 5, 2, 1, HAFT);
+    return;
+  }
+  if (face === 0 || face === 2) { // hammering at something behind them, or in front of us
+    const a = x + w; // the right arm does the work
+    s.rect(x - 1, by + (face ? 0 : 1), 1, 3, c);
+    s.set(x - 1, by + (face ? -1 : 4), skin);
+    if (up) { s.rect(a, by - 2, 1, 4, cD); s.set(a, by - 3, skin); stick(s, a, by - 4, a + 1, by - 8, HAFT); s.rect(a - 1, by - 9, 4, 2, IRON[1]); s.rect(a - 1, by - 8, 4, 1, IRON[0]); }
+    else { s.rect(a, by, 1, 2, cD); s.set(a, by - 1, skin); stick(s, a, by - 2, a - 2, by - 5, HAFT); s.rect(a - 4, by - 7, 2, 3, IRON[1]); s.set(a - 4, by - 5, IRON[0]); }
+    return;
+  }
+  const f = face, hx = 8 + f * (up ? 3 : 4), hy = by + (up ? -1 : 4);
+  stick(s, 8, by + 1, hx, hy, cD);
+  stick(s, 8, by + 2, hx, hy + 1, cD);
+  s.set(hx, hy, skin);
+  s.set(hx - f, hy, skin);
+  // the end of the tool: over the shoulder at the top, on the ground or on the work at the bottom
+  const [ex, ey] = tool === 'hoe' || tool === 'spade' ? (up ? [8 + f * 7, by - 5] : [8 + f * 9, 16]) : tool === 'scythe' ? (up ? [8 + f * 9, 14] : [8 + f * 5, 16]) : up ? [8 - f * 2, by - 8] : [8 + f * 8, by + 5];
+  stick(s, hx - f * (tool === 'hoe' || tool === 'spade' ? 3 : 0), hy + (tool === 'hoe' || tool === 'spade' ? -2 : 0), ex, ey, HAFT);
+  if (tool === 'hoe') { s.rect(Math.min(ex, ex - f * 2), ey, 3, 1, IRON[1]); s.set(ex - f * 2, ey + 1, IRON[0]); }
+  else if (tool === 'spade') { s.rect(ex - 1, ey - 1, 3, 3, IRON[1]); s.rect(ex - 1, ey + 1, 3, 1, IRON[0]); }
+  else if (tool === 'scythe') { stick(s, ex, ey + 1, ex + f * (up ? 5 : -7), ey + (up ? 2 : 1), IRON[1]); }
+  else if (tool === 'axe') { s.rect(ex - (f > 0 ? 0 : 2), ey, 3, 3, IRON[1]); s.rect(ex - (f > 0 ? 0 : 2), ey + 2, 3, 1, IRON[0]); }
+  else { s.rect(ex - 1, ey - 1, 3, 2, IRON[1]); s.rect(ex - 1, ey, 3, 1, IRON[0]); }
+}
+
+/** What is on the shoulder or in the hand of someone who walks with it. */
+function carry(s: Pix, load: string, face: number, by: number, x: number, w: number) {
+  if (load === 'plank') { // across the shoulder, long enough to mind the corners
+    const y = by - 1, a = face ? -3 : 2, n = face ? 22 : 12;
+    s.rect(a, y, n, 2, WOOD[1]);
+    s.rect(a, y, n, 1, WOOD[2]);
+    s.rect(a, y + 1, n, 1, WOOD[0]);
+  } else if (load === 'bucket') {
+    const a = face ? 8 + face * 3 - 2 : x + w, y = by + 5;
+    s.rect(a, y, 5, 5, WOOD[0]);
+    s.rect(a, y, 5, 1, IRON[1]);
+    s.rect(a + 1, y, 3, 1, ink('#8c633b'));
+    s.rect(a, y + 3, 5, 1, IRON[0]);
+    s.set(a + 2, y - 1, IRON[0]);
+  } else if (load === 'hod') { // bricks on a board, up on the shoulder
+    const a = face ? 8 - face * 2 - 3 : x + w - 3;
+    s.rect(a, by - 4, 7, 3, ink('#935240'));
+    s.rect(a, by - 4, 7, 1, ink('#b06d53'));
+    s.rect(a + 2, by - 4, 1, 3, ink('#6c3a31'));
+    s.rect(a - 1, by - 1, 9, 1, WOOD[1]);
+    s.rect(a + 3, by, 1, 6, WOOD[0]);
+  } else if (load === 'tool') { // an axe over the shoulder
+    const f = face || 1;
+    stick(s, 8 + f * 3, by + 3, 8 - f * 5, by - 4, HAFT);
+    s.rect(8 - f * 5 - 1, by - 6, 3, 3, IRON[1]);
+    s.rect(8 - f * 5 - 1, by - 4, 3, 1, IRON[0]);
+  } else if (load === 'spear') {
+    const a = x + w + 1;
+    s.rect(a, by - 9, 1, 19, HAFT);
+    s.rect(a, by - 11, 1, 3, IRON[1]);
+  } else if (load === 'pack') { // everything they own, in a bundle
+    const a = face ? 8 - face * 4 - 2 : x - 1;
+    s.rect(a, by - 1, face ? 5 : w + 2, face ? 6 : 1, ink('#9a8460'));
+    if (face) { s.rect(a, by - 1, 5, 1, ink('#c2ab80')); s.rect(a + 2, by - 1, 1, 6, ink('#6e5b3e')); }
+  } else if (load === 'shafts' && face) stick(s, 8, by + 4, 8 - face * 3, by + 4, IRON[0]);
+}
+
 const cache = new Map<string, HTMLCanvasElement>();
-export type Pose = 'stand' | 'step1' | 'step2' | 'lie';
+/** up and down are the two halves of a stroke with whatever tool they hold. */
+export type Pose = 'stand' | 'step1' | 'step2' | 'lie' | 'up' | 'down';
+const LOADS = ['plank', 'bucket', 'hod', 'tool', 'pack', 'shafts', 'spear'];
+
 
 /** dir: 0 towards us, 1 away, 2 left, 3 right. */
 export function sprite(p: Person, years: number, top: string, dir: number, pose: Pose, kit: string): HTMLCanvasElement {
@@ -42,7 +127,9 @@ export function sprite(p: Person, years: number, top: string, dir: number, pose:
   if (hit) return hit;
   if (cache.size > 4000) cache.clear();
 
-  const s = new Pix(SW, SH);
+  const busy = pose === 'up' || pose === 'down';
+  const pad = busy || LOADS.includes(kit) ? REACH : 0;
+  const s = new Pix(SW + pad * 2, SH + pad * 2, pad, pad);
   const skin = ink(SKIN[sk][0]);
   const skinD = ink(SKIN[sk][1]);
   const hair = ink(old ? '#cfd0d2' : HAIR[hr]);
@@ -95,7 +182,8 @@ export function sprite(p: Person, years: number, top: string, dir: number, pose:
     if (kit === 'apron') s.rect(x + 1, by + 2, w - 2, body - 1, ink('#a5835c'));
   }
   // arms
-  if (size === 2) {
+  if (busy) stroke(s, kit, pose === 'up', side ? f : dir === 1 ? 2 : 0, x, by, w, c, cD, skin);
+  else if (size === 2) {
     const sw = walk;
     if (side) { s.rect(7 + sw, by + 1, 2, 4, cD); s.set(7 + sw, by + 5, skin); }
     else {
@@ -132,14 +220,16 @@ export function sprite(p: Person, years: number, top: string, dir: number, pose:
     else s.rect(f > 0 ? hx - 1 : hx + hw, hy, 1, len + 1, hairD);
     if (style === 2) s.rect(7, hy - 3, 3, 2, hair);
   }
-  if (kit === 'straw') {
+  if (kit === 'straw' || kit === 'hoe' || kit === 'scythe') {
     s.rect(hx - 1, hy, hw + 2, 1, ink('#c99f47'));
     s.rect(hx + 1, hy - 2, hw - 2, 2, ink('#e6c56c'));
-    if (size === 2) { const tx = side ? 8 + f * 4 : x + w + 1; s.rect(tx, by - 2, 1, 12, ink('#7a5838')); s.rect(tx - 1, by - 3, 3, 1, ink('#aab0b8')); }
+    if (size === 2 && kit === 'straw') { const tx = side ? 8 + f * 4 : x + w + 1; s.rect(tx, by - 2, 1, 12, ink('#7a5838')); s.rect(tx - 1, by - 3, 3, 1, ink('#aab0b8')); }
   } else if (kit === 'chain') { s.rect(x, by, w, 1, ink('#f0c94f')); s.set(8, by + 1, ink('#f0c94f')); s.rect(hx, hy - 3, hw, 2, ink('#5a2438')); }
   else if (kit === 'basket') { s.rect(x + w, by + 3, 3, 3, ink('#a97c43')); s.rect(x + w, by + 3, 3, 1, ink('#7fae4a')); }
   else if (kit === 'sign') { s.rect(x + w, by - 7, 1, 11, ink('#7a5838')); s.rect(x + w - 3, by - 10, 7, 4, ink('#efe6cf')); s.rect(x + w - 2, by - 9, 5, 1, ink('#c8473f')); }
-  if (old && size === 2 && kit !== 'straw') { const tx = side ? 8 + f * 4 : x + w + 1; s.rect(tx, by + 3, 1, g - by - 2, ink('#6b4b2f')); }
+  if (busy && dir !== 1) stroke(s, kit, pose === 'up', side ? f : 0, x, by, w, c, cD, skin);
+  else if (pad) carry(s, kit, side ? f : 0, by, x, w);
+  if (old && size === 2 && !busy && kit !== 'straw') { const tx = side ? 8 + f * 4 : x + w + 1; s.rect(tx, by + 3, 1, g - by - 2, ink('#6b4b2f')); }
 
   let out = s;
   if (pose === 'lie') { // turned on their side, for bed
@@ -149,9 +239,10 @@ export function sprite(p: Person, years: number, top: string, dir: number, pose:
   // a dark outline, so they stand out from any ground
   const line = 0xe6201619;
   const src = out.buf.slice();
-  for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) {
-    if (src[j * SW + i]) continue;
-    if ((i > 0 && src[j * SW + i - 1]) || (i < SW - 1 && src[j * SW + i + 1]) || (j > 0 && src[(j - 1) * SW + i]) || (j < SH - 1 && src[(j + 1) * SW + i])) out.buf[j * SW + i] = line;
+  const ow = out.w, oh = out.h;
+  for (let j = 0; j < oh; j++) for (let i = 0; i < ow; i++) {
+    if (src[j * ow + i]) continue;
+    if ((i > 0 && src[j * ow + i - 1]) || (i < ow - 1 && src[j * ow + i + 1]) || (j > 0 && src[(j - 1) * ow + i]) || (j < oh - 1 && src[(j + 1) * ow + i])) out.buf[j * ow + i] = line;
   }
   const cv = out.canvas();
   cache.set(key, cv);

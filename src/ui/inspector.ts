@@ -215,34 +215,114 @@ const TYPE_LABEL: Record<string, string> = {
   townhall: 'Town hall', park: 'Park', plaza: 'Town square',
 };
 
+/** Fields other parts of the simulation may or may not fill in. */
+type Fitted = Building & { tools?: number; carts?: number };
+const years = (n: number) => (n < 1 ? 'less than a year' : n < 2 ? 'a year' : `${Math.floor(n)} years`);
+const MADE = [
+  'Posts set straight into the ground, walls of daub, a roof of thatch. Quick and cheap to put up, and the damp gets at the posts.',
+  'A timber frame standing on a footing of stones, out of the wet, with daub between the posts.',
+  'Brick walls under a tiled roof: slow and dear to build, and it outlasts whoever builds it.',
+];
+
+/** What is going on at a site, or why nothing is. */
+function siteHTML(sim: Simulation, b: Building): string {
+  const w = b.work!;
+  const part = 1 - w.left / w.all;
+  const step = w.is === 'mend' ? '' : part < 1 / 8 ? 'Marking out the ground.' : part < 2 / 8 ? 'Laying the footings.' : part < 4 / 8 ? 'Raising the walls and the frame.' : part < 5 / 8 ? 'Setting the rafters.' : part < 6 / 8 ? 'Filling in the walls.' : part < 7 / 8 ? 'Covering the roof.' : 'Nearly there.';
+  let h = `<h3>${w.is === 'new' ? 'Being built' : w.is === 'again' ? 'Being built anew' : 'Being mended'}</h3>`;
+  h += bar('Work done', part) + bar('Delivered', w.goods > 0 ? w.come / w.goods : 1);
+  const left = Math.ceil(w.left);
+  h += `<div class="facts">${w.left < 1e-6 ? 'The last of the work is done. It is handed over tomorrow morning.' : `${step ? step + ' ' : ''}About ${left} day${left === 1 ? '' : 's'} of work to go, for one pair of hands.`}`;
+  if (w.is === 'again') h += ` It will be ${KINDS[w.to]?.name ?? 'better than it was'}.`;
+  h += '</div>';
+  const shop = w.by >= 0 ? sim.world.buildings[w.by] : null;
+  if (!shop) h += '<div class="facts"><span class="bad">No builders yet.</span> Every workshop that knows how has its hands full, or there is none.</div>';
+  else {
+    const crew = w.crew.filter((id) => sim.people[id]);
+    h += `<div class="facts">${blink(shop)} has taken it on${crew.length ? `. At work here: ${crew.map((id) => plink(sim, id)).join(', ')}` : ''}.</div>`;
+    if (!w.go) h += `<div class="facts"><span class="bad">Nothing is happening today:</span> ${!crew.length ? 'nobody can be spared from the workshop' : w.come < Math.min(w.goods, w.goods * (part + 0.1)) - 1e-6 ? 'waiting for timber, nails and the rest to be made and carted here' : 'the money has run out'}${w.wait > 1 ? `, for ${w.wait} days now` : ''}.</div>`;
+  }
+  return h;
+}
+
+/** The town's roofs, counted now. */
+export function roofs(sim: Simulation) {
+  const n = { homes: 0, empty: 0, sites: 0, mending: 0, ruins: 0, poor: 0, kinds: [0, 0, 0] };
+  for (const b of sim.world.buildings) {
+    if (b.gone || b.type === 'park' || b.type === 'plaza') continue;
+    if (b.work?.is === 'new') n.sites++;
+    else if (b.ruin) n.ruins++;
+    else {
+      if (b.work) n.mending++;
+      if (b.type !== 'house') continue;
+      n.homes++;
+      if (!b.residents.length) n.empty++;
+      if ((b.wear ?? 0) > 0.55) n.poor++;
+      if (b.made !== undefined && b.made < 3) n.kinds[b.made]++;
+    }
+  }
+  return n;
+}
+export function roofsHTML(sim: Simulation): string {
+  const n = roofs(sim);
+  let h = `<div class="grid4"><div><b>${n.homes}</b><span>houses</span></div><div><b>${n.empty}</b><span>empty</span></div><div><b>${n.sites}</b><span>being built</span></div><div><b>${n.ruins}</b><span>in ruins</span></div></div>`;
+  const say: string[] = [];
+  if (n.kinds[0] + n.kinds[1] + n.kinds[2]) say.push([`${n.kinds[0]} of thatch and daub`, `${n.kinds[1]} framed on stone`, `${n.kinds[2]} of brick`].filter((_, k) => n.kinds[k]).join(', '));
+  if (n.poor) say.push(`<span class="bad">${n.poor} let${n.poor === 1 ? 's' : ''} in the rain</span>`);
+  if (n.mending) say.push(`${n.mending} being mended`);
+  return h + (say.length ? `<div class="facts">${say.join(' · ')}</div>` : '');
+}
+
 export function buildingHTML(sim: Simulation, b: Building): string {
+  const fit = b as Fitted;
+  const up = !b.gone && !(b.ruin && !b.work) && b.work?.is !== 'new'; // it can be lived or worked in
   let h = `<div class="insp-head"><h2>${esc(b.name)}</h2><div class="sub">${TYPE_LABEL[b.type]}`;
-  if (b.slots) h += ` · open ${b.open[0]}:00–${b.open[1]}:00`;
+  if (b.gone) h += ' · gone';
+  else if (b.work?.is === 'new') h += ' · being built';
+  else if (b.ruin && !b.work) h += ' · in ruins';
+  else if (b.closed) h += ' · closed';
+  else if (b.type === 'house' && !b.residents.length) h += ' · empty';
+  else if (b.slots) h += ` · open ${b.open[0]}:00–${b.open[1]}:00`;
   h += '</div></div>';
+  if (b.type !== 'park' && b.type !== 'plaza') {
+    const age = b.built !== undefined ? Math.max(0, sim.day - b.built) / DAYS_PER_YEAR : -1;
+    if (b.gone) h += '<div class="facts">Nothing is left of it. The plot is grass again.</div>';
+    else if (b.ruin && !b.work) h += `<div class="facts"><span class="bad">It has fallen in${age >= 0 ? `, ${years(age)} ago` : ''}.</span> Nobody can use it until it is built anew${b.made !== undefined ? ', and what is left goes back to the ground a little every year' : ''}.</div>`;
+    else {
+      const what = b.work?.is === 'new' ? b.work.to : b.made;
+      if (what !== undefined && MADE[what]) h += `<div class="facts">${MADE[what]}</div>`;
+      if (up && (b.wear !== undefined || age >= 0)) {
+        const w = b.wear ?? 0;
+        const state = w > 0.8 ? '<span class="bad">About to fall in.</span>' : w > 0.55 ? '<span class="bad">The roof lets in the rain.</span>' : w > 0.3 ? 'In need of mending.' : w > 0.1 ? 'In good repair.' : 'As good as new.';
+        h += `<div class="facts">${age >= 0 ? `Put up ${years(age)} ago. ` : ''}${b.wear !== undefined ? state : ''}</div>`;
+      }
+    }
+    if (b.work) h += siteHTML(sim, b);
+  }
   const facts: string[] = [];
-  if (b.type === 'house') {
-    facts.push(`pantry holds <b>${b.food.toFixed(0)}</b> meals`);
-    if (b.made !== undefined) facts.push(KINDS[b.made].name);
-    if (b.gone) facts.push('nothing is left of it');
-    else if (b.work) facts.push(`${b.work.is === 'new' ? 'being built' : b.work.is === 'again' ? `being built anew: ${KINDS[b.work.to].name}` : 'being mended'}, ${Math.round((1 - b.work.left / b.work.all) * 100)}% done${b.work.go ? '' : b.work.by < 0 ? ', waiting for builders' : ', waiting for materials or money'}`);
-    else if (b.ruin) facts.push('<span class="bad">in ruins</span>');
-    else if (b.wear !== undefined) facts.push(b.wear > 0.8 ? '<span class="bad">about to fall in</span>' : b.wear > 0.55 ? '<span class="bad">the roof lets in the rain</span>' : b.wear > 0.3 ? 'in need of mending' : 'in good repair');
-    if (b.built !== undefined && !b.ruin && !b.gone && b.work?.is !== 'new') facts.push(`${Math.max(0, Math.floor((sim.day - b.built) / 48))} years old`);
+  if (b.type === 'house' && !b.gone) {
+    if (up) facts.push(`pantry holds <b>${b.food.toFixed(0)}</b> meals`);
     facts.push(b.landlord >= 0 ? `owned by ${plink(sim, b.landlord)}` : 'owned by the town');
     if (b.arrears > 0) facts.push(`<span class="bad">${b.arrears} days behind on rent</span>`);
   }
-  if (b.slots) {
+  if (b.slots && up) {
     facts.push(`${b.employees.length} of ${b.slots} posts filled`);
     facts.push(`daily wage about <b>${coins(b.wage)}</b>`);
     facts.push(isPublic(b) ? `paid from the town treasury (${coins(sim.treasury)})` : `<b>${coins(b.cash)}</b> in the till`);
   }
-  if (b.type === 'farm') facts.push(`${b.stockFood.toFixed(0)} food in the granary`);
-  if (b.type === 'workshop') facts.push(`${b.stockGoods.toFixed(0)} goods finished`);
-  if (b.type === 'market') {
+  if (up && b.slots && fit.tools !== undefined) {
+    const n = Math.floor(fit.tools + 1e-6), hands = b.employees.length;
+    facts.push(n >= hands ? `tools for everyone${n > hands ? `, and ${n - hands} to spare` : ''}` : `<span class="bad">tools for ${n || 'none'} of ${hands} hands</span>`);
+  }
+  if (up && fit.carts !== undefined) facts.push(fit.carts >= 1 ? `${Math.floor(fit.carts)} cart${Math.floor(fit.carts) === 1 ? '' : 's'}` : 'no cart');
+  if (b.site !== undefined && sim.world.buildings[b.site]) facts.push(`its hands are building at ${blink(sim.world.buildings[b.site])}`);
+  if (b.type === 'farm' && up) facts.push(`${b.stockFood.toFixed(0)} food in the granary`);
+  if (b.type === 'workshop' && up) facts.push(`${b.stockGoods.toFixed(0)} goods finished`);
+  if (b.type === 'market' && up) {
     facts.push(`${b.stockFood.toFixed(0)} food at <b>${b.priceFood.toFixed(2)}c</b>`);
     facts.push(`${b.stockGoods.toFixed(0)} goods at <b>${b.priceGoods.toFixed(1)}c</b>`);
   }
-  if (b.type === 'tavern') facts.push(`${b.stockFood.toFixed(0)} meals in the kitchen at <b>${b.priceFood.toFixed(2)}c</b>`);
+  if (b.type === 'tavern' && up) facts.push(`${b.stockFood.toFixed(0)} meals in the kitchen at <b>${b.priceFood.toFixed(2)}c</b>`);
   if (facts.length) h += `<div class="facts">${facts.join(' · ')}</div>`;
   const list = (title: string, ids: number[], note?: (p: Person) => string) => {
     if (!ids.length) return '';
@@ -253,9 +333,10 @@ export function buildingHTML(sim: Simulation, b: Building): string {
     }
     return s + '</div>';
   };
-  if (b.ownerId >= 0) h += `<div class="facts">Owned by ${plink(sim, b.ownerId)}</div>`;
+  if (b.type !== 'house' && !b.gone && b.slots) h += `<div class="facts">Owned by ${b.ownerId >= 0 ? plink(sim, b.ownerId) : isPublic(b) ? 'the town' : 'nobody at present'}.</div>`;
+  if (b.type === 'townhall') h += `<h3>The town's roofs</h3>${roofsHTML(sim)}`;
   h += list('Lives here', b.residents, (p) => `${Math.floor(sim.age(p))} · ${occupation(sim, p)}`);
   h += list('Works here', b.employees, (p) => `${p.owner ? 'owner · ' : ''}skill ${Math.round(p.skill * 100)}`);
-  h += list('Inside right now', b.occupants, (p) => activity(sim, p).split(' at ')[0]);
+  h += list(b.work?.go ? 'Here right now' : 'Inside right now', b.occupants, (p) => activity(sim, p).split(' at ')[0]);
   return h;
 }
