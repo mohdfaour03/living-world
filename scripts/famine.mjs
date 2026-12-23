@@ -12,6 +12,13 @@ const EDITS = {
   nodrought: [['realm.ts', 'for (const i of this.live()) this.towns[i].famine(', 'for (const i of [] as number[]) this.towns[i].famine(']],
   barns: [['sim.ts', 'const keep = (pop * (this.realm ? 9 : 4)) / Math.max(1, W.farm.length);', 'const keep = Infinity;']],
   roads: [['realm.ts', ' || sim.famineDays > 0) return;', ') return;'], ['sim.ts', 'if (this.famineDays <= 0) {\n      for (const m of markets) {', 'if (true) {\n      for (const m of markets) {']],
+  // someone with the price of one loaf can buy one loaf
+  loaf: [['mind.ts', 'Math.floor((p.money * 0.8) / price)));', 'Math.max(p.money >= price ? 1 : 0, Math.floor((p.money * 0.8) / price))));']],
+};
+const WHY = {
+  bare: 'no food for sale anywhere', unsent: 'barns have food, the shop is bare', tavern: 'only the tavern has food', pantry: 'there is food at home', eating: 'past the worst, eating again',
+  loaf: 'has the price of a loaf, shop will not sell one', able: 'has the money, has not bought', orphan: 'a child with no grown-up at home',
+  family: 'a grown-up at home could stock the pantry', thin: 'a grown-up at home could buy a little', broke: 'nobody at home can buy a loaf',
 };
 const WHEN = ['drought', 'after', 'war', 'lean', 'soil', 'other'], YEAR = 48;
 const [mode, ...rest] = process.argv.slice(2);
@@ -29,7 +36,7 @@ if (mode === 'run') {
   const { Realm } = await import(pathToFileURL(join(dir, 'sim', 'realm.ts')).href);
   const R = new Realm({ seed, towns, population });
   const zero = () => ({ days: 0, starving: 0, dead: 0 });
-  const o = { seed, variant, years, py: 0, dead: 0, when: Object.fromEntries(WHEN.map((w) => [w, zero()])), small: zero(), who: { bare: 0, poor: 0, shut: 0, child: 0 }, grown: 0, exported: 0, imported: 0, droughts: [] };
+  const o = { seed, variant, years, py: 0, dead: 0, when: Object.fromEntries(WHEN.map((w) => [w, zero()])), small: zero(), who: { bare: 0, poor: 0, shut: 0, child: 0 }, why: { dry: {}, calm: {} }, kids: {}, state: {}, grown: 0, exported: 0, imported: 0, droughts: [] };
   const T = new Map(), gone = new Set();
   const barn = (s) => s.businesses.reduce((a, b) => a + b.stockFood, 0);
   for (let day = 1; day <= years * YEAR; day++) {
@@ -61,6 +68,15 @@ if (mode === 'run') {
         const shop = m && m.stockFood >= 1;
         if (!shop) o.who.bare++; else if (p.money < m.priceFood) o.who.poor++; else o.who.shut++;
         if (s.age(p) < 16) o.who.child++;
+        const age = s.age(p), home = s.home(p), price = m ? m.priceFood : 1.5;
+        const grown = home ? home.residents.map((id) => s.people[id]).filter((q) => q.alive && !q.away && q !== p && s.age(q) >= 16) : [];
+        const best = Math.max(0, ...grown.map((q) => q.money));
+        const farms = s.world.byType.farm.reduce((a, b) => a + b.stockFood, 0), inn = s.world.byType.tavern.reduce((a, b) => a + b.stockFood, 0);
+        const y = !shop ? (farms >= pop * 0.5 ? 'unsent' : inn >= 1 ? 'tavern' : 'bare') : (home ? home.food : p.pack) >= 1 ? 'pantry' : p.hunger > 0.03 ? 'eating'
+          : age >= 12 && p.money >= price ? (p.money * 0.8 < price ? 'loaf' : 'able') : age < 16 && !grown.length ? 'orphan' : best >= price * 3 ? 'family' : best >= price ? 'thin' : 'broke';
+        const g = o.why[dry || t.since <= 24 ? 'dry' : 'calm']; g[y] = (g[y] ?? 0) + 1;
+        if (age < 16) o.kids[y] = (o.kids[y] ?? 0) + 1;
+        for (const [k, v] of [['sick', p.sick], ['jailed', p.jailUntil > s.tick], ['homeless', !home], ['under 5', age < 5], ['5 to 11', age >= 5 && age < 12], ['12 to 15', age >= 12 && age < 16], ['65 and over', age >= 65]]) if (v) o.state[k] = (o.state[k] ?? 0) + 1;
       }
       for (const p of s.living) if (!p.alive && p.starving && !gone.has(p) && p.gone !== 'left') { gone.add(p); dead++; }
       if (t.open) { t.open.days++; t.open.grown += t.grown.at(-1) / pop; t.open.worst = Math.max(t.open.worst, hungry / pop); }
@@ -79,6 +95,12 @@ if (mode === 'run') {
   for (const k of WHEN) { const d = add(B, (w) => w.when[k].days), s = add(B, (w) => w.when[k].starving); console.log(`  ${k.padEnd(8)} ${pc(d / add(B, (w) => w.py * YEAR)).padStart(6)} ${pc(s / all).padStart(6)} ${pc(s / Math.max(1, d)).padStart(6)} ${add(B, (w) => w.when[k].dead)}`); }
   console.log(`  towns under 80: ${pc(add(B, (w) => w.small.starving) / Math.max(1, add(B, (w) => w.small.days)))} starving`);
   console.log(`\nWHO is starving: shop bare ${pc(add(B, (w) => w.who.bare) / all)}, food there but cannot pay ${pc(add(B, (w) => w.who.poor) / all)}, food there and could pay ${pc(add(B, (w) => w.who.shut) / all)}; under 16: ${pc(add(B, (w) => w.who.child) / all)}`);
+  if (B[0].why) {
+    const n = (f) => add(B, f), dry = n((w) => add(Object.values(w.why.dry), (x) => x)), calm = n((w) => add(Object.values(w.why.calm), (x) => x)), kids = n((w) => add(Object.values(w.kids), (x) => x));
+    console.log('\nWHY, first reason that applies (in and after droughts, at other times, children under 16 at any time)');
+    for (const k in WHY) console.log(`  ${pc(n((w) => w.why.dry[k] ?? 0) / dry).padStart(6)} ${pc(n((w) => w.why.calm[k] ?? 0) / calm).padStart(6)} ${pc(n((w) => w.kids[k] ?? 0) / kids).padStart(6)}  ${WHY[k]}`);
+    console.log('  of all the hungry: ' + ['under 5', '5 to 11', '12 to 15', '65 and over', 'sick', 'jailed', 'homeless'].map((k) => `${k} ${pc(n((w) => w.state[k] ?? 0) / all)}`).join(', '));
+  }
   const g = add(B, (w) => w.grown);
   console.log(`\nFOOD: of every 100 meals grown, ${((100 * add(B, (w) => w.exported)) / g).toFixed(1)} are sold down the river; councils buy back ${((100 * add(B, (w) => w.imported)) / g).toFixed(1)}`);
   const D = B.flatMap((w) => w.droughts);

@@ -21,3 +21,28 @@ Only one tiny world with no drought in it had been looked at. It sold 39% of its
 with no limit is no more realistic than one that sells everything.
 
 ## What happened
+40 worlds of twenty years, 792,748 person-years. On a given day 0.9% of people were starving.
+
+1. **Missed, narrowly.** 49.9% of hunger fell in a drought or the 24 days after, not more than half.
+2. **Held.** The shop was bare for 58% of the hungry.
+3. **Held.** Towns sold off 45 meals a head in the year before a drought, which then cost them 36.
+4. **Failed, and the wrong way round.** Barns with no limit raised hunger by 25% (95% range +6% to +49%). They helped in droughts, but
+   grain became so cheap that farms shrank, and meals grown fell from 2.8 to 2.1 a head a day. Ordinary bad years then hurt more.
+5. **Did not arise.** Open roads made no clear difference (+5%, range -8% to +18%). Neighbours were short too, and councils had only
+   about 10 coins a head, the price of three imported meals.
+
+Without droughts, hunger fell by 47% (range -56% to -37%). So about half of it has some other cause.
+
+## Second question: why do people go hungry in ordinary times?
+23% of the hungry had coins while the shop had food, and 54% were under 16. Two things in the rules could explain part of this.
+- Someone who has the price of one loaf sets off to buy it, but may only spend 80% of their purse in the shop, so they come away with
+  nothing. Because they "can pay", they never borrow, lean on friends or beg either. The two rules contradict each other.
+- A hungry grown-up with an empty pantry eats at the tavern before thinking of bread for the household.
+
+Expectations, written before this was measured. One tiny world had been tried, and in it the shop was often bare while there was
+still food elsewhere in town, so barns and taverns are now counted apart.
+1. In ordinary times, at least a third of the hungry live with food within reach: a grown-up at home could buy it, or they could.
+2. The loaf contradiction accounts for 5 to 15% of hunger in ordinary times, and removing it (`loaf`) lowers all hunger by about that.
+3. Most hungry children live with a grown-up who has some money. Few are orphans.
+
+## What the second run showed

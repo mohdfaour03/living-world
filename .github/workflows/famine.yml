@@ -6,6 +6,12 @@ on:
       size:
         description: years,towns,people per town
         default: '20,5,150'
+      variants:
+        description: which what-ifs to run
+        default: 'base nodrought barns roads'
+      worlds:
+        description: name of the set of worlds
+        default: 'famine'
 permissions:
   contents: read
 jobs:
@@ -23,11 +29,12 @@ jobs:
         with: { node-version: 22 }
       - name: Run one world four ways
         env:
-          SEED: famine-${{ matrix.letter }}${{ matrix.number }}
+          SEED: ${{ inputs.worlds }}-${{ matrix.letter }}${{ matrix.number }}
           SIZE: ${{ inputs.size }}
+          VARIANTS: ${{ inputs.variants }}
         run: |
           mkdir out; pids=""
-          for v in base nodrought barns roads; do node scripts/famine.mjs run "out/$SEED-$v.json" "$SEED" $v "$SIZE" & pids="$pids $!"; done
+          for v in $VARIANTS; do node scripts/famine.mjs run "out/$SEED-$v.json" "$SEED" $v "$SIZE" & pids="$pids $!"; done
           for p in $pids; do wait $p; done
       - uses: actions/upload-artifact@v4
         with: { name: "world-${{ matrix.letter }}${{ matrix.number }}", path: out }
