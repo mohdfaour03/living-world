@@ -1,3 +1,5 @@
+import type { Work } from './works.ts';
+
 export const TICKS_PER_HOUR = 6; // one tick = 10 simulated minutes
 export const TICKS_PER_DAY = 144;
 export const DAYS_PER_WEEK = 6;
@@ -56,6 +58,13 @@ export interface Building extends Rect {
   knack?: number; // how good whoever runs it turns out to be at running it (log scale)
   strain?: number; // days of not making the wage bill, slowly forgiven
   closed?: boolean; // shut for good, though someone else may take the place on
+  made?: number; // how a house is built: 0 posts in the ground, daub and thatch; 1 a frame on stone footings; 2 brick under tiles
+  wear?: number; // a house's state: 0 sound, 1 no longer fit to live in
+  ruin?: boolean; // fallen in; nobody can live here until it is built anew
+  gone?: boolean; // nothing left to see: the plot is grass again
+  built?: number; // the day it was finished, or fell in
+  work?: Work; // what is being built or mended here
+  site?: number; // the building this workshop has taken on, by id
   field?: Rect;
 }
 

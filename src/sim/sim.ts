@@ -26,6 +26,7 @@ import {
 import { enterBuilding, leaveBuilding, updatePerson } from './mind.ts';
 import { holds, remember, setGoal, yearEnd } from './psyche.ts';
 import { firstArts, pickUp, practise, tillage } from './arts.ts';
+import { WORKS, commission, dailyWorks, oldHouses } from './works.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
 import { creedShares, dailyCreed } from './creed.ts';
 import { AXES, allLinks, applyValues, firstHabits, firstValues, inherit, type Links } from './culture.ts';
@@ -161,6 +162,7 @@ export class Simulation {
     this.seedAcquaintances();
     for (const p of this.people) if (this.age(p) >= 16) setGoal(this, p, true);
     initProperty(this);
+    oldHouses(this, !!opts.empty);
     const pop = this.people.length;
     const markets = this.world.byType.market;
     for (const m of markets) {
@@ -1046,7 +1048,8 @@ export class Simulation {
     for (const h of this.world.byType.house) if (!h.residents.length) vacant++;
     // strangers from beyond the known world; far fewer once there are neighbouring towns to come from
     if (vacant > 2 && r.chance((this.realm ? 0.012 : 0.1) * this.params.migration)) this.arrive();
-    if (vacant < 3) buildHouse(this);
+    if (vacant < 3) (WORKS.build ? commission : buildHouse)(this);
+    dailyWorks(this);
     if (day % DAYS_PER_SEASON === DAYS_PER_SEASON - 1) this.holdFestival();
     if (day % 3 === 0) this.maybeFound();
     if (day >= this.nextElection) seat(this);

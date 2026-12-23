@@ -148,13 +148,112 @@ function look(b: Building) {
     case 'school': return { roof: 'slate', wall: 'brick', front: false, tex: 'tile' };
     case 'clinic': return { roof: 'teal', wall: 'white', front: false, tex: 'tile' };
     default: {
+      // where the world keeps track of how a house was built, its looks say so; otherwise they mean nothing
+      if (b.made === 0) return { roof: pick(['thatch', 'thatch', 'moss'], 3), wall: pick(['ochre', 'wood', 'ochre'], 4), front: b.w <= 3 && h(6) < 0.4, tex: 'straw' };
+      if (b.made === 1) return { roof: pick(['thatch', 'slate'], 3), wall: pick(['plaster', 'plaster', 'white'], 4), front: b.w <= 3 && h(6) < 0.4, tex: h(3) < 0.5 ? 'straw' : 'tile' };
+      if (b.made === 2) return { roof: pick(['clay', 'clay', 'plum'], 3), wall: pick(['brick', 'brick', 'stone'], 4), front: b.w <= 3 && h(6) < 0.4, tex: 'tile' };
       const roof = pick(['clay', 'clay', 'slate', 'thatch', 'thatch', 'moss', 'plum'], 3);
       return { roof, wall: pick(['plaster', 'plaster', 'white', 'ochre', 'stone', 'brick', 'wood'], 4), front: b.w <= 3 && h(6) < 0.4, tex: roof === 'thatch' ? 'straw' : 'tile' };
     }
   }
 }
 
-function building(g: Pix, b: Building, season: number, out: Painting) {
+const MOSS = inks(['#394c34', '#53683e', '#718547']);
+const EARTH = inks(['#5f4630', '#735638', '#876744']);
+
+/** What can be seen of a house's state from the street. The map is painted again only when this changes. */
+export const shabby = (b: Building) => (b.ruin ? 4 : (b.wear ?? 0) > 0.8 ? 3 : (b.wear ?? 0) > 0.55 ? 2 : (b.wear ?? 0) > 0.3 ? 1 : 0);
+
+/** Neglect, laid over a finished house: moss first, then gaps with the rafters showing, damp on the walls. */
+function age(g: Pix, b: Building, season: number, under: Uint32Array) {
+  const n = shabby(b);
+  if (!n) return;
+  const X = b.x * S, Y = b.y * S, w = b.w * S, foot = Y + b.h * S - 1, eave = foot - 11;
+  const green = season === 3 ? SNOW : MOSS;
+  const cut = [0, 0.31, 0.42, 0.47][n];
+  for (let y = Y - 1; y < foot; y++) for (let x = X + 1; x < X + w - 1; x++) {
+    if (under[(y + g.oy) * g.w + x + g.ox] === g.buf[(y + g.oy) * g.w + x + g.ox]) continue; // open air
+    const v = patch(x * 9 + b.id * 31, y * 11 + b.id * 7);
+    if (y >= eave) { if (v < cut + 0.05) g.shade(x, y, 0.76); }
+    else if (n === 3 && v < cut - 0.07) g.set(x, y, (x - X) % 5 === 0 ? WALL.wood[1] : LINE);
+    else if (v < cut) g.set(x, y, tone(green, 0.3 + speck(x, y) * 0.6, x, y));
+  }
+}
+
+/** What is left when nobody saw to it: rotten posts and a mound, or stumps of wall and a chimney, going green. */
+function ruin(g: Pix, b: Building, season: number) {
+  const X = b.x * S, Y = b.y * S, w = b.w * S, h = b.h * S, foot = Y + h - 1;
+  const n = (k: number) => hash2(k + b.id * 77 + 1, 91);
+  const green = season === 3 ? SNOW : MOSS;
+  for (let y = Y + 6; y < foot; y++) for (let x = X + 3; x < X + w - 3; x++) {
+    const v = patch(x * 5 + b.id * 31, y * 7);
+    const rim = Math.min(x - X - 3, X + w - 4 - x, y - Y - 6, foot - 1 - y);
+    if (rim < 2 && speck(x, y) < 0.5) continue; // the edges have gone back to grass
+    g.set(x, y, v > 0.46 ? tone(green, v + 0.1, x, y) : EARTH[speck(x, y) < 0.3 ? 0 : 1]);
+  }
+  const beams = (many: number) => {
+    for (let k = 0; k < many; k++) {
+      const x = X + 6 + Math.floor(n(k) * (w - 22)), y = Y + 9 + Math.floor(n(k + 9) * (h - 20)), d = n(k + 20) < 0.5 ? 1 : -1;
+      for (let i = 0; i < 11; i++) { g.set(x + i, y + d * (i >> 2) + 3, WALL.wood[2]); g.set(x + i, y + d * (i >> 2) + 4, WALL.wood[0]); }
+    }
+  };
+  if ((b.made ?? 1) === 0) { // posts in the ground leave only posts
+    beams(4);
+    for (const y of [Y + 9, foot]) for (let x = X + 3; x < X + w - 3; x += 7) {
+      const tall = Math.floor(n(x - X + y) * 9) - 1;
+      if (tall > 0) { g.rect(x, y - tall, 2, tall, WALL.wood[0]); g.set(x, y - tall, WALL.wood[2]); }
+    }
+    return;
+  }
+  const stone = b.made === 2 && look(b).wall === 'brick' ? WALL.brick : WALL.stone;
+  const stump = (x: number, base: number, m: number) => {
+    const tall = Math.max(1, Math.round(m * (0.25 + patch(x * 13 + b.id * 17, base * 3) * 1.1 - (n(x >> 2) < 0.25 ? 0.45 : 0))));
+    for (let k = 0; k < tall; k++) g.set(x, base - k, k === tall - 1 ? stone[2] : k % 3 === 0 || (x + k) % 5 === 0 ? stone[0] : stone[1]);
+    g.set(x, base - tall, season === 3 ? SNOW[3] : LINE);
+  };
+  const high = b.made === 2 ? 1 : 0.5;
+  for (let x = X + 2; x < X + w - 2; x++) stump(x, Y + 7, 8 * high);
+  g.rect(X + 5, Y - 3, 5, 11, WALL.brick[0]);
+  g.rect(X + 5, Y - 3, 4, 11, WALL.brick[1]);
+  g.rect(X + 5, Y - 3, 1, 11, WALL.brick[2]);
+  beams(5);
+  for (let x = X + 2; x < X + w - 2; x++) if (Math.abs(x - X - w / 2) > 3) stump(x, foot, 9 * high);
+}
+
+/** A house going up: posts and a floor, then a frame, then rafters, then a roof going on from one end. */
+function rising(g: Pix, b: Building, season: number, out: Painting) {
+  const X = b.x * S, Y = b.y * S, w = b.w * S, foot = Y + b.h * S - 1, eave = foot - 11;
+  const step = Math.floor((1 - b.work!.left / b.work!.all) * 3.999);
+  for (let y = Y + 5; y < foot; y++) for (let x = X + 2; x < X + w - 2; x++) g.set(x, y, tone(DIRT[season], 0.3 + speck(x, y) * 0.4, x, y));
+  if (step === 3) {
+    sound(g, b, season, { ...out, windows: new Map(), chimneys: new Map() });
+    for (let x = X + (w >> 1); x < X + w; x++) for (let y = Y; y < eave; y++) g.set(x, y, (x - X) % 5 === 0 ? WALL.wood[2] : (x - X) % 5 === 1 ? WALL.wood[0] : LINE);
+  } else {
+    const tall = step === 0 ? 5 : 12;
+    if (step === 2) for (let x = X + 2; x < X + w - 2; x += 5) { g.rect(x, Y - 1, 1, eave - Y + 2, WALL.wood[2]); g.rect(x + 1, Y - 1, 1, eave - Y + 2, WALL.wood[0]); }
+    for (let x = X + 2; x < X + w - 1; x += 7) { g.rect(x, Y + 3 - (step ? 4 : 0), 2, step ? 9 : 5, BEAM); g.rect(x, foot - tall, 2, tall, BEAM); g.set(x, foot - tall, WALL.wood[2]); }
+    if (step) for (const y of [Y - 1, eave - 1]) { g.rect(X + 2, y, w - 4, 1, WALL.wood[2]); g.rect(X + 2, y + 1, w - 4, 1, WALL.wood[0]); }
+  }
+  for (let k = 0; k < 3; k++) g.rect(X + w - 11, foot + 1 - k * 2, 10 - k * 2, 1, WALL.wood[k % 2 ? 1 : 2]); // planks waiting to be used
+}
+
+/** Poles and boards along the front while a house is mended or built anew. */
+function scaffold(g: Pix, b: Building) {
+  const X = b.x * S, Y = b.y * S, w = b.w * S, foot = Y + b.h * S;
+  for (let x = X + 1; x < X + w; x += 10) g.rect(x, Y + 2, 1, foot - Y - 2, WALL.wood[2]);
+  for (const y of [Y + 8, foot - 10]) { g.rect(X, y, w, 1, WALL.wood[2]); g.rect(X, y + 1, w, 1, WALL.wood[0]); }
+}
+
+export function building(g: Pix, b: Building, season: number, out: Painting) {
+  if (b.work?.is === 'new') return rising(g, b, season, out);
+  if (b.ruin) return ruin(g, b, season);
+  const under = shabby(b) ? g.buf.slice() : null;
+  sound(g, b, season, out);
+  if (under) age(g, b, season, under);
+  if (b.work) scaffold(g, b);
+}
+
+function sound(g: Pix, b: Building, season: number, out: Painting) {
   const X = b.x * S;
   const Y = b.y * S;
   const W = b.w * S;
@@ -189,6 +288,8 @@ function building(g: Pix, b: Building, season: number, out: Painting) {
     g.rect(x1 - 1, eave, 1, wallH, BEAM);
     g.rect(x0, eave + 5, x1 - x0, 1, BEAM);
   }
+
+  if (b.type === 'house' && b.made === 1) for (let x = x0; x < x1; x++) for (let k = 1; k < 4; k++) g.set(x, foot - k, k === 3 || (x + k * 3) % 6 === 0 ? WALL.stone[0] : WALL.stone[1]);
 
   // --- roof
   const paintRoof = (x: number, y: number, v: number, snowTo: number) => {
@@ -259,6 +360,12 @@ function building(g: Pix, b: Building, season: number, out: Painting) {
     for (let x = x0 + 4; x + 4 < x1 - 2; x += 9) {
       if (x + 5 > dx - 2 && x - 1 < dx + dw + 2) continue;
       const y = foot - 8;
+      if (b.type === 'house' && b.made === 0) { // a hole in the wall with a board to close it
+        g.rect(x, y, 3, 3, LINE);
+        g.rect(x + 3, y - 1, 2, 5, WALL.wood[1]);
+        wins.push([x, y, 3, 3]);
+        continue;
+      }
       g.rect(x - 1, y - 1, 6, 6, BEAM);
       g.rect(x, y, 4, 4, GLASS[1]);
       g.rect(x, y, 2, 1, GLASS[2]);
@@ -281,7 +388,13 @@ function building(g: Pix, b: Building, season: number, out: Painting) {
     g.rect(x + 1, y - 1, w - 2, 1, LINE);
     out.chimneys.set(b.id, [x + (w >> 1), y - 2]);
   };
-  if (b.type === 'house') flue(h(15) < 0.5 ? x0 + 3 : x1 - 7, top - 2, 4, 8);
+  if (b.type === 'house' && b.made === 0) {
+    // no chimney: the smoke finds its way out through a hole by the ridge
+    const x = h(15) < 0.5 ? x0 + 8 : x1 - 12;
+    const y = L.front ? top + 6 : top + 3;
+    g.rect(x, y, 4, 2, LINE);
+    out.chimneys.set(b.id, [x + 2, y - 1]);
+  } else if (b.type === 'house') flue(h(15) < 0.5 ? x0 + 3 : x1 - 7, top - 2, 4, 8);
   else if (b.type === 'workshop') flue(x0 + 4, top - 7, 6, 15);
   else if (b.type === 'tavern') {
     flue(x1 - 9, top - 3, 5, 10);
@@ -408,7 +521,7 @@ export function paintTown(sim: Simulation, season: number, old?: HTMLCanvasEleme
   }
   // a trodden path from each door to the street
   for (const b of W.buildings) {
-    if (b.type === 'park' || b.type === 'plaza' || b.type === 'market') continue;
+    if (b.type === 'park' || b.type === 'plaza' || b.type === 'market' || b.gone) continue;
     let x = (b.x + b.w / 2 + M) * S;
     let y = (b.y + b.h + M) * S;
     const ex = (b.doorX + 0.5 + M) * S;
@@ -563,6 +676,7 @@ export function paintTown(sim: Simulation, season: number, old?: HTMLCanvasEleme
     }
   }
   for (const b of W.buildings) {
+    if (b.gone) continue;
     const X = b.x * S;
     const Y = b.y * S;
     const w = b.w * S;
@@ -593,9 +707,9 @@ export function paintTown(sim: Simulation, season: number, old?: HTMLCanvasEleme
       out.lamps.push([X + 7, Y + 14], [X + w - 7, Y + 14], [X + 7, Y + h - 6], [X + w - 7, Y + h - 6]);
       continue;
     }
-    // shadows lie to the lower right
-    for (let j = 0; j < h - 2; j++) for (let i = 0; i < 7; i++) if (j > i) g.shade(X + w - 1 + i, Y + 2 + j, 0.68);
-    g.shadeRect(X + 3, Y + h - 1, w + 1, 3, 0.68);
+    // shadows lie to the lower right, of whatever has a roof on
+    if (!b.ruin && b.work?.is !== 'new') for (let j = 0; j < h - 2; j++) for (let i = 0; i < 7; i++) if (j > i) g.shade(X + w - 1 + i, Y + 2 + j, 0.68);
+    if (!b.ruin && b.work?.is !== 'new') g.shadeRect(X + 3, Y + h - 1, w + 1, 3, 0.68);
     things.push({ y: Y + h, draw: () => (b.type === 'market' ? market(g, b, season, out) : building(g, b, season, out)) });
   }
   // a lamp at the busier corners

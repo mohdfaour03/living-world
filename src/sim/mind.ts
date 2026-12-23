@@ -7,6 +7,7 @@ import { SALES_TAX } from './sim.ts';
 import { maybeInteract } from './social.ts';
 import { holds, remember } from './psyche.ts';
 import { borrow } from './economy.ts';
+import { siteOf, toil } from './works.ts';
 import { spread } from './polity.ts';
 import { FORCE, SHARE } from './culture.ts';
 
@@ -206,7 +207,7 @@ function onArrive(sim: Simulation, p: Person, b: Building) {
       sim.log(p, 'sleep', { b: b.id });
       break;
     case 'work':
-      a.until = shiftEnd(sim, b);
+      a.until = shiftEnd(sim, p.jobId >= 0 ? sim.world.buildings[p.jobId] : b);
       sim.log(p, 'work', { b: b.id });
       break;
     case 'school':
@@ -354,6 +355,7 @@ function during(sim: Simulation, p: Person) {
         b.stockFood += crop;
         sim.reaped += crop;
       }
+      else if (b.type === 'house') toil(b, out, 48);
       else if (b.type === 'workshop') b.stockGoods += 0.045 * out * knowHow(p, false) * run * sim.craft * Math.min(1, 9 / b.employees.length);
       if (p.skill < 1) p.skill += 0.00004 * p.mods.learning * (p.goal === 'craft' ? 1.6 : 1) * (0.7 + p.edu * 0.6);
       if (p.hunger < 0.3) {
@@ -691,7 +693,7 @@ export function decide(sim: Simulation, p: Person) {
     case 'shop':
       return begin(sim, p, 'shop', market!, 3);
     case 'work':
-      return begin(sim, p, 'work', job!, 1);
+      return begin(sim, p, 'work', siteOf(sim, p, job!), 1);
     case 'school':
       return begin(sim, p, 'school', school!, 1);
     case 'social': {

@@ -1,4 +1,5 @@
 // The close-up view: everything known about one person or one building.
+import { KINDS } from '../sim/works.ts';
 import { clothes, kitOf, sprite } from './folk.ts';
 import { ARTS } from '../sim/arts.ts';
 import { isPublic, type Simulation } from '../sim/sim.ts';
@@ -221,6 +222,12 @@ export function buildingHTML(sim: Simulation, b: Building): string {
   const facts: string[] = [];
   if (b.type === 'house') {
     facts.push(`pantry holds <b>${b.food.toFixed(0)}</b> meals`);
+    if (b.made !== undefined) facts.push(KINDS[b.made].name);
+    if (b.gone) facts.push('nothing is left of it');
+    else if (b.work) facts.push(`${b.work.is === 'new' ? 'being built' : b.work.is === 'again' ? `being built anew: ${KINDS[b.work.to].name}` : 'being mended'}, ${Math.round((1 - b.work.left / b.work.all) * 100)}% done${b.work.go ? '' : b.work.by < 0 ? ', waiting for builders' : ', waiting for materials or money'}`);
+    else if (b.ruin) facts.push('<span class="bad">in ruins</span>');
+    else if (b.wear !== undefined) facts.push(b.wear > 0.8 ? '<span class="bad">about to fall in</span>' : b.wear > 0.55 ? '<span class="bad">the roof lets in the rain</span>' : b.wear > 0.3 ? 'in need of mending' : 'in good repair');
+    if (b.built !== undefined && !b.ruin && !b.gone && b.work?.is !== 'new') facts.push(`${Math.max(0, Math.floor((sim.day - b.built) / 48))} years old`);
     facts.push(b.landlord >= 0 ? `owned by ${plink(sim, b.landlord)}` : 'owned by the town');
     if (b.arrears > 0) facts.push(`<span class="bad">${b.arrears} days behind on rent</span>`);
   }

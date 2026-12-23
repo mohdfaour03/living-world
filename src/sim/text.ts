@@ -249,6 +249,9 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'theft': return `${o} was caught stealing at ${b}.`;
     case 'brawl': return `${o} and ${x} came to blows at ${b}.`;
     case 'built': return e.o !== undefined ? `${o} had a new house built to let: ${b}.` : `The town built a new house: ${b}.`;
+    case 'begun': return e.o !== undefined ? `Work began on a house for ${o}.` : 'The town had work begin on a new house.';
+    case 'rebuilt': return e.o !== undefined ? `${o} had ${b} built anew.` : `The town had ${b} built anew.`;
+    case 'fell': return e.n ? `${b} is past living in. ${e.n === 1 ? 'The one person' : `The ${e.n} people`} inside had to get out.` : `${b}, long empty, fell in.`;
     case 'closed': return `${b} closed down.`;
     case 'new_business': return `${o} founded ${b}.`;
     case 'outbreak': return e.n ? `An unseen hand loosed ${s} on the town.` : `Cases of ${s} have appeared.`;
@@ -303,6 +306,7 @@ export function memoryText(sim: Simulation, m: Memory): string {
     case 'raided': return 'Thieves on their land at night';
     case 'struck': return 'Being beaten by strangers over a quarrel between towns';
     case 'evicted': return `Being put out of their home by ${who}`;
+    case 'lost_home': return 'Their house falling to pieces around them';
     case 'bankrupt': return 'Going bankrupt';
     case 'bought_home': return 'Buying their own home';
     case 'jailed': return 'Being locked up';

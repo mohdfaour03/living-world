@@ -176,6 +176,7 @@ export class Renderer {
     const t = this.toTile(px, py);
     for (const b of this.sim.world.buildings) {
       const r = b.field && t.x >= b.field.x && t.x < b.field.x + b.field.w && t.y >= b.field.y && t.y < b.field.y + b.field.h;
+      if (b.gone) continue;
       if (r || (t.x >= b.x && t.x < b.x + b.w && t.y >= b.y && t.y < b.y + b.h)) return b;
     }
     return null;
@@ -185,7 +186,7 @@ export class Renderer {
   private hidden(p: Person): boolean {
     if (p === this.selected || p.inside < 0) return false;
     const b = this.sim.world.buildings[p.inside];
-    return this.cam.zoom < ROOFS_OFF && b.type !== 'park' && b.type !== 'plaza' && b.type !== 'market' && !(b.type === 'farm' && p.act.kind === 'work');
+    return this.cam.zoom < ROOFS_OFF && b.type !== 'park' && b.type !== 'plaza' && b.type !== 'market' && !((b.type === 'farm' || b.work) && p.act.kind === 'work');
   }
 
   colorOf(p: Person): string {
@@ -252,7 +253,7 @@ export class Renderer {
     const awake = new Set<number>();
     for (const b of W.buildings) for (const id of b.occupants) if (sim.people[id].act.kind !== 'sleep') { awake.add(b.id); break; }
     for (const b of W.buildings) {
-      if (b.type === 'park' || b.type === 'plaza' || !seen(b.x * S + 24, b.y * S + 24, 60)) continue;
+      if (b.type === 'park' || b.type === 'plaza' || b.gone || b.ruin || b.work?.is === 'new' || !seen(b.x * S + 24, b.y * S + 24, 60)) continue;
       const empty = b.type === 'house' ? !b.residents.length : !!b.closed;
       if (open && b.type !== 'market' && (b.occupants.length || b === this.selectedBuilding)) {
         const rk = `${b.id}/${b.residents.length}`;

@@ -11,6 +11,7 @@ import type { Building, Person } from './types.ts';
 import { remember } from './psyche.ts';
 import { spread } from './polity.ts';
 import { under } from './law.ts';
+import { WORKS } from './works.ts';
 
 export const RENT = 3; // a tenant's daily rent to a private landlord
 export const TOWN_RENT = 2; // rent on a house the town owns
@@ -177,8 +178,8 @@ export function heirOf(sim: Simulation, p: Person): Person | null {
 
 export function passOnProperty(sim: Simulation, p: Person, heir: Person | null) {
   let n = 0;
-  for (const h of sim.world.byType.house) {
-    if (h.landlord !== p.id) continue;
+  for (const h of WORKS.build ? sim.world.buildings : sim.world.byType.house) {
+    if (h.landlord !== p.id || h.gone) continue;
     h.landlord = heir ? heir.id : -1;
     n++;
   }

@@ -8,6 +8,7 @@
 import type { Simulation } from './sim.ts';
 import { Realm } from './realm.ts';
 import type { Building, Person, Rel } from './types.ts';
+import { standing } from './works.ts';
 
 const FORMAT = 7;
 const JOURNAL = 60; // entries of each living person's daily journal worth keeping
@@ -147,7 +148,7 @@ function unpackTown(sim: Simulation, d: any) {
   for (const k of Object.keys(w.byType) as (keyof typeof w.byType)[]) w.byType[k].length = 0;
   for (const b of d.world.buildings as Building[]) {
     w.buildings.push(b);
-    if (!b.closed) w.byType[b.type].push(b);
+    if (b.type === 'house' ? standing(b) : !b.closed) w.byType[b.type].push(b);
   }
   w.reset();
   sim.people = (d.people as (Omit<Person, 'rels'> & { rels: [number, Rel][] })[]).map((p) => ({ ...sinceThen(p), rels: new Map(p.rels) }));
