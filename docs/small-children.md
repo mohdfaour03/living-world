@@ -33,3 +33,62 @@ Both parts can be switched off, and then two small worlds of two years come out 
 9. The danger under two stays above 1.5 times with `handhalf` and below 15 with `handdouble`.
 
 ## What it showed
+160 worlds of 20 years, five ways each. All 800 finished. In brackets is the 95% range, found by drawing whole worlds again.
+*Held* or *missed* means the whole range lies on one side of the line. *Cannot tell* means it lies on both.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | `base`: no clear danger for motherless children under five | 1.3 times (1.1 to 1.4) | **missed** |
+| 2 | `care`: 2 to 10 times under two years | 5.6 times (4.9 to 6.3) | held |
+| 3 | `care`: no clear difference from two to five | 2.0 times (1.7 to 2.2) | **missed** |
+| 4 | `care`: losing a father is less dangerous than losing a mother | 1.6 (1.4 to 1.8) against 2.7 (2.4 to 2.9) | held |
+| 5 | Deaths in the first year rise by less than a quarter, and stay far below 200 in 1,000 | +4% (0 to +8); 74 in 1,000 (72 to 76) | held |
+| 6 | Hunger changes by between -15% and 0 | -19% (-29 to -9) | cannot tell; the figure itself is outside |
+| 7 | 5 to 9 mothers die in 1,000 births | 4.9 (4.4 to 5.4) | cannot tell; the figure is just under |
+| 8 | As many people at the end, give or take 5% | +1% (0 to +2) | held |
+| 9 | Under two years, above 1.5 with `handhalf` and below 15 with `handdouble` | 3.8 (3.3 to 4.4) and 9.7 (8.7 to 10.7) | held |
+
+Five held, two missed, two cannot be told.
+
+**In plain words.** Before, a baby did not need its mother. Now it does. Under two, a motherless child dies five to six times as often as
+one with both parents. Without the rule there was no such danger under two (1.2 times, 0.9 to 1.5).
+
+**The two misses say something about the old rules, not about this one.** The top of this page says a motherless child was in no more
+danger than any other. That rested on 22 deaths. With 236 deaths it is wrong: such children already died somewhat more often. It shows only
+after their second birthday. Children who lost their father died more often too, and by as much. So losing either parent already went with danger
+above two. Why was not measured. It may be poverty, or that sickness and hunger strike a whole house at once. The new rule may add a
+little to it or nothing: 1.2 times as much as before (1.0 to 1.4). In The Gambia no danger could be shown above two, so this is a gap.
+
+**How much of this did we put in by hand?** A good deal. The rule says a baby without milk dies 14.4 times as often, and nearly every baby
+that loses its mother loses all its milk. That such babies die 16 times as often (14 to 18) in the first half year is therefore no
+discovery. That the danger fades with age is put in as well. Expectation 7 only checks that the code does what it was told: the 5 in 1,000
+is ours. What was left to come out by itself: how many orphans there are, whether somebody in the house can still feed them, and that the
+rest of the world hardly moves.
+
+**Against the real figure.** In The Gambia motherless children up to ten died 4.66 times as often (3.15 to 6.89). Here it is 2.7 times
+under five, or 3.1 (2.8 to 3.4) when children of the same age are compared. That is the low end. But our babies fare worse at the start: 16 times
+in the first half year, against up to 7 times in the first month there. Nobody outside the house can feed an orphan here, and there
+is no animal milk.
+
+**Did anything get worse?** Nothing beyond chance with the rule as it stands.
+- Deaths under five: +5% (0 to +11). It may be chance, but a rise is what the rule should bring, and up to a tenth cannot be ruled out.
+- All deaths: -1% (-4 to +2). Deaths from 15 to 45: -6% (-13 to 0), although some mothers now die in childbirth.
+- Children under five who starve: a third fewer (-48% to -11%). Births: +2% (+1 to +3).
+
+Seventeen things were compared, so one of them would be expected to look unusual by luck alone.
+
+**The guesses.** Halving or doubling the protection of milk changes the size of the danger (3.8, 5.6 and 9.7 times) but not the conclusion.
+Doubling does do harm: first-year deaths rise by 19% (15 to 24) and deaths under five by 16% (10 to 22). So the size depends on that number, and only
+the direction is safe. That a second nursing woman gives half was a guess too, and it was not tested.
+
+**One thing the page above does not say.** The rule also made small children's meals smaller. They used to take half a loaf whatever
+their age; now a newborn's meal is a quarter and a four-year-old's a half. So part of the fall in hunger comes from smaller meals and not from
+nursing. How much was not measured.
+
+**Verdict: adopt it as it is.** It removes a real fault, does what was asked where it was aimed, and does no harm that can be shown.
+It does not finish the subject. Still open: why children over two who have lost either parent die twice as often, and milk from outside
+the house.
+
+The report's arithmetic was checked from the raw worlds with separate code. The dangers, first-year deaths, childbirth, hunger, births and
+people came out the same. The report does not print a figure for all under two, so those three come from the separate code alone. The worlds
+were run before houses had to be built by hand: the two rules have not been tried together.
