@@ -1,4 +1,4 @@
-# Status, 23 December 2026 (version 21)
+# Status, 23 December 2026 (version 22)
 
 What the current version does well, what it gets wrong, and what to work on next. Exam history is in [exam-results.md](exam-results.md).
 The figures further down are for version 20. What came after is in [crime-diagnosis.md](crime-diagnosis.md).
@@ -6,17 +6,24 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
 
 ## Run it
 - `npm run dev`, then http://localhost:5183
-- `npm test` (7 checks, about 25 s) and `npm run build`
+- `npm test` (12 checks, about 25 s) and `npm run build`
 - `node scripts/exam4.ts run out.json <seed>`, then `node scripts/exam4.ts mark out*.json` (same for `exam6.ts`).
   About 13 to 28 minutes for 10 to 12 worlds at once on a 14-thread computer.
 - `node scripts/warbench.mjs . <seed> 1 300`: many wars from one world, about a minute. Armies only, no daily life.
 - `node scripts/couples.mjs . <seed> 270`: couples' likeness and break-ups on a small island, 270 seconds.
 
+## What changed in version 22
+- **Shops, taverns, schools, clinics and town halls have posts in proportion to the town** (`sim.ts`, `newDay`). Small towns kept the staff of a
+  bigger one, so too few people were left to farm. Over 160 worlds hunger in towns under 80 fell by 35% (range 20% to 51%), in all towns by 23%
+  (13% to 33%), and hunger theft in towns under 80 by 39% (23% to 56%).
+- **Two fingers zoom and pan the maps on phones** (`ui/pinch.ts`), and the world can be played at https://mohdfaour03.github.io/living-world/
+- On the exams' ten worlds: 8 pass, 8 part, 3 fail of 19 (practice, not blind). The two marks that fell are within chance.
+
 ## What changed in version 21
 - **An empty pantry is reason enough to shop** (`mind.ts`, `decide`), with the price of one loaf instead of three. Over 320 worlds hunger fell
   by 15% (range 7% to 22%) and deaths from hunger by 24% (13% to 35%).
 - **Only those who cannot pay steal from hunger** (`mind.ts`, `decide`). Offences in towns under 80 halved on ten worlds.
-- Tried and left out, because nothing showed they work: fewer officials in small towns, work paid in grain, bread before the tavern.
+- Tried and left out, because nothing showed they work: work paid in grain, bread before the tavern.
 - On the exams' ten worlds: 9 pass, 8 part, 2 fail of 19 (practice, not blind).
 - **40 worlds cannot show a change in hunger smaller than about 20%.** Use 160 (tick `many` when starting Measure on GitHub).
 
@@ -52,10 +59,8 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
   assumption put in by hand, not something the island explains, and the strength was first chosen with the exam's mark in view.
 
 ## Next
-1. Small towns still have more than twice the crime per head of big ones, because of hunger theft. Part of the cause is now known: they carry the
-   shops and offices of a bigger town, which leaves too few hands on farms. Sizing those to the town cut hunger theft there by nearly half
-   in a what-if on 160 worlds. Next: make it a rule and test it on new worlds with the exams. An earlier power of -0.46 came from
-   five islands and was mostly chance; see [crime-diagnosis.md](crime-diagnosis.md).
+1. Small towns still have twice the hunger of big ones and more crime per head, though less than before. Part of the cause was that they carried the
+   shops and offices of a bigger town (fixed in version 22). See [crime-diagnosis.md](crime-diagnosis.md) for what is known of the rest.
 2. Let technology grow without a ceiling. Know-how today is a fixed list of 16 ideas in `src/sim/arts.ts`, each worth the same, hit on by
    chance and not out of need. A person who knows all eight of a trade does about a quarter more in a day than one who knows the three common ones.
    Next to look at: how often ideas appear, spread and get lost, before designing anything.
@@ -65,6 +70,7 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
 6. A new sealed exam by an independent examiner who does not read the rules.
 7. Speed. A 25-minute run of version 19 did not reach year 30 (29 to 47 s a year, with other tests running). Centuries are
    untested, and 100,000 years is out of reach without a much faster, coarser mode.
+8. A small child who has lost its mother is in no more danger here than any other. In real early societies it always is.
 
 ## Working rule
 Always fix the root cause. Never tune numbers until the world shows what we want. Measure the cause first, write predictions

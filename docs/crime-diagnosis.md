@@ -529,3 +529,35 @@ Expectations, written before the run, for the rule against the old one:
 The rule is kept if 1, 2, 4 and 6 hold.
 
 Known gap: a school with no teacher still teaches. That can only matter in hamlets with fewer than about 17 people of working age.
+
+### What happened
+160 new worlds, each run four ways. Old rule, then new, with the 95% range of the change:
+
+| | Old rule | New rule | Change |
+|---|---|---|---|
+| Starving, towns under 80 | 1.53% | 1.00% | -0.54 (-0.78 to -0.30) |
+| Starving, towns of 180 or more | 0.56% | 0.48% | -0.08 (-0.16 to +0.01) |
+| Starving, all towns | 0.88% | 0.68% | -0.20 (-0.29 to -0.11) |
+| Hunger theft per 100 a year, under 80 | 16.0 | 9.7 | -6.2 (-8.9 to -3.7) |
+| Meals grown a head a day, under 80 | 2.27 | 2.53 | +0.26 (+0.15 to +0.36) |
+| Coin per grown-up, under 80 | 186 | 277 | +90 (+75 to +108) |
+| On farms, 16 to 64, under 80 | 34.6% | 39.4% | +4.7 (+4.1 to +5.4) |
+| No job, 16 to 64, under 80 | 11.7% | 13.5% | +1.8 (+1.1 to +2.6) |
+| Power of all offences | 0.20 | 0.43 | +0.23 (+0.14 to +0.33) |
+
+1. **Held.** Hunger in small towns fell by 35%.
+2. **Held.** Hunger theft there fell by 39%.
+3. **Held.** Food grown a head there rose by 11%.
+4. **Held.** Big towns are not hungrier.
+5. **Held, and it says something more.** With the shares halved, hunger in small towns falls further (0.81%); with them doubled it is no better than
+   under the old rule (1.67%), and big towns go hungry too (0.84%). So the size of these shares matters. They were not chosen for this: they are
+   the shares every town has begun with all along. Whether 10% in shops and 8% in taverns is right for villages that farm is a question of its own.
+6. **Held, within chance.** On the exams' ten worlds 8 questions pass, 8 in part and 3 fail; before, 9, 8 and 2. Two marks fell. Neither moved beyond chance:
+   a small child without a mother (1.33 to 0.76 times the risk, change -1.42 to +0.23, on 13 and 9 deaths) and likeness of brothers and sisters
+   (0.16 to 0.10, change -0.19 to +0.07).
+
+**Adopted, in version 22.** It costs some jobs: slightly more people are without work. Small towns still have twice the hunger of big ones, so this was
+part of the cause and not all of it.
+
+**Something else came up.** Over the twenty exam worlds, old and new rule together, a small child without a mother dies no more often than any other
+(1.02 times, 22 deaths in 605 years). In every early population studied it does. The old mark of "part" was probably luck.
