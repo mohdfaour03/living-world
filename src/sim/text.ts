@@ -272,6 +272,8 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'closed': return `${b} closed down.`;
     case 'cart': return `A new cart was finished for ${b}.`;
     case 'boat': return `A new boat was launched for ${b}.`;
+    case 'forge': return `A forge was lit at ${b}. From now on there is a smith in town.`;
+    case 'pit': return 'People went out to dig ore and smelt iron from it.';
     case 'new_business': return `${o} founded ${b}.`;
     case 'outbreak': return e.n ? `An unseen hand loosed ${s} on the town.` : `Cases of ${s} have appeared.`;
     case 'brought': return `${o} brought a new way of working to town: ${s}.`;

@@ -10,6 +10,7 @@ import { bits, knowHow } from './arts.ts';
 import { hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
 import { BOATS } from './boats.ts';
+import { IRON, bar, barter, dailyIron, ironIn, ironPrice, oldForge, rust, smithFor, smithing, wrought } from './iron.ts';
 import { whittle } from './woods.ts';
 
 /** Switches, as in works.ts. With both off the world is the one it was before this file. `life` stretches how long things last. */
@@ -59,53 +60,130 @@ const ROAD = 96;
 export const BACK = { food: 40, goods: 2.5 };
 
 export interface Order {
-  is: 'tools' | 'cart' | 'boat';
+  is: 'tools' | 'cart' | 'boat' | 'bars' | 'bloom' | 'nails' | 'forge'; // the last four are the smith's (iron.ts)
   for: number; // the farm or workshop it is meant for, by id
   left: number; // days of work still to do
   goods: number; // iron, boards and nails still to come; nobody can start without them
+  // iron.ts
+  iron?: number; // kilos of bar iron still to come
+  kg?: number; // all told, or how much of it there will be
+  w?: number; // the town it is for, when that is not the smith's own
+  way?: number; // the days on the road for it, which are paid for too
+  wood?: boolean; // made without any iron
 }
 
-const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s = 0; for (const w of W) s += w.wage; return W.length ? s / W.length : 9 * sim.wageLevel; };
-const price = (sim: Simulation, k: typeof SET) => k.days * wage(sim) * MARGIN + k.goods * (sim.world.byType.market[0]?.priceGoods ?? 14);
-export const setPrice = (sim: Simulation) => price(sim, SET);
-export const cartPrice = (sim: Simulation) => price(sim, CART);
+export const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s = 0; for (const w of W) s += w.wage; return W.length ? s / W.length : 9 * sim.wageLevel; };
+const price = (sim: Simulation, k: ReturnType<typeof takes>) => k.days * wage(sim) * MARGIN + k.goods * (sim.world.byType.market[0]?.priceGoods ?? 14) + (k.iron && k.iron * ironPrice(sim));
+export const setPrice = (sim: Simulation) => price(sim, takes('tools'));
+export const cartPrice = (sim: Simulation) => price(sim, takes('cart'));
 const KIND = { tools: SET, cart: CART, boat: HULL };
 /** Cubic metres of tree in each (GUESSES). A boat of 14 metres took ten large oaks (Roar Ege); one of three tons about five of a cubic metre. */
 const TREE = { tools: 0.1, cart: 1, boat: 5 };
-/** The work and the goods in one of them. How much is in a boat is the weakest number here, so a switch can stretch it. */
-const takes = (is: Order['is']) => (is === 'boat' ? { days: HULL.days * BOATS.work, goods: HULL.goods * BOATS.work } : KIND[is]);
+type Thing = keyof typeof KIND;
+/** The work and the goods in one of them, and the iron where that is counted by itself. How much is in a boat is the weakest number here, so a switch can stretch it. */
+const takes = (is: Thing) => {
+  const k = KIND[is], x = is === 'boat' ? BOATS.work : 1, { iron, less } = ironIn(is);
+  return { days: k.days * x, goods: (k.goods - less) * x, iron: iron * x };
+};
+const begin = (is: Thing, b: Building, way = 0): Order => { const { days, goods, iron } = takes(is); return { is, for: b.id, left: days + way, goods, ...(iron && { iron, kg: iron }) }; };
 export const boatPrice = (sim: Simulation) => price(sim, takes('boat'));
 /** Where a workplace keeps the carts and the boats it owns, and what they cost. */
 const YARD = { cart: 'carts', boat: 'boats' } as const;
 type Craft = keyof typeof YARD;
 const costOf = { cart: cartPrice, boat: boatPrice };
+/** A cart on bare wheels, or a boat held by wooden nails, lasts so much of the time (GUESS). */
+const BARE_WHEELS = 0.6;
+
+// ------------------------------------------------------------------ axes, ploughs and the bench
+// Who fells and builds needs an axe, who works the land a plough, and one is no use for the other. Building.tools stays what the rest of the world
+// reads: how many whole sets all of it comes to.
+const kinds = () => IRON.kinds && TOOLS.tools;
+type Tool = 'axe' | 'plough' | 'saw';
+/** What each is worth of a set: axe and auger 8d in 1457, a day and a half of a craftsman; the whole ten (Dyer; SET above). `plough` is all that works the land, `saw` all else at a bench. */
+const WORTH = { axe: 0.15, plough: 0.85, saw: 0.85 };
+/** Days of steady use. What works the land costs a set a year, as at Cuxham; three years for the others are the GUESS in LASTS. */
+const LIFE = { axe: 120, plough: 34, saw: 120 };
+/** A hardwood ard does 0.6 of the work on light soil and 0.25 on heavy (GUESSES of the researcher, after Crossley 1981): a cover of 0.3 in `grip`. */
+const WOOD = 0.3;
+const main = (b: Building): Tool => (b.type === 'farm' ? 'plough' : 'saw');
+const value = (k: Record<Tool, number>) => k.axe * WORTH.axe + (k.plough + k.saw) * WORTH.saw;
+const total = (b: Building) => { b.tools = value(b.kit!); };
+/** How many hands each kind here is enough for. A number of sets that came some other way, in settlers' packs or an old save, is so many of each. */
+export function kit(b: Building) {
+  const n = b.tools ?? 0, k = b.kit;
+  if (!k || Math.abs(value(k) - n) > 1e-6) b.kit = { axe: n, plough: 0, saw: 0, [main(b)]: n };
+  return b.kit!;
+}
+/** What this person has in hand at work: an axe on a building site, else what the place is for. */
+function using(sim: Simulation, p: Person, job: Building): Tool {
+  const w = p.act.dest === job.id && !job.work ? undefined : sim.world.buildings[p.act.dest]?.work;
+  return w?.go && w.crew.includes(p.id) ? 'axe' : main(job);
+}
+function rub(b: Building, k: Tool, days: number, hard: number) {
+  const K = kit(b), n = Math.min(K[k], days / (LIFE[k] * TOOLS.life * hard));
+  if (!n) return;
+  K[k] -= n;
+  total(b);
+  rust(b, n * WORTH[k]);
+}
+/** Sets that are missing for so many hands. */
+const lack = (b: Building, hands: number) => { const K = kit(b); return WORTH.axe * Math.max(0, hands - K.axe) + WORTH.saw * Math.max(0, hands - K[main(b)]); };
+/** One set's worth of work comes to `b`, in whatever is shortest at the place it was made for. */
+function fill(b: Building, n: number, like = b) {
+  const up = like.employees.length + 1, all = lack(like, up), a = all ? (WORTH.axe * Math.max(0, up - kit(like).axe)) / all : WORTH.axe, K = kit(b);
+  K.axe += (n * a) / WORTH.axe;
+  K[main(like)] += (n * (1 - a)) / WORTH.saw;
+  total(b);
+}
+/** What they can carve for themselves without a smith: enough to scratch the ground or shave a board, but no axe, and three of them are no plough. */
+function carve(b: Building) {
+  const K = kit(b), k = main(b), had = K[k];
+  K[k] = Math.max(had, Math.min(had + WOOD, WOOD * b.employees.length));
+  total(b);
+  rust(b, (had - K[k]) * WORTH[k]); // worn out it leaves nothing for the smith, so that is taken off beforehand
+}
+const bare = (b: Building) => kit(b)[main(b)] <= WOOD * (b.employees.length - 1);
+/** What `s` could let `b` have of the kinds it is short of, in sets; and handing over `n` of it. */
+function each(s: Building, b: Building, f: (k: Tool, q: number) => void) {
+  for (const k of ['axe', main(b)] as Tool[]) f(k, Math.min(Math.max(0, kit(s)[k] - (s.closed || (k !== 'axe' && k !== main(s)) ? 0 : s.employees.length + 1)), Math.max(0, b.employees.length + 1 - kit(b)[k])));
+}
+function over(s: Building, b: Building) { let n = 0; each(s, b, (k, q) => { n += q * WORTH[k]; }); return n; }
+function pass(s: Building, b: Building, n: number) {
+  const part = n / over(s, b), had = b.tools ?? 0;
+  b.keen = ((b.keen ?? 0) * had + (s.keen ?? 0) * n) / (had + n);
+  each(s, b, (k, q) => { kit(s)[k] -= q * part; kit(b)[k] += q * part; });
+  total(s); total(b);
+}
 
 // ------------------------------------------------------------------ at work
 /** How far the tools at this workplace go round, 0 to 1. Called for each tick somebody works, and wears them by as much. */
 export function takeUp(sim: Simulation, p: Person, job: Building): number {
   if (!TOOLS.tools) return 1;
   if (job.tools === undefined) return job.work?.go ? borrow(sim, p, 1 / SHIFT) : 1; // innkeepers and shopkeepers at their own walls
-  const cover = Math.min(1, job.tools / Math.max(1, job.employees.length));
-  wearOut(job, cover / SHIFT);
+  const k = kinds() ? using(sim, p, job) : undefined;
+  const cover = Math.min(1, (k ? kit(job)[k] : job.tools) / Math.max(1, job.employees.length));
+  wearOut(job, cover / SHIFT, k);
   return cover;
 }
 /** Takes off what so many days of use wear away. */
-function wearOut(b: Building, days: number) {
+function wearOut(b: Building, days: number, k?: Tool) {
+  if (k) return rub(b, k, days, 1 + HARD * (b.keen ?? 0));
   b.tools = Math.max(0, b.tools! - days / (LASTS[b.type as 'farm' | 'workshop'] * TOOLS.life * (1 + HARD * (b.keen ?? 0))));
 }
 /**
  * Whoever builds for themselves works with the tools from their job, or with a set that is lying spare somewhere in town, and with
- * bare hands if there is none. Which it is, 0 to 1. That neighbours lend for nothing is a guess.
+ * bare hands if there is none. Which it is, 0 to 1. That neighbours lend for nothing is a guess. What they need of a set is the axe.
  */
 export function borrow(sim: Simulation, p: Person, days: number): number {
   if (!TOOLS.tools) return 1;
+  const k = kinds() ? 'axe' : undefined, has = (b: Building) => (k ? kit(b)[k] : b.tools ?? 0);
   let from = p.jobId >= 0 ? sim.world.buildings[p.jobId] : null;
-  let cover = from?.tools ? Math.min(1, from.tools / Math.max(1, from.employees.length)) : 0;
+  let cover = from?.tools ? Math.min(1, has(from) / Math.max(1, from.employees.length)) : 0;
   if (!cover) for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) {
-    const spare = Math.min(1, (b.tools ?? 0) - b.employees.length);
+    const spare = Math.min(1, has(b) - b.employees.length);
     if (spare > cover) { cover = spare; from = b; }
   }
-  if (cover) wearOut(from!, cover * days);
+  if (cover) wearOut(from!, cover * days, k);
   return cover;
 }
 export const grip = (cover: number) => BARE + (1 - BARE) * cover;
@@ -114,7 +192,7 @@ export const skilled = (p: Person, farm: boolean, cover: number) => knowHow(p, f
 
 /** Somebody at the bench puts the hour into what has been ordered, if there is anything they can get on with. */
 export function craft(b: Building, out: number): boolean {
-  const o = b.making?.find((x) => x.left > 0 && x.goods <= 0);
+  const o = b.making?.find((x) => x.left > 0 && x.goods <= 0 && !x.iron);
   if (!o) return false;
   o.left = Math.max(0, o.left - out / SHIFT);
   return true;
@@ -123,21 +201,22 @@ export function craft(b: Building, out: number): boolean {
 export const makeshift = (b: Building, out: number) => craft(b, out * HOME);
 
 // ------------------------------------------------------------------ each morning
-const add = (b: Building, n: number, keen: number) => {
+const add = (b: Building, n: number, keen: number, like = b) => {
   const had = b.tools ?? 0;
   b.keen = had + n > 0 ? ((b.keen ?? 0) * had + keen * n) / (had + n) : 0;
-  b.tools = had + n;
+  if (kinds()) fill(b, n, like);
+  else b.tools = had + n;
 };
 /** Hands left at the bench once the building crew has gone to its site. */
 const bench = (sim: Simulation, s: Building) => s.employees.length - (s.site !== undefined ? sim.world.buildings[s.site].work?.crew.length ?? 0 : 0);
 
-/** The workshop that would be done soonest. */
-function maker(sim: Simulation): Building | null {
+/** The workshop that would be done soonest, of all of them or of the smiths. */
+export function maker(sim: Simulation, craft?: 'smith'): Building | null {
   let best: Building | null = null;
   let soon = Infinity;
   for (const s of sim.world.byType.workshop) {
     const n = bench(sim, s);
-    if (n < 1) continue;
+    if (n < 1 || (craft ? s.craft !== craft : s.craft === 'mill')) continue;
     let t = 1;
     for (const o of s.making ?? []) t += o.left;
     if (t / n < soon) { soon = t / n; best = s; }
@@ -151,17 +230,20 @@ function first(sim: Simulation, places: Building[], going: Building[]) {
   const fresh = (k: 'tools' | 'carts') => !B.some((b) => b[k] !== undefined);
   const tools = TOOLS.tools && fresh('tools');
   const carts = TOOLS.carts && fresh('carts');
+  const iron = smithing() && !B.some((b) => b.iron !== undefined);
   for (const b of [...places, ...going]) {
     if (TOOLS.tools) b.tools ??= 0; // somebody setting up on their own has to buy
     if (TOOLS.tools) b.keen ??= 0;
     if (TOOLS.carts) b.carts ??= 0;
     if (TOOLS.carts) b.asked ??= 0;
+    if (smithing()) { b.iron ??= 0; b.old ??= 0; }
     b.making ??= [];
   }
-  if (!tools && !carts) return;
+  if (!tools && !carts && !iron) return;
   const lead = sim.people[0];
   const old = lead?.cameDay >= 0 && sim.day - lead.cameDay <= 2 && lead.origin && sim.realm ? sim.realm.towns[lead.origin.w] : null;
   if (old) return bring(old, places, tools, carts);
+  if (iron) oldForge(sim);
   for (const b of places) {
     if (tools) b.tools = b.employees.length + hash2(b.id + 5, 31 + sim.idx);
     if (carts && b.type === 'farm') b.carts = 0.2 + 0.8 * hash2(b.id + 5, 37 + sim.idx); // of every age
@@ -200,11 +282,16 @@ function supply(sim: Simulation, s: Building, o: Order) {
   if (o.goods < 1e-9) o.goods = 0;
 }
 
+/** What goods were put by for it when all of them had come. */
+const goodsIn = (o: Order) => (!(o.is in KIND) ? barter(o) : o.is === 'tools' && o.wood ? 0 : takes(o.is as Thing).goods);
+
 /** A finished piece goes to whoever wanted it, against payment. If they cannot pay after all it stays with the maker, to use or to sell. */
 function handOver(sim: Simulation, s: Building, o: Order) {
+  if (wrought(sim, s, o) || !(o.is in KIND)) return;
+  o.is = o.is as Thing;
   whittle(sim, TREE[o.is]);
-  const to = sim.world.buildings[o.for];
-  const sum = o.is === 'tools' ? setPrice(sim) : costOf[o.is](sim);
+  const to = (o.w === undefined ? sim : sim.realm!.towns[o.w]).world.buildings[o.for];
+  const sum = o.is === 'tools' ? setPrice(sim) + (o.way ?? 0) * wage(sim) * MARGIN : costOf[o.is](sim);
   let at = s;
   if (to !== s && !to.closed && to.cash >= sum) {
     to.cash -= sum;
@@ -212,9 +299,11 @@ function handOver(sim: Simulation, s: Building, o: Order) {
     at = to;
   }
   if (o.is !== 'tools') {
-    at[YARD[o.is]] = (at[YARD[o.is]] ?? 0) + 1;
+    at[YARD[o.is]] = (at[YARD[o.is]] ?? 0) + (o.wood ? BARE_WHEELS : 1);
+    if (o.wood && o.is === 'cart') rust(at, -BARE_WHEELS, 'cart'); // bare wheels leave no old iron, as with what is carved
     sim.note(o.is, { b: at.id });
-  } else add(at, 1, s.type === 'workshop' && s.employees.some((id) => (sim.people[id].arts >> EDGE) & 1) ? 1 : 0);
+  } else if (o.wood) carve(at);
+  else add(at, 1, s.type === 'workshop' && s.employees.some((id) => (sim.people[id].arts >> EDGE) & 1) ? 1 : 0, to);
 }
 
 export function dailyTools(sim: Simulation) {
@@ -230,22 +319,28 @@ export function dailyTools(sim: Simulation) {
     if (!s.making?.length) continue;
     if (s.closed) {
       // half-made things are nobody's, and the stuff put by for them goes to the others in the trade
-      for (const o of s.making) if (s.type === 'workshop' && W.workshop.length) W.workshop[0].stockGoods += takes(o.is).goods - o.goods;
+      for (const o of s.making) {
+        if (s.type === 'workshop' && W.workshop.length) W.workshop[0].stockGoods += goodsIn(o) - o.goods;
+        if (o.iron !== undefined) s.iron = (s.iron ?? 0) + o.kg! - o.iron;
+      }
       s.making.length = 0;
       continue;
     }
     const done = s.making.filter((o) => o.left <= 0);
     if (done.length) s.making = s.making.filter((o) => o.left > 0);
     for (const o of done) handOver(sim, s, o);
-    for (const o of s.making) if (o.goods > 0) supply(sim, s, o);
-    for (const o of s.making) if (o.is === 'tools') coming.set(o.for, (coming.get(o.for) ?? 0) + 1);
+    for (const o of s.making) { if (o.goods > 0) supply(sim, s, o); bar(sim, s, o); }
+    for (const o of s.making) if (o.is === 'tools' && o.w === undefined) coming.set(o.for, (coming.get(o.for) ?? 0) + 1);
   }
+  // what is being made for this town elsewhere
+  if (smithing() && sim.realm) for (const T of sim.realm.towns) if (T !== sim) for (const s of T.world.byType.workshop) for (const o of s.making ?? []) if (o.w === sim.idx) coming.set(o.for, (coming.get(o.for) ?? 0) + 1);
   if (TOOLS.tools) for (const b of [...places, ...going]) equip(sim, b, coming.get(b.id) ?? 0);
   for (const b of places) if (b.asked) {
     const is = b.asked === 2 ? 'boat' : 'cart';
     b.asked = 0;
     order(sim, b, is);
   }
+  dailyIron(sim);
 }
 
 /** Every place likes to have a set for each of its people and one to spare, so that nobody waits while the next is being made. One still going up buys no spare. */
@@ -253,32 +348,36 @@ function equip(sim: Simulation, b: Building, coming: number) {
   const hands = b.employees.length;
   const going = b.work?.is === 'new';
   // a founder buys as soon as what they have is half gone, everybody else when a whole set is missing from the shelf
-  let want = going ? Math.round(hands - (b.tools ?? 0) - coming) : Math.floor(hands + 1 - (b.tools ?? 0) - coming);
+  let want = going ? Math.round(hands - (b.tools ?? 0) - coming) : Math.floor((kinds() ? lack(b, hands + 1) : hands + 1 - (b.tools ?? 0)) - coming);
   if (!hands || want < 1) return;
-  const each = setPrice(sim);
+  const smith = smithing() ? smithFor(sim) : null, from = smith?.at ?? sim;
+  const each = setPrice(from) + (smith?.way ?? 0) * wage(from) * MARGIN;
   // what a workshop has over, or a place that closed down left behind
   for (const s of sim.world.buildings) {
     if (want < 1) return;
     if (s === b || !s.tools || !(s.closed || s.type === 'workshop')) continue;
-    const n = Math.min(want, s.closed ? s.tools : s.tools - s.employees.length - 1, b.cash / each);
+    const n = Math.min(want, kinds() ? over(s, b) : s.closed ? s.tools : s.tools - s.employees.length - 1, b.cash / each);
     if (n < 0.1) continue;
     b.cash -= n * each;
     if (s.closed) sim.treasury += n * each; // its owner has gone, and the town sees to what is left
     else s.cash += n * each;
-    s.tools -= n;
-    add(b, n, s.keen ?? 0);
+    if (kinds()) pass(s, b, n);
+    else { s.tools -= n; add(b, n, s.keen ?? 0); }
     want = Math.floor(want - n);
   }
-  if (b.type === 'workshop' && !going) {
+  if (b.type === 'workshop' && !going && (!smithing() || b.craft === 'smith')) {
     // its own first: without them everything else goes slowly
-    for (; want > 0; want--) b.making!.unshift({ is: 'tools', for: b.id, left: SET.days, goods: SET.goods });
+    for (; want > 0; want--) b.making!.unshift(begin('tools', b));
     return;
   }
-  const s = maker(sim);
+  const s = smithing() ? smith && smith.s : maker(sim);
   let purse = b.cash - coming * each;
-  if (s) for (; want > 0 && purse >= each; want--, purse -= each) s.making!.push({ is: 'tools', for: b.id, left: SET.days, goods: SET.goods });
+  if (s) for (; want > 0 && purse >= each; want--, purse -= each) s.making!.push({ ...begin('tools', b, smith?.way), ...(smith?.way && { w: sim.idx, way: smith.way }) });
   // nobody to make them, or nothing to pay with: they make do with what they can knock together themselves
-  if (want > 0 && !going && !coming && !b.making!.length && (b.tools ?? 0) <= hands - 1 && (!s || b.cash < each)) b.making!.push({ is: 'tools', for: b.id, left: SET.days + SET.goods * PARTS, goods: 0 });
+  if (want > 0 && !going && !coming && !b.making!.length && (smithing() ? bare(b) : (b.tools ?? 0) <= hands - 1) && (!s || b.cash < each)) {
+    const { days, goods } = takes('tools');
+    b.making!.push({ is: 'tools', for: b.id, left: days + goods * PARTS, goods: 0, ...(smithing() && { wood: true }) });
+  }
 }
 
 // ------------------------------------------------------------------ carts and boats
@@ -325,7 +424,7 @@ function order(sim: Simulation, b: Building, is: Craft) {
   }
   const s = b.type === 'workshop' && bench(sim, b) > 0 ? b : maker(sim);
   if (!s) return;
-  s.making!.push({ is, for: b.id, left: takes(is).days, goods: takes(is).goods });
+  s.making!.push(begin(is, b));
 }
 /** A cart whose driver will not be coming home stays where it is, at whichever farm has least to drive. A boat likewise. */
 export function leaveCart(sim: Simulation, life: number, is: Craft = 'cart') {

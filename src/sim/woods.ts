@@ -12,6 +12,7 @@ import { enterBuilding, leaveBuilding } from './mind.ts';
 import { borrow, cartAt, grip } from './tools.ts';
 import { hash2 } from './rng.ts';
 import { TILE, TILE_COST, type World } from './world.ts';
+import { rust } from './iron.ts';
 import { WORKS, type Work } from './works.ts';
 
 // Switches. fire: homes burn wood and people fetch it. sell: whoever has no work fetches it for those who pay. timber: buildings, tools and
@@ -200,6 +201,7 @@ export function errand(sim: Simulation, p: Person, age: number, hour: number): E
 export function setOut(sim: Simulation, p: Person, e: Errand) {
   p.money -= e.fee;
   if (e.cart) Object.assign(e.cart, { cash: e.cart.cash + e.fee, carts: Math.max(0, e.cart.carts! - e.haul / 60 / 96) }); // 96 days on the road wear one out, as in tools.ts
+  if (e.cart) rust(e.cart, e.haul / 60 / 96, 'cart');
   const dur = Math.max(1, Math.round(e.cut / grip(borrow(sim, p, e.cut / SHIFT))) + (e.cart ? Math.round(YOKE) : 0));
   leaveBuilding(sim, p);
   p.act = { kind: 'wood', dest: e.h.id, arrived: false, start: sim.tick, until: Infinity, dur, with: -1, bring: e.load, due: e.due, cart: !!e.cart, ...(e.cart && { yard: e.cart.id }) };

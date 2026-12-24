@@ -101,6 +101,7 @@ export function saveRealm(R: Realm): string {
     totals: R.totals,
     towns: R.towns.map(packTown),
     ways: R.region.saveWays(),
+    pits: R.region.pits,
   };
   return JSON.stringify(data, (_k, v) => (v === Infinity ? INF : v));
 }
@@ -142,6 +143,7 @@ export function loadRealm(json: string): Realm {
   R.totals = { ...R.totals, ...d.totals }; // counters added since it was saved start at nought
   d.towns.forEach((t: any, i: number) => unpackTown(R.towns[i], t));
   if (!R.region.loadWays(d.ways)) R.region.connect(R.live().map((k) => R.site[k]));
+  R.region.pits = d.pits;
   for (const t of R.towns) survey(t);
   return R;
 }
