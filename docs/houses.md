@@ -6,22 +6,25 @@ work with are made in the same workshops. `scripts/houses.mjs` counts what that 
 
 ## What the rules say
 Buildings are in `src/sim/works.ts`, tools and carts in `src/sim/tools.ts`, settlers in `src/sim/realm.ts` (`settle`, `outfit`, `plant`). This page
-describes them as of 24 December, commit 324067c. If a rule or a number changes before the run, this page has to change with it.
+describes them as of 24 December, commit 9d6a367, the version in the large run. What a warmer or a crowded home does is in [homes.md](homes.md).
 
 **Buildings**
 - **Building.** A house needs days of work and goods. A workshop with two or more hands, one of whom knows how, takes the job on. Up to
-  three of its people walk to the site and make no goods meanwhile. Whoever ordered it pays for the work each day and for the goods as they come.
+  three of its people walk to the site, no more than there is work for, and make no goods meanwhile. When it is done they go back to the bench the same day. Whoever ordered it pays for the work each day and for the goods as they come.
 - **Three kinds.** Posts in the ground with thatch, a timber frame on stone footings, and brick. Framing needs one idea from the list of
   know-how and brick needs another, the hotter kiln. Builders put up the best kind they know that costs no more than the money in hand divided by 1.6.
 - **Every kind of building.** Farms, workshops, shops, inns and the town's own buildings are put up, wear and are mended too, and cost by the
   ground they cover. A place that is still being built makes nothing. The market square and parks are the exception: nobody builds them and they never wear.
 - **Families who build for themselves.** Who cannot pay 1.6 times the price puts up posts and thatch with their own hands, on days nobody employs them.
-  A family without a roof lives on the plot meanwhile, in less comfort, and in winter it costs them health.
+  A family without a roof lives on the plot meanwhile, in less comfort, and in winter it costs them health. If no builder comes, or the money runs out, they
+  go on by themselves. **They need tools too:** those from their job, or a set lying spare somewhere in town. With bare hands it takes more than twice as long.
 - **Who needs a house.** Those without a roof, and couples crowded in with others, look for an empty house, then for kin with room, then for a
   plot. Houses to let are ordered, by somebody with savings or by the town, when more people are looking than houses stand empty.
 - **Lanes.** When no lot is left a lane is trodden a little further out. Water, fields and the edge of the map end that, not the streets drawn at the start.
 - **Wear.** Everything wears. Those who live under thatch mend it themselves on free days, and keep the worst rain out of a framed house. People
   mend the place they work in during working hours, except the town's own buildings. The rest needs a builder and somebody to pay: the owner, or else the tenant.
+  Nobody has an empty house mended.
+- **What is still good is used again.** When a sound building makes room for a better one, three quarters of the timber and iron in it go into the new one.
 - **Better houses.** An owner who lives in their own house and has more than twice the price of a better kind has it built, however sound the old one
   is. A landlord does so only when the house is worn anyway. **This writes part of expectation 10 in by hand.**
 - **The end.** A house left alone falls in after 10, 20 or 35 years, by kind. Those inside have to go. The ruin turns back to grass after as long again,
@@ -29,7 +32,7 @@ describes them as of 24 December, commit 324067c. If a rule or a number changes 
   place where people work never falls in while it is in use. It leaks, and a leaking barn loses up to 1.4% of its food a day instead of 0.3%.
 
 **Tools and carts**
-- **Tools.** Everybody on a farm or in a workshop works with a set of tools. Workshops make them, in hours that would otherwise make other goods.
+- **Tools.** Everybody on a farm or in a workshop works with a set of tools, and so does a founder who is still putting up the barn. Workshops make them, in hours that would otherwise make other goods.
   They wear out with use, and a farm buys new ones out of its till. Without any, 43% of the work gets done. A farm that cannot buy makes its own, slowly.
 - **Carts.** A cart is made the same way and wears out on the road. A merchant hires one from the farm or workshop that owns it. Where there is none
   they carry what one back can bear, a tenth of a load, and ask the place that can best afford it to order a cart.
@@ -41,24 +44,25 @@ describes them as of 24 December, commit 324067c. If a rule or a number changes 
 - **Bare ground.** Each household pegs out a plot and camps on it. A farm for every 25 people and a workshop come first. The town hall, inn, school and
   clinic are pegged out and built when there is money for them.
 
-**Known faults.** The first five have a test marked `todo` in `tests/join.test.ts`, with the smallest case that shows it.
-- Settlers are meant to bring tools and a cart from home. As it is, the tools and cart appear from nowhere on the day their first barn opens.
-- A hall, school, inn or clinic that is given up halfway is never begun again, however rich the town gets.
-- What robbers take from a cart mostly vanishes, and part of what they gain comes from nowhere. In a war the whole load vanishes.
-- A family that moves to another town finds three meals a head in the cupboard that nobody put there.
-- What a drinker spends in a town without an inn is gone.
+**Known faults.**
 - The market square of a new town stands on the day they arrive, and nobody built it.
+- Towns live partly off strangers. A workshop sells whatever stands on its shelf beyond two goods a hand to river traders for about two coins. Under the old rules about
+  70% of all goods went that way, and still more than half does. The coins that come in are most of what makes money grow, nearly double in ten years.
+  Letting shops keep the goods made them a third cheaper, but people did not buy more, and more died, because the coins were missing. So the fault is older and larger than this page.
+- A town moves from huts to framed houses in ten to fifteen years. English regions took 40 to 70. The rule under "Better houses" is too simple.
+
+Five faults found by the tests on 24 December (settlers' tools, half-built halls, robbed loads, movers' food, drinks where there is no inn) are mended.
 
 ## What is written by hand, and what is not
 By hand: that owners and tenants mend when they can pay, that people who own the house they live in want a better one when they have money to spare, that
-builders use the best they know, that a family without a roof finds one or builds one, that landlords build when people are looking, that a place replaces
+builders use the best they know, that a family without a roof finds one or builds one, that a spare set of tools is lent for nothing, that landlords build when people are looking, that a place replaces
 the tools it has worn out, that a merchant with too much to carry asks for a cart, and why and with what settlers set out.
 
 Not written anywhere: how good a town's houses are, how many stand empty, how much of the craftsmen's time goes into building and tools, how well
 equipped a town is, when brick becomes common, whether a town that loses people loses houses, and whether a new town lives.
 
 **Not in the rules at all,** though it was in real villages: timber and stone have no place they come from (they are "goods", like cloth and pots), neighbours do not
-help each other build, nobody takes an old frame down to use it again, and tools are one "set" and not axes, ploughs and saws.
+help each other build, and tools are one "set" and not axes, ploughs and saws.
 
 ## Which numbers are guesses
 
@@ -74,7 +78,8 @@ help each other build, nobody takes an old frame down to use it again, and tools
 | A repair costs 0.3 to 0.8 of the price of the house, times the wear | Dyer: a few shillings on a £3 house for a worn roof, two thirds of the price or more for a neglected one. The line between them is a guess |
 | People act at 0.3, 0.45 or 0.6 of the way to ruin, with 1.2 to 2 times the price in hand | Guesses |
 | People see to roofs and walls from 14 to 68 years of age, and on one day in six if they have a job | Guesses |
-| A hut can go up without goods, for one more day's work each | A guess |
+| A hut can go up without goods, for 2.6 more days of work each | At a bench a good takes 1.3 days (counted in nine towns); twice that on site is a guess |
+| Three quarters of the goods in a sound building go into the next | Two old houses were put up again for about £2 each where new timber would have made it £3 (Dyer 1986). One case, and our reckoning |
 | A job that stands still for 24 days is given up, unless a family lives on the plot. The town builds one thing at a time | Guesses |
 | The town keeps 150 coins and six days' wages in its chest, a business six days' wages in its till | Guesses |
 | More than six to a house is crowded; one house in twenty stands empty between tenants; three weeks' rent in hand to move | Guesses |
@@ -82,7 +87,7 @@ help each other build, nobody takes an old frame down to use it again, and tools
 | Living on a building site costs 0.05 of comfort a day, and 0.01 of health a day in winter | Guesses. The second is what having no roof cost already |
 | A leaking barn loses up to 1.1% more of its food a day | A guess |
 | A ruin lasts as long as the empty house did | A guess. Stone and mud brick villages in Cyprus took 50 to 70 years to vanish |
-| At the start: wear up to 0.6, and frames for the richest three in ten who own their home, and for barns and workshops | The barns after Dyer, the rest guesses |
+| At the start: wear up to 0.3 for what is in use, up to 1 for empty houses, frames of any age, and framed houses for the richest three in ten who own their home, and for barns and workshops | What is in use is mended at 0.3, so the first day looks like any other. The barns after Dyer, the rest guesses |
 | A set of tools: 0.7 days and 0.6 goods, worn out in a year on a farm | The accounts of the manor of Cuxham for 1316-17: 326d for ploughs, some 30d a head. The number of heads is our reckoning |
 | In a workshop it lasts three years | A guess |
 | With bare hands 43% of the work gets done | Felling with a stone axe took 3.6 times as long as with a steel one (Saraydar and Shimada 1971). That half of all work turns on the tool is a guess |
