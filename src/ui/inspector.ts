@@ -13,7 +13,8 @@ import { teachings, titheText } from '../sim/creed.ts';
 import { AXIS_NAME, HABIT_NAME, soft } from '../sim/culture.ts';
 import { rulerTitle } from '../sim/law.ts';
 import { comers, doing, idleFor } from './now.ts';
-import { boatsOf, cartsOf, helpers } from './given.ts';
+import { boatsOf, cartsOf, helpers, millOf } from './given.ts';
+import { millText, stockHTML, tradeName } from './stock.ts';
 import { benchHTML, warmthHTML } from './yard.ts';
 
 /** One row per value: which way someone leans, and how far. */
@@ -284,7 +285,7 @@ export function roofsHTML(sim: Simulation, kinds = true): string {
 export function buildingHTML(sim: Simulation, b: Building): string {
   const fit = b;
   const up = !b.gone && !(b.ruin && !b.work) && b.work?.is !== 'new'; // it can be lived or worked in
-  let h = `<div class="insp-head"><h2>${esc(b.name)}</h2><div class="sub">${TYPE_LABEL[b.type]}`;
+  let h = `<div class="insp-head"><h2>${esc(b.name)}</h2><div class="sub">${tradeName(b) || TYPE_LABEL[b.type]}`;
   if (b.gone) h += ' · gone';
   else if (b.work?.is === 'new') h += ' · being built';
   else if (b.ruin && !b.work) h += ' · in ruins';
@@ -298,7 +299,7 @@ export function buildingHTML(sim: Simulation, b: Building): string {
     else if (b.ruin && !b.work) h += `<div class="facts"><span class="bad">It has fallen in${age >= 0 ? `, ${years(age)} ago` : ''}.</span> Nobody can use it until it is built anew${b.made !== undefined ? ', and what is left goes back to the ground a little every year' : ''}.</div>`;
     else {
       const what = b.work?.is === 'new' ? b.work.to : b.made;
-      if (what !== undefined && MADE[what]) h += `<div class="facts">${MADE[what]}</div>`;
+      if (what !== undefined && MADE[what]) h += `<div class="facts">${millText(b) || MADE[what]}</div>`;
       if (up && (b.wear !== undefined || age >= 0)) {
         const w = b.wear ?? 0;
         const state = w > 0.8 ? '<span class="bad">About to fall in.</span>' : w > 0.55 ? '<span class="bad">The roof lets in the rain.</span>' : w > 0.3 ? 'In need of mending.' : w > 0.1 ? 'In good repair.' : 'As good as new.';
@@ -326,7 +327,7 @@ export function buildingHTML(sim: Simulation, b: Building): string {
   if (up && boatsOf(b)) facts.push(`${boatsOf(b)} boat${boatsOf(b) === 1 ? '' : 's'}`);
   if (b.site !== undefined && sim.world.buildings[b.site]) facts.push(`its hands are building at ${blink(sim.world.buildings[b.site])}`);
   if (b.type === 'farm' && up) facts.push(`${b.stockFood.toFixed(0)} food in the granary`);
-  if (b.type === 'workshop' && up) facts.push(`${b.stockGoods.toFixed(0)} goods finished`);
+  if (b.type === 'workshop' && up && !millOf(b)) facts.push(`${b.stockGoods.toFixed(0)} goods finished`);
   if (b.type === 'market' && up) {
     facts.push(`${b.stockFood.toFixed(0)} food at <b>${b.priceFood.toFixed(2)}c</b>`);
     facts.push(`${b.stockGoods.toFixed(0)} goods at <b>${b.priceGoods.toFixed(1)}c</b>`);
@@ -334,6 +335,7 @@ export function buildingHTML(sim: Simulation, b: Building): string {
   if (b.type === 'tavern' && up) facts.push(`${b.stockFood.toFixed(0)} meals in the kitchen at <b>${b.priceFood.toFixed(2)}c</b>`);
   if (facts.length) h += `<div class="facts">${facts.join(' · ')}</div>`;
   h += benchHTML(sim, b);
+  if (up) h += stockHTML(sim, b);
   if (b.type === 'house' && !b.gone && !(b.ruin && !b.work)) h += warmthHTML(sim, b);
   const list = (title: string, ids: number[], note?: (p: Person) => string) => {
     if (!ids.length) return '';
@@ -344,7 +346,8 @@ export function buildingHTML(sim: Simulation, b: Building): string {
     }
     return s + '</div>';
   };
-  if (b.type !== 'house' && !b.gone && b.slots) h += `<div class="facts">Owned by ${b.ownerId >= 0 ? plink(sim, b.ownerId) : isPublic(b) ? 'the town' : 'nobody at present'}.</div>`;
+  if (millOf(b) && !b.gone && b.landlord >= 0) h += `<div class="facts">Belongs to ${plink(sim, b.landlord)}${b.ownerId >= 0 && b.ownerId !== b.landlord ? `, and ${plink(sim, b.ownerId)} runs it` : ''}.</div>`;
+  else if (b.type !== 'house' && !b.gone && b.slots) h += `<div class="facts">Owned by ${b.ownerId >= 0 ? plink(sim, b.ownerId) : isPublic(b) ? 'the town' : 'nobody at present'}.</div>`;
   if (b.type === 'townhall') h += `<h3>The town's roofs</h3>${roofsHTML(sim)}`;
   h += list(b.work?.is === 'new' ? 'Camping here until it is up' : 'Lives here', b.residents, (p) => `${Math.floor(sim.age(p))} · ${occupation(sim, p)}`);
   h += list('Works here', b.employees, (p) => `${p.owner ? 'owner · ' : ''}skill ${Math.round(p.skill * 100)}`);

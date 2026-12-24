@@ -3,7 +3,7 @@
 import type { Realm } from '../sim/realm.ts';
 import { LAND } from '../sim/region.ts';
 import { hash2 } from '../sim/rng.ts';
-import { bridges, cleared, lost, roadsMade, type Bridge } from './given.ts';
+import { bridges, cleared, lost, ores, pits, roadsMade, type Bridge } from './given.ts';
 import { Pix, ink, inks, patch, speck, tone, wobbleX, wobbleY } from './pix.ts';
 
 export const S = 8; // art pixels per map tile
@@ -24,6 +24,7 @@ const STONE = inks(['#4d5058', '#7d7f84', '#a9a8a3', '#d2d0c6']);
 /** Roads, in summer and under snow: the shaded side, the trodden earth, and the gravel of a made one. */
 const ROADS = [inks(['#a07c55', '#cdae82', '#ead9b4', '#7d6044']), inks(['#a89d8e', '#c4b9a9', '#ddd6ca', '#8f8578'])];
 
+const ORE = [inks(['#6d4a30', '#8a5a38', '#a56f44', '#b98a58']), inks(['#a08a80', '#b8a398', '#cdbcb2', '#dfd3cb'])];
 const CHUNK = 12;
 interface Rect { x: number; y: number; w: number; h: number }
 interface Sheet { cv: HTMLCanvasElement; seen: Uint16Array; towns: string[]; todo: Rect[] }
@@ -73,7 +74,7 @@ export class Land {
   /** What people have made of a tile, in one number: its road and how far that has grown over, its bridge, its trees. */
   private look(i: number): number {
     const G = this.realm.region, b = this.spans.get(i), c = cleared(G);
-    return G.road[i] + (G.road[i] ? Math.round(lost(G, i) * 5) * 4 + (roadsMade(G) ? 4096 : 0) : 0) + (c ? c[i] * 32 : 0) + (b ? 128 + Math.min(4, Math.floor((b.at / Math.max(1e-9, b.of)) * 4)) * 256 + (b.stone ? 2048 : 0) : 0);
+    return G.road[i] + (G.road[i] ? Math.round(lost(G, i) * 5) * 4 + (roadsMade(G) ? 4096 : 0) : 0) + (c ? c[i] * 32 : 0) + (b ? 128 + Math.min(4, Math.floor((b.at / Math.max(1e-9, b.of)) * 4)) * 256 + (b.stone ? 2048 : 0) : 0) + (this.ore?.[i] ? 8192 : 0) + (this.dug.has(i) ? 16384 : 0);
   }
   private farms(k: number) { return this.realm.ruined[k] ? -1 : Math.min(16, 3 + this.realm.towns[k].world.byType.farm.filter((f) => !f.closed && !f.ruin && !f.gone).length * 2); }
 
@@ -101,8 +102,13 @@ export class Land {
     if (first || !s.todo.length || this.shown === season) this.shown = season;
     return this.sheets[this.shown]!.cv; // last season's, until the new one is all there
   }
+  private ore: Uint8Array | undefined;
+  private dug = new Set<number>(); // tiles with a pit on them, where no tree is left
   private survey() {
     this.spans.clear();
+    this.ore = ores(this.realm.region);
+    this.dug.clear();
+    for (const p of pits(this.realm.region) ?? []) this.dug.add(p.i);
     for (const b of bridges(this.realm.region) ?? []) this.spans.set(b.i, b);
   }
   private refresh(s: Sheet) {
@@ -155,7 +161,8 @@ export class Land {
         // where the trees are gone the ground lies open, brown with chips and dead boughs, and greens over as they come back
         const cut = felled && t === LAND.FOREST ? felled[this.ty(x, y) * G.w + this.tx(x, y)] : 0;
         const ramp = t === LAND.HILL || t === LAND.MOUNTAIN ? P.hill : t === LAND.FOREST ? (cut === 1 ? P.slash : cut === 2 && speck(x >> 1, y >> 1) < 0.45 ? P.plain : P.floor) : P.plain;
-        g.buf[q * pw + p] = tone(ramp, 0.12 + v * 0.76 + (sp > 0.95 ? 0.3 : sp < 0.05 ? -0.3 : 0), x, y);
+        const red = !!this.ore?.[this.ty(x, y) * G.w + this.tx(x, y)] && speck(x >> 1, y * 3) < 0.34 + v * 0.3; // the ground is rusty where there is ore in it
+        g.buf[q * pw + p] = tone(red ? ORE[season === 3 ? 1 : 0] : ramp, 0.12 + v * 0.76 + (sp > 0.95 ? 0.3 : sp < 0.05 ? -0.3 : 0), x, y);
       }
     }
     this.waters(g, season, x0, y0, x1, y1);
@@ -265,7 +272,7 @@ export class Land {
     for (let y = Math.max(0, b[1] - 1); y < Math.min(G.h, b[3] + 3); y++) for (let x = Math.max(0, b[0] - 3); x < Math.min(G.w, b[2] + 3); x++) {
       const i = y * G.w + x;
       const t = G.tiles[i];
-      if (near(x, y) || G.road[i]) continue;
+      if (near(x, y) || G.road[i] || this.dug.has(i)) continue;
       const h = (k: number) => hash2(i, k);
       const X = x * S;
       const Y = y * S;

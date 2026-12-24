@@ -3,7 +3,7 @@ import type { Building } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import { KINDS } from '../sim/works.ts';
 import { ink, inks, speck } from './pix.ts';
-import { cartsOf, openAir, stack } from './given.ts';
+import { bars, cartsOf, millOf, openAir, smithy, stack } from './given.ts';
 
 export const S = 16; // art pixels per tile
 
@@ -142,5 +142,5 @@ export function sight(b: Building, day: number): string {
   if (b.gone) return 'gone';
   const w = b.work;
   const site = w ? `${w.is}${stepOf(b)}h${heaps(b)}${w.wait > 8 ? 'z' : ''}>${w.to}` : '';
-  return `${b.made ?? ''}${b.closed ? 'c' : ''}w${wearOf(b)}${b.ruin ? `r${w ? 0 : ruinAge(b, day)}` : ''}${site}k${cartsAt(b)}${stack(b) ? `l${stack(b)}` : ''}${openAir(b) ? 'o' : ''}`;
+  return `${b.made ?? ''}${b.closed ? 'c' : ''}w${wearOf(b)}${b.ruin ? `r${w ? 0 : ruinAge(b, day)}` : ''}${site}k${cartsAt(b)}${stack(b) ? `l${stack(b)}` : ''}${openAir(b) ? 'o' : ''}${smithy(b) ? `i${bars(b)}` : millOf(b)}`;
 }

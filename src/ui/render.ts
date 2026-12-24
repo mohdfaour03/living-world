@@ -12,14 +12,17 @@ import { clothes, feet, kitOf, sprite, type Pose } from './folk.ts';
 import { Pix } from './pix.ts';
 import { POT, flames } from './camp.ts';
 import { begun, handsAt } from './now.ts';
-import { cold, fetching, logs, raising, seaWay } from './given.ts';
+import { cold, fetching, grinding, logs, millOf, raising, seaWay, smithy, teamOf, teamOut, turning } from './given.ts';
+import { grazing, posts, type Post } from './lively.ts';
+import { beast, ploughArt, team } from './beasts.ts';
+import { sack, sails, wheel } from './trades.ts';
 
 export type ColorMode = 'look' | 'activity' | 'mood' | 'creed' | 'faith' | 'wealth' | 'health' | 'age' | 'trait';
 
 // Categorical slots (dark-surface steps of the reference palette), assigned in fixed order.
 export const SLOTS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
 export const ACTIVITY_GROUPS: { name: string; color: string; kinds: string[] }[] = [
-  { name: 'Working', color: SLOTS[0], kinds: ['work', 'raise', 'wood'] },
+  { name: 'Working', color: SLOTS[0], kinds: ['work', 'raise', 'wood', 'grind'] },
   { name: 'Eating, shopping', color: SLOTS[1], kinds: ['eat', 'shop'] },
   { name: 'At home, relaxing', color: SLOTS[2], kinds: ['home', 'leisure'] },
   { name: 'School, play', color: SLOTS[3], kinds: ['school', 'play'] },
@@ -76,7 +79,11 @@ function cartArt(load: Load, dir: number, spin: number): HTMLCanvasElement {
   return cv;
 }
 /** Somebody to be drawn, and how. */
-interface Figure { x: number; y: number; p: Person; from: Simulation; dir?: number; pose?: Pose; kit?: string; cart?: HTMLCanvasElement }
+interface Figure { x: number; y: number; p: Person; from: Simulation; dir?: number; pose?: Pose; kit?: string; cart?: HTMLCanvasElement; team?: number }
+/** Something else that stands among them: an animal, a plough, a sack. `c`: its colour where there is no room for more than a dot. */
+interface Thing { cv: HTMLCanvasElement; ax: number; ay: number; c: string; big: boolean }
+let sackArt: HTMLCanvasElement | null = null;
+const SACK = () => { if (!sackArt) { const g = new Pix(8, 12); sack(g, 1, 9); sackArt = g.canvas(); } return sackArt; };
 
 /** A soft round light, stepped so that it belongs with the pixels. */
 function glowDisc(): HTMLCanvasElement {
@@ -187,6 +194,8 @@ export class Renderer {
   private at(p: Person, alpha: number): [number, number] {
     const job = this.jobOf(p);
     if (job) return [job.x / S, job.y / S];
+    const post = this.stir.at.get(p.id);
+    if (post) return [post.x / S, post.y / S];
     const seat = this.seats.get(p.id);
     if (seat && p.inside >= 0) return [seat[0] / S, seat[1] / S];
     const x = p.prx + (p.rx - p.prx) * alpha;
@@ -208,6 +217,7 @@ export class Renderer {
   private hands = new Map<number, number[]>(); // by site: who is working on it at this moment
   private seats = new Map<number, [number, number, number]>(); // by person: a place by the fire of their camp
   private callAt = -1;
+  private stir: ReturnType<typeof posts> = { at: new Map<number, Post>(), teams: [], sacks: [], sparks: [] };
   /** Who is to be seen at every site, worked out once for each step of the simulation. */
   private rollCall() {
     const sim = this.sim, camps = this.art!.camps;
@@ -289,7 +299,9 @@ export class Renderer {
     else if (p.group.length) p.group.slice(0, 14).forEach((q, i) => put(q, R.towns[p.from], i * 0.9 + (p.kind === 'settlers' && i ? 1.4 : 0), i || p.kind !== 'settlers' ? 'pack' : 'shafts', (i % 2) * 0.35, !i && p.kind === 'settlers' ? cartArt('cover', dir, spin) : undefined));
     else if (who.length) {
       const bare = p.kind === 'caravan' && TOOLS.carts && !p.cart; // no cart to be had: what they trade goes on their back
-      put(who[0].q, who[0].s, 0, bare ? 'pack' : 'shafts', 0, bare ? undefined : cartArt(p.food ? 'food' : p.goods ? 'goods' : '', dir, spin));
+      const n = teamOf(p);
+      put(who[0].q, who[0].s, 0, bare ? 'pack' : n ? 'goad' : 'shafts', 0, bare ? undefined : cartArt(p.food ? 'food' : p.goods ? 'goods' : '', dir, spin));
+      out[out.length - 1].team = n;
     }
   }
 
@@ -326,11 +338,11 @@ export class Renderer {
     return b === this.selectedBuilding && (!b.work || b.work.is === 'mend');
   }
   private hidden(p: Person): boolean {
-    if (p === this.selected || p.inside < 0) return false;
+    if (p === this.selected || p.inside < 0 || this.stir.at.has(p.id)) return false;
     const b = this.sim.world.buildings[p.inside];
     if (b.type === 'park' || b.type === 'plaza' || b.type === 'market') return false;
     if (this.siteOf(p) || this.seats.has(p.id) || (b.type === 'farm' && b.field && p.act.kind === 'work')) return false; // out in the open
-    return this.cam.zoom < ROOFS_OFF || (!!b.work && !this.lookIn(b));
+    return this.cam.zoom < ROOFS_OFF || (!!b.work && !this.lookIn(b)) || millOf(b) === 'wind';
   }
 
   /** How somebody at work holds themselves: a hoe in the field, a hammer on the scaffold, a plank on the way there. */
@@ -352,15 +364,18 @@ export class Renderer {
       return { dir: job.dir, pose: job.half ? 'up' : 'down', kit: { dig: 'spade', hew: 'axe', saw: 'saw', nail: 'hammer', lay: 'hammer', haul: '', lift: 'pole' }[job.job] };
     }
     if (p.inside < 0) return same;
+    if (grinding(p)) return p.inside === p.homeId ? { dir: 0, pose: (swing * 1.4) % 1 < 0.5 ? 'up' : 'down', kit: 'quern' } : same;
     const b = sim.world.buildings[p.inside], t = this.clock + hash2(p.key, 77) * 5, side = hash2(p.key, sim.day + 78) < 0.5 ? 2 : 3;
     if (b.type === 'farm' && b.field) {
       if (sim.season === 3) return same;
+      const bare = b.tools !== undefined && b.employees.indexOf(p.id) >= Math.floor(b.tools + 1e-6); // no iron tool to be had for them
       // now and then they straighten their back
       const rest = (t * 0.11) % 1 < 0.14;
-      return rest ? same : { dir: side, pose: (t * 0.8) % 1 < 0.5 ? 'up' : 'down', kit: sim.season === 2 ? 'scythe' : 'hoe' };
+      return rest ? same : { dir: side, pose: (t * 0.8) % 1 < 0.5 ? 'up' : 'down', kit: bare ? 'stick' : sim.season === 2 ? 'scythe' : 'hoe' };
     }
     const trade = b.type === 'workshop' ? b.name.split(' ').pop() : '';
-    if (trade === 'Smithy' || trade === 'Coopers') return { dir: side, pose: t % 1 < 0.5 ? 'up' : 'down', kit: 'hammer' };
+    if (millOf(b)) return same;
+    if (smithy(b) || trade === 'Smithy' || trade === 'Coopers') return { dir: side, pose: t % 1 < 0.5 ? 'up' : 'down', kit: 'hammer' };
     if (trade === 'Carpentry') return { dir: 0, pose: (t * 1.6) % 1 < 0.5 ? 'up' : 'down', kit: 'saw' };
     return same;
   }
@@ -419,6 +434,7 @@ export class Renderer {
     this.lastNow = now;
     const art = this.scene();
     this.rollCall();
+    this.stir = posts(sim, art.trades, art.pens, this.clock);
     const g = this.ctx;
     const z = this.cam.zoom;
     const u = z / S; // screen pixels per art pixel
@@ -459,7 +475,7 @@ export class Renderer {
     for (const b of W.buildings) {
       if (b.type === 'park' || b.type === 'plaza' || b.gone || b.ruin || b.work?.is === 'new' || !seen(b.x * S + 24, b.y * S + 24, 60)) continue;
       const empty = b.type === 'house' ? !b.residents.length : !!b.closed;
-      if (open && b.type !== 'market' && (this.lookIn(b) || (!b.work && b.occupants.some((id) => !(b.type === 'farm' && b.field && sim.people[id].act.kind === 'work'))))) {
+      if (open && b.type !== 'market' && millOf(b) !== 'wind' && (this.lookIn(b) || (!b.work && b.occupants.some((id) => !(b.type === 'farm' && b.field && sim.people[id].act.kind === 'work'))))) {
         const rk = `${b.id}/${b.residents.length}/${b.made ?? ''}${cold(b) ? 'c' : ''}`;
         let room = this.rooms.get(rk);
         if (!room) this.rooms.set(rk, (room = paintRoom(b)));
@@ -470,20 +486,56 @@ export class Renderer {
       }
     }
 
+    // --- sails and wheels, and the coals of a forge
+    for (const [id, t] of art.trades) {
+      const b = W.buildings[id];
+      if (t.fire && b.occupants.some((q) => sim.people[q].act.kind === 'work') && seen(t.fire[0], t.fire[1], 20) && !open) {
+        const k = Math.floor(now / 170), [x, y] = t.fire;
+        box(x - 3, y, 6, 1, '#e8602c'); box(x - 2 + (k % 3), y, 2, 1, '#ffd35c'); box(x - 2, y - 1, 4, 1, k % 2 ? '#f08a34' : '#c8452b'); box(x - 1 + (k % 2), y - 2, 2, 1, '#f08a34'); if (k % 3) box(x + (k % 2), y - 3, 1, 1, '#c8452b');
+        box(x - 5, y + 1, 10, 3, 'rgba(255,120,40,0.18)');
+      }
+      if (!t.hub || !seen(t.hub[0], t.hub[1], 30)) continue;
+      const going = turning(sim, b), q = Math.floor((going ? this.clock * 9 : 0) + hash2(id, 204) * 12), wind = millOf(b) === 'wind', cv = wind ? sails(q % 12, going) : wheel(q % 6, sim.season === 3 && !going);
+      g.drawImage(cv, ox + (t.hub[0] - (cv.width >> 1)) * u, oy + (t.hub[1] - (cv.height >> 1)) * u, cv.width * u, cv.height * u);
+      if (going && !wind) for (let k = 0; k < 7; k++) { const f = (this.clock * 1.6 + k / 7) % 1; box(Math.round(t.hub[0] - 12 + hash2(k, 205) * 24), Math.round(t.hub[1] + 11 - Math.sin(f * 3.1) * 5), 1, 1, 'rgba(226,242,246,0.85)'); }
+    }
+
     const pos = (p: Person): [number, number] => { const [x, y] = this.at(p, alpha); return [ox + x * z, oy + y * z]; };
     const sel = this.selected;
 
     // --- people, back to front
-    const crowd: [number, number, Figure][] = [];
+    const crowd: [number, number, Figure | Thing][] = [];
     for (const p of sim.living) {
       if (!p.alive || p.away || this.hidden(p)) continue;
       const [fx, fy] = pos(p);
       if (fx > -30 && fy > -10 && fx < this.cw + 30 && fy < this.ch + 50) crowd.push([fy, fx, { x: 0, y: 0, p, from: sim }]);
     }
     for (const f of this.travellers(alpha)) crowd.push([oy + f.y * z, ox + f.x * z, f]);
+    const stand = (x: number, y: number, cv: HTMLCanvasElement, ax: number, ay: number, c: string, big: boolean) => { if (seen(x, y, 40)) crowd.push([oy + y * u, ox + x * u, { cv, ax, ay, c, big }]); };
+    for (const t of this.stir.teams) {
+      const f = t.dir === 2 ? -1 : 1, stride = Math.floor(this.clock * 3);
+      box(Math.min(t.x, t.from), t.y - 1, Math.abs(t.x - t.from), 2, 'rgba(58,38,24,0.55)'); // the furrow behind them
+      stand(t.x, t.y, ploughArt(t.dir), t.dir === 2 ? 12 : 15, 14, '#80603a', false);
+      team(t.n, t.dir).forEach(([dx, dy], k) => { const cv = beast('ox', t.coat * 3 + k, t.dir, (stride + k) % 2 ? 'step' : 'stand', true); stand(t.x + f * (t.n > 2 ? 48 : 23) + dx, t.y + 2 + dy, cv, cv.width >> 1, cv.height - 2, '#7a4a30', true); });
+    }
+    for (const [x, y] of this.stir.sacks) stand(x, y, SACK(), 1, 10, '#c2ae88', false);
+    for (const [id, pen] of art.pens) {
+      if (!seen(pen.x * S + pen.w * 8, pen.y * S + pen.h * 8, pen.fence ? 60 : 400)) continue;
+      const away = this.stir.teams.find((t) => t.coat === id)?.n ?? 0; // those out with a merchant's cart the rules have taken off already
+      for (const a of grazing(sim, W.buildings[id], pen, sim.tick + alpha, away)) stand(a.x, a.y, a.cv, a.cv.width >> 1, a.cv.height - 2, a.pale ? '#efe7d8' : '#7a4a30', !a.small);
+    }
     crowd.sort((a, b) => a[0] - b[0]);
     const beat = Math.floor(now / 160);
+    const parked = new Set<number>();
     for (const [fy, fx, f] of crowd) {
+      if ('cv' in f) {
+        if (u < 1) { const d = z < 8 ? 1 : f.big ? 2 : 1; g.fillStyle = 'rgba(24,16,20,0.75)'; g.fillRect(Math.round(fx) - d * 2, Math.round(fy) - d * 2, d * 4 + 1, d * 2 + 1); g.fillStyle = f.c; g.fillRect(Math.round(fx) - d * 2 + 1, Math.round(fy) - d * 2, d * 4 - 1, d + 1); continue; }
+        const X = Math.round(fx / u) * u, Y = Math.round(fy / u) * u, w = f.cv.width;
+        g.fillStyle = 'rgba(16,14,34,0.28)';
+        g.fillRect(X - (f.ax - 3) * u, Y - u, (w - 5) * u, 2 * u);
+        g.drawImage(f.cv, X - f.ax * u, Y - f.ay * u, w * u, f.cv.height * u);
+        continue;
+      }
       const p = f.p;
       const color = f.from === sim ? this.colorOf(p) : clothes(f.from, p);
       if (u < 1) {
@@ -517,10 +569,13 @@ export class Renderer {
         const s = (beat + p.id) % 4;
         pose = asleep ? 'lie' : walking && s % 2 ? (s === 1 ? 'step1' : 'step2') : 'stand';
         kit = asleep ? '' : kitOf(sim, p);
-        if (this.seats.has(p.id)) { dir = this.seats.get(p.id)![2]; pose = 'sit'; }
-        else if (p.act.kind === 'work' || raising(p) || fetching(p) || this.siteOf(p)) ({ dir, pose, kit } = this.labour(p, walking && !fetching(p), dir, pose, kit));
+        const post = this.stir.at.get(p.id);
+        if (post) ({ dir, pose, kit } = post);
+        else if (this.seats.has(p.id)) { dir = this.seats.get(p.id)![2]; pose = 'sit'; }
+        else if (p.act.kind === 'work' || raising(p) || fetching(p) || (grinding(p) && !walking) || this.siteOf(p)) ({ dir, pose, kit } = this.labour(p, walking && !fetching(p), dir, pose, kit));
         const haul = fetching(p);
-        if (haul?.cart) f.cart = cartArt(haul.load ? 'logs' : '', dir, walking ? beat & 1 : 0);
+        const spot = haul?.cart && !walking ? Math.floor(p.ry) * 4096 + Math.floor(p.rx) : -1; // a cart counts for each who loads it, but one stands there for all who cut in the same place
+        if (haul?.cart && !parked.has(spot)) { f.cart = cartArt(haul.load ? 'logs' : '', dir, walking ? beat & 1 : 0); f.team = teamOut(sim); if (f.team && walking) kit = 'goad'; if (spot >= 0) parked.add(spot); }
         still = pose === 'stand';
       }
       const cv = sprite(p, f.from.age(p), color, dir!, pose, kit!);
@@ -536,10 +591,20 @@ export class Renderer {
         g.fillRect(X - 4 * u, Y - u, 9 * u, 2 * u);
         g.fillRect(X - 3 * u, Y - 2 * u, 7 * u, 4 * u);
       }
-      if (f.cart && dir !== 1) pull();
+      if (f.cart && (dir !== 1 || f.team)) pull();
+      if (f.cart && f.team) { // the oxen go where a man would pull, and he walks beside them
+        const stride = Math.floor(now / 260);
+        team(f.team, dir!).forEach(([dx, dy], k) => { const cv = beast('ox', p.key + k, dir!, (stride + k) % 2 ? 'step' : 'stand', true); g.drawImage(cv, X + (dx - (cv.width >> 1) + (dir === 2 ? -7 : dir === 3 ? 7 : 0)) * u, Y + (dy - cv.height + 2) * u, cv.width * u, cv.height * u); });
+      }
+      const side = f.cart && f.team ? (dir! < 2 ? [15, 0] : [0, 6]) : [0, 0];
       const idle = still && (beat + p.id * 3) % 14 < 1 ? 1 : 0; // a small shift of weight now and then
-      g.drawImage(cv, X - ax * u, Y - (ay - idle) * u, cv.width * u, cv.height * u);
-      if (f.cart && dir === 1) pull();
+      g.drawImage(cv, X - (ax - side[0]) * u, Y - (ay - idle - side[1]) * u, cv.width * u, cv.height * u);
+      if (f.cart && dir === 1 && !f.team) pull();
+    }
+    // what flies off the iron at every blow
+    if (u >= 1) for (const [x, y, t] of this.stir.sparks) for (let k = 0; k < 9; k++) {
+      const a = -0.3 - hash2(k + 1, 206) * 2.6, far = 3 + hash2(k + 1, 207) * 11;
+      box(Math.round(x + Math.cos(a) * far * t), Math.round(y + Math.sin(a) * far * t + t * t * 9), 1, 1, t < 0.35 ? '#fff3c0' : t < 0.7 ? '#ffd35c' : '#f08a34');
     }
 
     // --- the fires of those who camp on their plot: flames while anybody is up, embers while they sleep
@@ -628,6 +693,7 @@ export class Renderer {
       const lights: [number, number, number, number][] = [];
       for (const [x, y] of art.lamps) if (seen(x, y, 60)) lights.push([x, y - 12, 46, 0.95 + Math.sin(now / 240 + x) * 0.03]);
       for (const [x, y, up] of fires) lights.push([x, y - 3, up ? 42 + Math.sin(now / 130 + x) * 1.5 : 16, up ? 1 : 0.7]);
+      for (const [id, t] of art.trades) if (t.fire && awake.has(id) && seen(t.fire[0], t.fire[1], 60)) lights.push([t.fire[0] + 3, t.fire[1] + 4, 34 + Math.sin(now / 110) * 2, 1]);
       for (const b of W.buildings) {
         const wins = art.windows.get(b.id);
         if (!wins || !awake.has(b.id) || !seen(b.x * S + 24, b.y * S + 24, 70)) continue;

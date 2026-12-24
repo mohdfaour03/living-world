@@ -9,8 +9,9 @@ import { platformName } from '../sim/polity.ts';
 import { CREED_CAUSE, esc, fmtDay } from '../sim/text.ts';
 import { townLink, warName } from '../sim/annals.ts';
 import { townColor } from './worldmap.ts';
-import { seaWay } from './given.ts';
+import { seaWay, teamOf, tieOf } from './given.ts';
 import { gearHTML, landHTML, roadsHTML, woodHTML } from './yard.ts';
+import { oreHTML, townStockHTML } from './stock.ts';
 
 const dot = (c: string) => `<i class="dot" style="background:${c}"></i>`;
 const plink = (R: Realm, w: number, id: number) => {
@@ -59,7 +60,7 @@ export function overviewHTML(R: Realm): string {
     : '<div class="facts dim">The island is at peace.</div>';
   const past = R.wars.filter((w) => w.end >= 0).slice(-4).reverse();
   if (past.length) h += `<div class="facts dim">Past: ${past.map((w) => `${esc(warName(R, w))} (${esc(w.outcome)})`).join('; ')}.</div>`;
-  h += landHTML(R);
+  h += landHTML(R) + oreHTML(R);
   h += `<h3>Creeds</h3>${creedList(R)}`;
   const t = R.totals;
   h += `<h3>Since the record began</h3><div class="facts">${t.caravans} caravans sent, ${t.robbed} robbed · ${t.moved} people moved between towns · ${t.wars} wars, ${t.warDead} killed in them · ${t.quarrels} quarrels between towns, ${t.settled} paid off, ${t.revenge} avenged${t.feudDead ? ` with ${t.feudDead} killed` : ''} · ${t.exiled} driven out by law · ${t.founded} town${t.founded === 1 ? '' : 's'} founded, ${t.ruined} abandoned</div>`;
@@ -93,7 +94,7 @@ export function townHTML(R: Realm, i: number): string {
   h += `<div class="grid4"><div><b>${s.pop}</b><span>people</span></div><div><b>${Math.round(last.mood * 100)}</b><span>mood</span></div><div><b>${Math.round(s.faith * 100)}</b><span>faith in town</span></div><div><b>${Math.round(s.employed * 100)}%</b><span>in work</span></div>`;
   h += `<div><b>${s.price.toFixed(2)}c</b><span>bread</span></div><div><b>${s.goods.toFixed(1)}c</b><span>goods</span></div><div><b>${Math.round(last.wealth)}c</b><span>avg savings</span></div><div><b>${Math.round(t.treasury)}c</b><span>treasury</span></div></div>`;
   h += `<div class="facts">Soil is ${good((site.land - 0.42) / 0.48)}${t.soil < 0.86 ? ', and <span class="bad">worn out by hard use</span>' : t.soil < 0.94 ? ', and getting tired' : t.soil > 1.03 ? ', and well rested' : ''}; ore, clay and timber are ${good((site.craft - 0.18) / 0.44)}. ${t.weather < 0.72 ? '<span class="bad">This is a bad year for the crops.</span>' : t.weather < 0.9 ? 'This is a thin year for the crops.' : t.weather > 1.3 ? 'This is a bumper year for the crops.' : 'This is an ordinary year for the crops.'}</div>`;
-  h += `<h3>Its roofs</h3>${roofsHTML(t)}${woodHTML(t)}${gearHTML(t)}${roadsHTML(R, i)}`;
+  h += `<h3>Its roofs</h3>${roofsHTML(t)}${woodHTML(t)}${gearHTML(t)}${townStockHTML(t)}${roadsHTML(R, i)}`;
   const arts = ARTS.filter((_, k) => (t.known >> k) & 1);
   h += `<h3>What they know how to do</h3><div class="facts">${arts.length ? arts.map((a) => esc(a.name)).join(' · ') : 'Only the old ways.'}</div>`;
   if (t.outbreak) h += `<div class="facts bad">${esc(t.outbreak.name)} is going round: ${t.outbreak.cases} cases so far.</div>`;
@@ -107,7 +108,7 @@ export function townHTML(R: Realm, i: number): string {
   h += '<h3>Neighbours</h3><div class="ties">';
   const sore: string[] = [];
   for (const j of R.live().filter((k) => k !== i).sort((a, b) => R.route(i, a).days - R.route(i, b).days)) {
-    const tie = R.tie(i, j);
+    const tie = tieOf(R, i, j);
     const war = R.warBetween(i, j);
     const w = Math.round(Math.abs(tie.v) / 2);
     const old = R.remembers(i, j);
@@ -124,10 +125,11 @@ export function townHTML(R: Realm, i: number): string {
 export function partyLabel(R: Realm, p: Party): string {
   const to = p.kind === 'settlers' ? 'an empty valley' : R.towns[p.to]?.townName ?? 'the frontier';
   const from = R.towns[p.from].townName;
-  const cargo = p.food ? `${Math.round(p.food)} food` : p.goods ? `${Math.round(p.goods)} goods` : '';
+  const bars = (p as Party & { iron?: number }).iron, load = p.food ? `${Math.round(p.food)} food` : p.goods ? `${Math.round(p.goods)} goods` : '';
+  const cargo = bars ? `${load ? `${load} and ` : ''}${Math.round(bars)} kg of iron` : load;
   const lead = p.people[0] ? R.towns[p.people[0].w].people[p.people[0].id] : p.group[0];
   const name = lead ? `${esc(lead.first)} ${esc(lead.last)}` : '';
-  const by = seaWay(p) ? ' by boat' : '';
+  const n = teamOf(p), by = seaWay(p) ? ' by boat' : n ? ` with ${n === 1 ? 'an ox' : `${n} oxen`}` : '';
   switch (p.kind) {
     case 'caravan': return p.back ? `<b>${name}</b>, trader<br><span class="dim">going home to ${esc(to)}${by}</span>` : `<b>${name}</b>, trader<br><span class="dim">${cargo}, ${esc(from)} to ${esc(to)}${by}</span>`;
     case 'aid': return `<b>Relief from ${esc(from)}</b><br><span class="dim">${cargo} for ${esc(to)}${by}</span>`;
