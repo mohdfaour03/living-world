@@ -16,6 +16,7 @@ import { FORCE, SHARE } from './culture.ts';
 import { chop, errand, setOut } from './woods.ts';
 import { bread, grist, milling, millwork, shoulder, unload } from './mills.ts';
 import { mow, teamed } from './herds.ts';
+import { LORE, lived, onward } from './deeds.ts';
 
 // ------------------------------------------------------------------ being somewhere
 function placeInside(p: Person, b: Building) {
@@ -49,7 +50,7 @@ export function leaveBuilding(sim: Simulation, p: Person) {
 }
 
 /** Closest building of a kind; with `stocked`, an empty-shelved one counts as very far away. */
-function nearest(sim: Simulation, p: Person, type: BType, stocked = false): Building | null {
+export function nearest(sim: Simulation, p: Person, type: BType, stocked = false): Building | null {
   let best: Building | null = null;
   let bd = 1e9;
   for (const b of sim.world.byType[type]) {
@@ -89,6 +90,13 @@ export function updatePerson(sim: Simulation, p: Person) {
   if (p.away) return; // on the road: the realm looks after them until they are home
   p.prx = p.rx;
   p.pry = p.ry;
+  if (LORE.watch || LORE.choose) return lived(sim, p); // the same two steps, with a note of what the body used up and what their hands did (deeds.ts)
+  runDown(sim, p);
+  carryOn(sim, p);
+}
+
+/** What ten minutes take out of a body, whatever it is doing. */
+export function runDown(sim: Simulation, p: Person) {
   const a = p.act;
   const asleep = a.kind === 'sleep' && a.arrived;
   p.hunger -= (asleep ? 0.0045 : 0.0072) * p.mods.appetite * (1 + (p.nurse ?? 0));
@@ -103,6 +111,14 @@ export function updatePerson(sim: Simulation, p: Person) {
     p.fun -= 0.004;
     if (p.fun < 0) p.fun = 0;
   }
+}
+
+/** Whoever chooses by what they have learned goes on from deeds.ts, everybody else from decide(). */
+const next = (sim: Simulation, p: Person) => (LORE.watch || LORE.choose ? onward(sim, p) : decide(sim, p));
+
+/** Their mood, ten minutes of what they are at, and when that is over, what next. */
+export function carryOn(sim: Simulation, p: Person) {
+  const a = p.act;
   if ((sim.tick + p.id) % 6 === 0) {
     const bad = p.moodMod < 0 ? p.moodMod * (0.7 + p.t.neuro * 0.6) : p.moodMod;
     // Best on waking, worst towards midnight (Bu, Bone & Fancourt 2025): partly the body clock, mostly the day's tiredness
@@ -116,7 +132,7 @@ export function updatePerson(sim: Simulation, p: Person) {
       0.03 + 0.06 * Math.min(1, p.money / 60) + bad - p.ache - idle - (p.drinker ? 0.05 : 0) + (a.arrived ? joy(PLEASURE[a.kind] ?? 0, p.energy) : -0.03);
     p.mood = clamp(p.mood + (target - p.mood) * (a.arrived && a.kind === 'sleep' ? 0.1 : 0.22), 0, 1);
   }
-  if (a.kind === 'wood') return void (chop(sim, p) && decide(sim, p));
+  if (a.kind === 'wood') return void (chop(sim, p) && next(sim, p));
   if (!a.arrived) {
     move(sim, p);
     if (!a.arrived) return;
@@ -124,7 +140,7 @@ export function updatePerson(sim: Simulation, p: Person) {
   during(sim, p);
   if (sim.tick >= a.until) {
     finish(sim, p);
-    decide(sim, p);
+    next(sim, p);
   }
 }
 
@@ -177,7 +193,7 @@ function move(sim: Simulation, p: Person) {
   }
 }
 
-function begin(sim: Simulation, p: Person, kind: ActKind, dest: Building, dur: number, withId = -1) {
+export function begin(sim: Simulation, p: Person, kind: ActKind, dest: Building, dur: number, withId = -1) {
   const a = p.act;
   a.kind = kind;
   a.dest = dest.id;
@@ -277,7 +293,7 @@ function onArrive(sim: Simulation, p: Person, b: Building) {
 }
 
 /** Whose bag they eat from. A family without a roof shares what it carries: a child eats from its parents' bags, man and wife from each other's. */
-function bagOf(sim: Simulation, p: Person): Person {
+export function bagOf(sim: Simulation, p: Person): Person {
   if (WORKS.need && p.homeId < 0 && p.pack < 1) for (const id of sim.age(p) < 16 ? p.parents : p.married ? [p.partnerId] : []) {
     const q = sim.people[id];
     if (q && q.alive && !q.away && q.homeId < 0 && q.pack >= 1) return q;
@@ -286,7 +302,7 @@ function bagOf(sim: Simulation, p: Person): Person {
 }
 
 /** What there is to eat at home and for how many. Without a roof that is the bags of man and wife, for them and their children. */
-function larder(sim: Simulation, p: Person, home: Building | null): { food: number; size: number } {
+export function larder(sim: Simulation, p: Person, home: Building | null): { food: number; size: number } {
   if (home) return { food: home.food + (home.atMill ?? 0), size: home.residents.length };
   let food = p.pack, size = 1;
   if (WORKS.need) {
@@ -347,11 +363,23 @@ function eatHere(sim: Simulation, p: Person, b: Building) {
   p.act.until = sim.tick;
 }
 
+/** How many loaves they take from this shelf: up to five meals a head at home, no more than lie there, and what four fifths of the purse buys. */
+const loaves = (sim: Simulation, p: Person, b: Building, home: Building | null, have: number, size: number) =>
+  Math.max(0, Math.min(Math.ceil(size * 5 - have), Math.floor(b.stockFood), Math.floor((purse(sim, p, home) * 0.8) / b.priceFood)));
+/** Whether they take something for the house as well, with so many coins in hand. */
+const fancies = (sim: Simulation, p: Person, b: Building, size: number, money: number) =>
+  b.stockGoods >= 1 && sim.age(p) >= 16 && ((p.comfort < 0.65 && money - b.priceGoods > 25 + size * 6) || (p.comfort < 0.95 && money > 250 + b.priceGoods));
+/** Whether a walk to this shelf would bring anything home, by the amounts shopAt buys. deeds.ts asks before anybody sets out. */
+export function wouldBuy(sim: Simulation, p: Person, b: Building): boolean {
+  const home = sim.home(p), { food: have, size } = larder(sim, p, home);
+  return loaves(sim, p, b, home, have, size) > 0 || fancies(sim, p, b, size, p.money);
+}
+
 function shopAt(sim: Simulation, p: Person, b: Building) {
   const home = sim.home(p);
   const { food: have, size } = larder(sim, p, home);
   const price = b.priceFood;
-  const q = Math.max(0, Math.min(Math.ceil(size * 5 - have), Math.floor(b.stockFood), Math.floor((purse(sim, p, home) * 0.8) / price)));
+  const q = loaves(sim, p, b, home, have, size);
   if (q > 0) {
     const cost = q * price;
     payFor(sim, p, home, cost);
@@ -372,7 +400,7 @@ function shopAt(sim: Simulation, p: Person, b: Building) {
     }
   }
   const gp = b.priceGoods;
-  if (b.stockGoods >= 1 && sim.age(p) >= 16 && ((p.comfort < 0.65 && p.money - gp > 25 + size * 6) || (p.comfort < 0.95 && p.money > 250 + gp))) {
+  if (fancies(sim, p, b, size, p.money)) {
     p.money -= gp;
     b.cash += gp * 0.25;
     sim.craftFund += gp * 0.65;
@@ -526,7 +554,7 @@ function during(sim: Simulation, p: Person) {
 }
 
 /** Before charity or crime there are friends. It works while they have something to spare, and wears on them a little. */
-function leanOn(sim: Simulation, p: Person, need: number): boolean {
+export function leanOn(sim: Simulation, p: Person, need: number): boolean {
   for (const [id, rl] of p.rels) {
     if (rl.aff < 0.45) continue;
     const o = sim.people[id];
@@ -579,7 +607,7 @@ function finish(sim: Simulation, p: Person) {
       sim.totals.thefts++;
       p.crimes++;
       const witnesses = b.occupants.length - 1;
-      if (r.chance(clamp(0.2 + witnesses * 0.04, 0.2, 0.6))) {
+      if (r.chance(LORE.catch * clamp(0.2 + witnesses * 0.04, 0.2, 0.6))) {
         const fine = Math.min(p.money, 8);
         p.money -= fine;
         sim.treasury += fine;
@@ -645,14 +673,15 @@ function finish(sim: Simulation, p: Person) {
   }
 }
 
-function pickFriend(sim: Simulation, p: Person): Person | null {
+/** A friend who is at home and awake, any of them as likely as another. The dice are the town's, or those of the heads (deeds.ts). */
+export function pickFriend(sim: Simulation, p: Person, dice: { next(): number } = sim.rng): Person | null {
   let pick: Person | null = null;
   let seen = 0;
   for (const [oid, rl] of p.rels) {
     if (!rl.friend) continue;
     const o = sim.people[oid];
     if (!o.alive || o.homeId < 0 || o.inside !== o.homeId || o.act.kind === 'sleep') continue;
-    if (sim.rng.next() < 1 / ++seen) pick = o;
+    if (dice.next() < 1 / ++seen) pick = o;
   }
   return pick;
 }

@@ -2,6 +2,7 @@
 // With everything off the world is the one it was before any of them, byte for byte. A new set of rules has to be added here.
 import { BOATS } from './boats.ts';
 import { CARE } from './care.ts';
+import { LORE } from './deeds.ts';
 import { HERDS } from './herds.ts';
 import { HOME } from './home.ts';
 import { MENDED } from './mended.ts';
@@ -12,7 +13,7 @@ import { WAYS } from './ways.ts';
 import { WOODS } from './woods.ts';
 import { WORKS } from './works.ts';
 
-export const RULES: Record<string, Record<string, boolean | number>> = { CARE, WORKS, TOOLS, HOME, WOODS, WAYS, BOATS, MENDED, IRON, MILLS, HERDS };
+export const RULES: Record<string, Record<string, boolean | number>> = { CARE, WORKS, TOOLS, HOME, WOODS, WAYS, BOATS, MENDED, IRON, MILLS, HERDS, LORE };
 /**
  * Written and tested, and held back from the world people play: with these three on, 160 worlds had 22% more deaths and 74% more hungry
  * days than without them (docs/status.md, 24 December 2026). Tests and trials still run them. The page switches them off unless its

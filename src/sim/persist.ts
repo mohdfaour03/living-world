@@ -11,6 +11,8 @@ import type { Building, Person, Rel } from './types.ts';
 import { oldHerds } from './herds.ts';
 import { oldWoods, survey } from './woods.ts';
 import { oldHouses, standing } from './works.ts';
+import { kept, restore } from './deeds.ts';
+import { read } from './lore.ts';
 
 const FORMAT = 7;
 const JOURNAL = 60; // entries of each living person's daily journal worth keeping
@@ -75,6 +77,7 @@ function packTown(sim: Simulation) {
     people: sim.people.map((p) => ({ ...p, rels: [...p.rels], journal: p.alive ? p.journal.slice(-JOURNAL) : [] })),
     living: sim.living.map((p) => p.id),
     businesses: sim.businesses.map((b) => b.id),
+    lore: kept(sim), // the dice of the heads here and the notes of what people are at; left out while no switch of deeds.ts was ever on
   };
 }
 
@@ -111,7 +114,7 @@ export function saveRealm(R: Realm): string {
 /** What newPerson writes last and leaves empty goes to the same place again, so that a loaded world is as fast as before and is saved in the same order. */
 const inPlace = <T extends object>(x: T): T => { const { turn, blooms, beasts, lived, caught, ...p } = x as T & Partial<Person>; return { ...p, turn, blooms, beasts, lived, caught } as unknown as T; };
 /** What people have been given since older worlds were saved. */
-const sinceThen = <T extends { key?: number; id: number; birthDay: number; wear?: number; close?: number; ache?: number; early?: number; drink?: number; arts?: number; nurse?: number }>(p: T) => inPlace({ ...p, key: p.key ?? Math.abs(p.birthDay) * 7919 + p.id + 1, wear: p.wear ?? 0.15, close: p.close ?? 3, ache: p.ache ?? 0, early: p.early ?? 0, drink: p.drink ?? 0, arts: p.arts ?? 0x0707, nurse: p.nurse ?? 0 });
+const sinceThen = <T extends { key?: number; id: number; birthDay: number; wear?: number; close?: number; ache?: number; early?: number; drink?: number; arts?: number; nurse?: number; head?: Person['head'] }>(p: T) => inPlace({ ...p, key: p.key ?? Math.abs(p.birthDay) * 7919 + p.id + 1, wear: p.wear ?? 0.15, close: p.close ?? 3, ache: p.ache ?? 0, early: p.early ?? 0, drink: p.drink ?? 0, arts: p.arts ?? 0x0707, nurse: p.nurse ?? 0, ...(p.head && { head: read(p.head) }) }); // a head comes back as plain lists and is made a head again, for people in town and on the road alike
 
 export function loadRealm(json: string): Realm {
   let d: any;
@@ -224,5 +227,6 @@ function unpackTown(sim: Simulation, d: any) {
   if (d.world.felled) Object.assign(w, { piece: d.world.piece, standing: d.world.standing, far: d.world.far, taken: d.world.taken });
   else oldWoods(sim, false); // and before anybody felled a tree: the woods of a town that always had
   sim.beast = d.beast;
+  restore(sim, d.lore);
   if (!sim.beast) oldHerds(sim, false); // and before there were animals: the herd of an old village
 }
