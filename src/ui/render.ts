@@ -11,6 +11,7 @@ import { cart, cartEnd, type Spot } from './sites.ts';
 import { clothes, feet, kitOf, sprite, type Pose } from './folk.ts';
 import { Pix } from './pix.ts';
 import { POT, flames } from './camp.ts';
+import { handsAt } from './now.ts';
 
 export type ColorMode = 'look' | 'activity' | 'mood' | 'creed' | 'faith' | 'wealth' | 'health' | 'age' | 'trait';
 
@@ -213,17 +214,10 @@ export class Renderer {
     this.callAt = sim.tick;
     this.hands.clear();
     this.seats.clear();
-    const light = sim.hour > 6.5 && sim.hour < 19.5;
     for (const b of sim.world.buildings) {
       const w = b.work;
       if (!w || !b.occupants.length) continue;
-      let at = b.occupants.filter((id) => w.crew.includes(id) && sim.people[id].act.kind === 'work');
-      // A family building for itself: the simulation counts a day's work for everyone over 14 whom nobody employs today, and
-      // does not say at what hour. Here it is whenever they are about the place in daylight and not eating.
-      if (w.own && w.go && light) at = b.occupants.filter((id) => {
-        const p = sim.people[id], age = sim.age(p);
-        return age >= 14 && age <= 68 && !p.sick && !(p.jobId >= 0 && (sim.day + p.id) % 6) && (p.act.kind === 'home' || p.act.kind === 'leisure');
-      });
+      const at = handsAt(sim, b);
       if (at.length) this.hands.set(b.id, at);
       const camp = camps.get(b.id);
       if (!camp) continue;

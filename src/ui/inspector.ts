@@ -4,7 +4,7 @@ import { clothes, kitOf, sprite } from './folk.ts';
 import { ARTS } from '../sim/arts.ts';
 import { isPublic, type Simulation } from '../sim/sim.ts';
 import { DAYS_PER_YEAR, MOD_KEYS, TICKS_PER_DAY, type Building, type Entry, type Person } from '../sim/types.ts';
-import { activity, coins, describe, esc, fmtDay, fmtTime, memoryText, occupation, thought } from '../sim/text.ts';
+import { coins, describe, esc, fmtDay, fmtTime, memoryText, occupation, thought } from '../sim/text.ts';
 import { owl } from '../sim/mind.ts';
 import { GOAL_TEXT } from '../sim/psyche.ts';
 import { findNews, leaning, townMedian } from '../sim/polity.ts';
@@ -12,6 +12,7 @@ import { newsPhrase } from '../sim/text.ts';
 import { teachings, titheText } from '../sim/creed.ts';
 import { AXIS_NAME, HABIT_NAME, soft } from '../sim/culture.ts';
 import { rulerTitle } from '../sim/law.ts';
+import { doing, idleFor } from './now.ts';
 
 /** One row per value: which way someone leans, and how far. */
 export function valuesHTML(v: number[]): string {
@@ -85,7 +86,7 @@ export function personHTML(sim: Simulation, p: Person, following: boolean): stri
       tenure = `Lives at ${blink(home)}` + (lord && lord.id === p.id ? ', which they own' : lord && lord.homeId === home.id ? '' : lord ? `, rented from ${plink(sim, lord.id)}` : ', rented from the town');
     }
     h += `<div class="sub">${tenure}</div></div>`;
-    h += `<div class="now"><div class="doing">${esc(activity(sim, p))}</div><blockquote>${esc(thought(sim, p))}</blockquote></div>`;
+    h += `<div class="now"><div class="doing">${esc(doing(sim, p))}</div><blockquote>${esc(thought(sim, p))}</blockquote></div>`;
     h += `<div class="actions"><button data-act="follow" class="${following ? 'on' : ''}">${following ? 'Following' : 'Follow'}</button>`;
     h += `<button data-act="gift">Gift 100c</button><button data-act="sicken">Make ill</button><button data-act="heal">Heal</button></div>`;
     h += '<h3>State</h3><div class="bars">';
@@ -235,11 +236,13 @@ function siteHTML(sim: Simulation, b: Building): string {
   if (w.is === 'again') h += ` It will be ${KINDS[w.to]?.name ?? 'better than it was'}.`;
   h += '</div>';
   const shop = w.by >= 0 ? sim.world.buildings[w.by] : null;
-  if (!shop) h += '<div class="facts"><span class="bad">No builders yet.</span> Every workshop that knows how has its hands full, or there is none.</div>';
+  const crew = w.crew.filter((id) => sim.people[id]);
+  const still = `${w.wait > 1 ? `, for ${w.wait} days now` : ''}.</div>`;
+  if (w.own) h += `<div class="facts">The family is building it with its own hands, on the days nobody employs them.${w.go ? '' : ` <span class="bad">Nobody could today</span>${still}`}`;
+  else if (!shop && !crew.length) h += '<div class="facts"><span class="bad">No builders yet.</span> Every workshop that knows how has its hands full, or there is none.</div>';
   else {
-    const crew = w.crew.filter((id) => sim.people[id]);
-    h += `<div class="facts">${blink(shop)} has taken it on${crew.length ? `. At work here: ${crew.map((id) => plink(sim, id)).join(', ')}` : ''}.</div>`;
-    if (!w.go) h += `<div class="facts"><span class="bad">Nothing is happening today:</span> ${!crew.length ? 'nobody can be spared from the workshop' : w.come < Math.min(w.goods, w.goods * (part + 0.1)) - 1e-6 ? 'waiting for timber, nails and the rest to be made and carted here' : 'the money has run out'}${w.wait > 1 ? `, for ${w.wait} days now` : ''}.</div>`;
+    h += `<div class="facts">${shop ? `${blink(shop)} has taken it on` : 'Those who work here are doing it themselves'}${crew.length ? `. At work: ${crew.map((id) => plink(sim, id)).join(', ')}` : ''}.</div>`;
+    if (!w.go) h += `<div class="facts"><span class="bad">Nothing is happening today:</span> ${idleFor(b)}${still}`;
   }
   return h;
 }
@@ -253,20 +256,21 @@ export function roofs(sim: Simulation) {
     else if (b.ruin) n.ruins++;
     else {
       if (b.work) n.mending++;
+      else if ((b.wear ?? 0) > 0.55) n.poor++;
       if (b.type !== 'house') continue;
       n.homes++;
       if (!b.residents.length) n.empty++;
-      if ((b.wear ?? 0) > 0.55) n.poor++;
       if (b.made !== undefined && b.made < 3) n.kinds[b.made]++;
     }
   }
   return n;
 }
-export function roofsHTML(sim: Simulation): string {
+/** `kinds`: say how the houses are built, where no picture says it. */
+export function roofsHTML(sim: Simulation, kinds = true): string {
   const n = roofs(sim);
-  let h = `<div class="grid4"><div><b>${n.homes}</b><span>houses</span></div><div><b>${n.empty}</b><span>empty</span></div><div><b>${n.sites}</b><span>being built</span></div><div><b>${n.ruins}</b><span>in ruins</span></div></div>`;
+  let h = `<div class="grid4"><div><b>${n.homes}</b><span>houses</span></div><div><b>${n.empty}</b><span>empty</span></div><div><b>${n.sites}</b><span>going up</span></div><div><b>${n.ruins}</b><span>in ruins</span></div></div>`;
   const say: string[] = [];
-  if (n.kinds[0] + n.kinds[1] + n.kinds[2]) say.push([`${n.kinds[0]} of thatch and daub`, `${n.kinds[1]} framed on stone`, `${n.kinds[2]} of brick`].filter((_, k) => n.kinds[k]).join(', '));
+  if (kinds && n.kinds[0] + n.kinds[1] + n.kinds[2]) say.push([`${n.kinds[0]} of thatch and daub`, `${n.kinds[1]} framed on stone`, `${n.kinds[2]} of brick`].filter((_, k) => n.kinds[k]).join(', '));
   if (n.poor) say.push(`<span class="bad">${n.poor} let${n.poor === 1 ? 's' : ''} in the rain</span>`);
   if (n.mending) say.push(`${n.mending} being mended`);
   return h + (say.length ? `<div class="facts">${say.join(' · ')}</div>` : '');
@@ -334,8 +338,8 @@ export function buildingHTML(sim: Simulation, b: Building): string {
   };
   if (b.type !== 'house' && !b.gone && b.slots) h += `<div class="facts">Owned by ${b.ownerId >= 0 ? plink(sim, b.ownerId) : isPublic(b) ? 'the town' : 'nobody at present'}.</div>`;
   if (b.type === 'townhall') h += `<h3>The town's roofs</h3>${roofsHTML(sim)}`;
-  h += list('Lives here', b.residents, (p) => `${Math.floor(sim.age(p))} · ${occupation(sim, p)}`);
+  h += list(b.work?.is === 'new' ? 'Camping here until it is up' : 'Lives here', b.residents, (p) => `${Math.floor(sim.age(p))} · ${occupation(sim, p)}`);
   h += list('Works here', b.employees, (p) => `${p.owner ? 'owner · ' : ''}skill ${Math.round(p.skill * 100)}`);
-  h += list(b.work?.go ? 'Here right now' : 'Inside right now', b.occupants, (p) => activity(sim, p).split(' at ')[0]);
+  h += list(b.work?.go ? 'Here right now' : 'Inside right now', b.occupants, (p) => doing(sim, p).split(' at ')[0]);
   return h;
 }

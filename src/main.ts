@@ -1,10 +1,11 @@
 import './style.css';
 import { Simulation } from './sim/sim.ts';
 import { MOD_KEYS, SEASONS, TICKS_PER_DAY, type ModKey, type Person } from './sim/types.ts';
-import { activity, describeChronicle, esc, fmtDay, fmtTime, occupation } from './sim/text.ts';
+import { describeChronicle, esc, fmtDay, fmtTime, occupation } from './sim/text.ts';
 import { ACTIVITY_GROUPS, Renderer, SLOTS, type ColorMode } from './ui/render.ts';
 import { Charts } from './ui/charts.ts';
 import { buildingHTML, personHTML } from './ui/inspector.ts';
+import { SIGHTS, doing, icon, sights, tipHTML, townNowHTML, type Sight } from './ui/now.ts';
 import { WorldMap } from './ui/worldmap.ts';
 import { pinch } from './ui/pinch.ts';
 import { RealmCharts } from './ui/realmCharts.ts';
@@ -87,6 +88,7 @@ function enterTown(i: number) {
   lookAt(i);
   world.selected = i;
   setView('town');
+  help('town');
 }
 function selectTown(i: number) {
   world.selected = i;
@@ -121,15 +123,26 @@ function refreshInspector() {
   if (view === 'world') el.innerHTML = world.selected >= 0 ? townHTML(realm, world.selected) + '<p><a data-town="-1">Back to the whole island</a></p>' : overviewHTML(realm);
   else if (renderer.selected) el.innerHTML = personHTML(sim, renderer.selected, renderer.follow);
   else if (renderer.selectedBuilding) el.innerHTML = buildingHTML(sim, renderer.selectedBuilding);
-  else
-    el.innerHTML =
-      '<div class="empty"><b>Nobody selected</b><br>Click a person on the map to read their thoughts, see who they love and loathe, and follow their life hour by hour.<br><br>Click a building to see who lives or works there.</div>';
+  else el.innerHTML = townNowHTML(sim);
+}
+/** The next building of a kind after the one picked out now, going round. */
+function jump(k: Sight) {
+  const s = sights(sim);
+  const list = k === 'up' && !s.up.length ? (s.mend.length ? s.mend : s.plot) : s[k];
+  if (!list.length) return;
+  const now = renderer.selectedBuilding?.id ?? -1;
+  if (renderer.cam.zoom < 16) renderer.setZoom(16);
+  selectBuilding((list.find((b) => b.id > now) ?? list[0]).id);
 }
 
 // one delegated handler for every name, building link and action button that gets re-rendered
 document.addEventListener('pointerdown', (e) => {
-  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-p],[data-b],[data-act],[data-town]');
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-p],[data-b],[data-act],[data-town],[data-jump]');
   if (!t) return;
+  if (t.dataset.jump) {
+    jump(t.dataset.jump as Sight);
+    return e.preventDefault();
+  }
   if (t.dataset.town !== undefined) {
     const i = Number(t.dataset.town);
     if (view === 'town') setView('world');
@@ -213,8 +226,8 @@ map.addEventListener('pointermove', (e) => {
   }
   const p = renderer.pickPerson(e.clientX - r.left, e.clientY - r.top, alpha);
   const b = p ? null : renderer.pickBuilding(e.clientX - r.left, e.clientY - r.top);
-  if (p) tip.innerHTML = `<b>${esc(p.first)} ${esc(p.last)}</b>, ${Math.floor(sim.age(p))}<br><span class="dim">${esc(activity(sim, p))}</span>`;
-  else if (b) tip.innerHTML = `<b>${esc(b.name)}</b>${b.occupants.length ? `<br><span class="dim">${b.occupants.length} inside</span>` : ''}`;
+  if (p) tip.innerHTML = `<b>${esc(p.first)} ${esc(p.last)}</b>, ${Math.floor(sim.age(p))}<br><span class="dim">${esc(doing(sim, p))}</span>`;
+  else if (b) tip.innerHTML = tipHTML(sim, b);
   tip.style.display = p || b ? 'block' : 'none';
   tip.style.left = `${e.clientX + 14}px`;
   tip.style.top = `${e.clientY + 14}px`;
@@ -331,6 +344,7 @@ window.addEventListener('keydown', (e) => {
     setSpeed(speed === 0 ? lastSpeed : 0);
   } else if (e.key >= '1' && e.key <= '5') setSpeed(Number(e.key));
   else if (e.key === 'm') $('view-toggle').click();
+  else if (e.key === 'b' && view === 'town') jump('up');
   else if (e.key === 'Escape') view === 'world' ? selectTown(-1) : selectPerson(null);
   else if (e.key === 'f' && renderer.selected) {
     renderer.follow = !renderer.follow;
@@ -380,12 +394,24 @@ function drawLegend() {
     const t = sim.traits.find((x) => x.id === renderer.traitId);
     h += `<div class="legend-row"><i style="background:${t?.color ?? '#888'}"></i>Has the trait</div><div class="legend-row"><i style="background:#8c8c8c"></i>Does not</div>`;
   }
-  el.innerHTML = h;
+  el.innerHTML = h + '<div id="sights"></div>';
+  sightsSeen = '';
+  drawSights();
   el.querySelector('select')!.onchange = (e) => {
     const v = (e.target as HTMLSelectElement).value;
     if (v.startsWith('trait:')) setMode('trait', v.slice(6));
     else setMode(v as ColorMode);
   };
+}
+
+/** Under the colours: what is being built and what is falling down. Each row leads to the next one of its kind. */
+let sightsSeen = '';
+function drawSights() {
+  const el = document.getElementById('sights');
+  if (!el || view !== 'town') return;
+  const s = sights(sim);
+  const h = SIGHTS.filter((e) => s[e.k].length).map((e) => `<button data-jump="${e.k}" title="${e.how}. Click to go to the next one${e.k === 'up' ? ' (B)' : ''}." aria-label="${e.name}: ${s[e.k].length}. Go to the next one"><img alt="" src="${icon(e.k)}"><span>${e.name}</span><b>${s[e.k].length}</b></button>`).join('');
+  if (h !== sightsSeen) el.innerHTML = sightsSeen = h;
 }
 
 // ------------------------------------------------------------------ left panel: tabs
@@ -404,8 +430,9 @@ const CAT: Record<string, string> = {
   birth: 'life', death: 'life', wedding: 'love', divorce: 'love', theft: 'crime', brawl: 'crime', eviction: 'crime', outbreak: 'health', outbreak_end: 'health',
   creed_new: 'faith', schism: 'faith', war: 'war', battle: 'war', battle_away: 'war', army_out: 'war', peace: 'war', conquest: 'war', revolt: 'war', outbreak_from: 'health',
   windfall: 'hand', trait: 'hand', famine: 'hand', protest: 'crime', protest_ignored: 'crime', concession: 'rule', mayor_falls: 'rule', election: 'rule', policy: 'rule', law: 'rule', law_gone: 'rule', regime: 'rule', coup: 'rule', new_ruler: 'rule', bandit_caught: 'crime',
+  begun: 'build', built: 'build', raised: 'build', rebuilt: 'build', opened: 'build', fell: 'build', cart: 'build', new_business: 'build',
 };
-const FILTERS: [string, string][] = [['all', 'All'], ['life', 'Births, deaths'], ['love', 'Love'], ['crime', 'Trouble'], ['war', 'War'], ['faith', 'Creeds'], ['rule', 'Laws, rulers'], ['health', 'Illness'], ['town', 'Town'], ['hand', 'Your hand']];
+const FILTERS: [string, string][] = [['all', 'All'], ['build', 'Building'], ['life', 'Births, deaths'], ['love', 'Love'], ['crime', 'Trouble'], ['war', 'War'], ['faith', 'Creeds'], ['rule', 'Laws, rulers'], ['health', 'Illness'], ['town', 'Town'], ['hand', 'Your hand']];
 const WORLD_FILTERS: [string, string][] = [['all', 'All'], ['war', 'War'], ['ties', 'Alliances, quarrels'], ['land', 'Towns'], ['craft', 'Know-how'], ['belief', 'Creeds'], ['rule', 'Laws, rulers'], ['road', 'Roads']];
 let chronFilter = 'all';
 let chronSeen = -1;
@@ -800,6 +827,23 @@ function adoptRealm(next: Realm) {
   setView('world');
 }
 
+/** A line of help over the map, once for the island and once for the first town somebody walks into. */
+const HELP = {
+  world: 'Every cart, column and town here is made of real simulated people. Click or tap to inspect. Scroll or pinch to zoom, all the way into a town. Space pauses.',
+  town: 'A bar over a building shows how far it has got: yellow while somebody works on it, grey while it waits. The rows at the bottom left take you to building sites and ruins, or press B.',
+};
+const helped = new Set<string>();
+let helpEnds = 0;
+function help(k: keyof typeof HELP) {
+  if (helped.has(k)) return;
+  helped.add(k);
+  const el = $('help');
+  el.textContent = HELP[k];
+  el.classList.remove('gone');
+  clearTimeout(helpEnds);
+  helpEnds = window.setTimeout(() => el.classList.add('gone'), 14000);
+}
+
 // ------------------------------------------------------------------ periodic refresh
 function refreshTop() {
   $('town').textContent = view === 'world' ? 'The island' : sim.townName;
@@ -851,11 +895,12 @@ setInterval(() => {
     selectPerson(sim.people[gone.id], true);
     renderer.follow = true;
   }
-  if (view === 'world' ? slow % 4 === 0 : renderer.selected || renderer.selectedBuilding) {
+  if (view === 'world' || !(renderer.selected || renderer.selectedBuilding) ? slow % 4 === 0 : true) {
     // keep the close-up live, but do not yank the page from under a reader who has paused
     if (speed > 0) refreshInspector();
   }
   if (++slow % 2 === 0 && speed > 0) refreshLeft();
+  if (slow % 4 === 0) drawSights();
   if (slow % 8 === 0 && tab === 'god') renderTraits();
 }, 250);
 
@@ -887,7 +932,7 @@ function frame(now: number) {
 adoptRealm(realm);
 ready = true;
 requestAnimationFrame(frame);
-setTimeout(() => $('help').classList.add('gone'), 14000);
+help('world');
 
 // handy for poking at the world from the browser console
 Object.assign(window, { town: { get realm() { return realm; }, get sim() { return sim; }, renderer, world, enterTown, setView } });
