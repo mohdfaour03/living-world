@@ -7,18 +7,19 @@ import { DAYS_PER_SEASON, type Building, type Person } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import type { Party } from '../sim/realm.ts';
 import { Layer, MARGIN, S, paintRoom } from './paint.ts';
-import { cart, cartEnd, type Spot } from './sites.ts';
+import { cart, cartEnd, type Load, type Spot } from './sites.ts';
 import { clothes, feet, kitOf, sprite, type Pose } from './folk.ts';
 import { Pix } from './pix.ts';
 import { POT, flames } from './camp.ts';
 import { begun, handsAt } from './now.ts';
+import { cold, fetching, logs, raising, seaWay } from './given.ts';
 
 export type ColorMode = 'look' | 'activity' | 'mood' | 'creed' | 'faith' | 'wealth' | 'health' | 'age' | 'trait';
 
 // Categorical slots (dark-surface steps of the reference palette), assigned in fixed order.
 export const SLOTS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
 export const ACTIVITY_GROUPS: { name: string; color: string; kinds: string[] }[] = [
-  { name: 'Working', color: SLOTS[0], kinds: ['work'] },
+  { name: 'Working', color: SLOTS[0], kinds: ['work', 'raise', 'wood'] },
   { name: 'Eating, shopping', color: SLOTS[1], kinds: ['eat', 'shop'] },
   { name: 'At home, relaxing', color: SLOTS[2], kinds: ['home', 'leisure'] },
   { name: 'School, play', color: SLOTS[3], kinds: ['school', 'play'] },
@@ -58,7 +59,7 @@ const STAR = ['X..X..X', '.X.X.X.', '..XXX..', 'XXXXXXX', '..XXX..', '.X.X.X.', 
 
 const carts = new Map<string, HTMLCanvasElement>();
 /** A cart on the move. dir as for people: 0 towards us, 1 away, 2 left, 3 right. */
-function cartArt(load: '' | 'food' | 'goods' | 'cover', dir: number, spin: number): HTMLCanvasElement {
+function cartArt(load: Load, dir: number, spin: number): HTMLCanvasElement {
   const key = `${load}/${dir}/${spin}`;
   const old = carts.get(key);
   if (old) return old;
@@ -232,9 +233,10 @@ export class Renderer {
   /** Which of the jobs on the site is theirs today, and where they are with it, in art pixels. */
   private jobOf(p: Person): (Spot & { half: boolean; out: boolean }) | null {
     const b = this.siteOf(p);
-    const spots = b && this.art?.spots.get(b.id);
-    if (!b || !spots?.length) return null;
-    const i = this.hands.get(b.id)!.indexOf(p.id);
+    const all = b && this.art?.spots.get(b.id);
+    if (!b || !all?.length) return null;
+    const at = this.hands.get(b.id)!, i = at.indexOf(p.id), few = all.filter((s) => !s.many).length;
+    const spots = at.length > few ? all : all.slice(0, few);
     const s = spots[(i + this.sim.day) % spots.length];
     const again = Math.floor(i / spots.length) * 6; // more hands than places: they stand a little apart
     const t = this.clock + hash2(p.key, 77) * 5;
@@ -254,6 +256,7 @@ export class Renderer {
     const place = (i: number) => R.region.sites[i];
     const here = place(R.site[me]);
     for (const p of R.parties) {
+      if (seaWay(p)) continue; // not by this road
       const leaving = p.from === me;
       if (!leaving && (p.to !== me || p.kind === 'settlers')) continue;
       const other = leaving ? (p.kind === 'settlers' ? place(p.to) : place(R.site[p.to])) : place(R.site[p.from]);
@@ -337,12 +340,16 @@ export class Renderer {
     if (walking) {
       const crew = sim.world.buildings[p.act.dest].work?.crew;
       const i = crew ? crew.indexOf(p.id) : -1;
+      if (raising(p)) return { dir, pose, kit: hash2(p.key, sim.day + 79) < 0.35 ? 'plank' : 'tool' };
       return i < 0 ? same : { dir, pose, kit: i === 1 ? 'plank' : 'tool' };
     }
+    const swing = this.clock + hash2(p.key, 77) * 5, wood = fetching(p);
+    if (wood) return wood.cutting ? { dir: hash2(p.key, sim.tick >> 4) < 0.5 ? 2 : 3, pose: (swing * 1.1) % 1 < 0.5 ? 'up' : 'down', kit: 'axe' } : same;
     const job = this.jobOf(p);
+    if (!job && raising(p)) return { dir: 1, pose: (swing * 1.2) % 1 < 0.5 ? 'up' : 'down', kit: 'hammer' }; // patching a wall or a roof
     if (job) {
       if (job.to) return { dir: job.dir, pose: job.half ? 'step1' : 'step2', kit: job.out ? job.load ?? 'plank' : '' };
-      return { dir: job.dir, pose: job.half ? 'up' : 'down', kit: { dig: 'spade', hew: 'axe', saw: 'saw', nail: 'hammer', lay: 'hammer', haul: '' }[job.job] };
+      return { dir: job.dir, pose: job.half ? 'up' : 'down', kit: { dig: 'spade', hew: 'axe', saw: 'saw', nail: 'hammer', lay: 'hammer', haul: '', lift: 'pole' }[job.job] };
     }
     if (p.inside < 0) return same;
     const b = sim.world.buildings[p.inside], t = this.clock + hash2(p.key, 77) * 5, side = hash2(p.key, sim.day + 78) < 0.5 ? 2 : 3;
@@ -453,7 +460,7 @@ export class Renderer {
       if (b.type === 'park' || b.type === 'plaza' || b.gone || b.ruin || b.work?.is === 'new' || !seen(b.x * S + 24, b.y * S + 24, 60)) continue;
       const empty = b.type === 'house' ? !b.residents.length : !!b.closed;
       if (open && b.type !== 'market' && (this.lookIn(b) || (!b.work && b.occupants.some((id) => !(b.type === 'farm' && b.field && sim.people[id].act.kind === 'work'))))) {
-        const rk = `${b.id}/${b.residents.length}/${b.made ?? ''}`;
+        const rk = `${b.id}/${b.residents.length}/${b.made ?? ''}${cold(b) ? 'c' : ''}`;
         let room = this.rooms.get(rk);
         if (!room) this.rooms.set(rk, (room = paintRoom(b)));
         g.drawImage(room, ox + b.x * z, oy + b.y * z - 6 * u, b.w * z, b.h * z + 6 * u);
@@ -511,7 +518,9 @@ export class Renderer {
         pose = asleep ? 'lie' : walking && s % 2 ? (s === 1 ? 'step1' : 'step2') : 'stand';
         kit = asleep ? '' : kitOf(sim, p);
         if (this.seats.has(p.id)) { dir = this.seats.get(p.id)![2]; pose = 'sit'; }
-        else if (p.act.kind === 'work' || this.siteOf(p)) ({ dir, pose, kit } = this.labour(p, walking, dir, pose, kit));
+        else if (p.act.kind === 'work' || raising(p) || fetching(p) || this.siteOf(p)) ({ dir, pose, kit } = this.labour(p, walking && !fetching(p), dir, pose, kit));
+        const haul = fetching(p);
+        if (haul?.cart) f.cart = cartArt(haul.load ? 'logs' : '', dir, walking ? beat & 1 : 0);
         still = pose === 'stand';
       }
       const cv = sprite(p, f.from.age(p), color, dir!, pose, kit!);
@@ -539,6 +548,7 @@ export class Renderer {
       const b = W.buildings[id];
       if (!b.occupants.length || !seen(c.fire[0], c.fire[1], 60)) continue;
       const up = awake.has(id);
+      if (cold(b)) continue; // stones and ash
       fires.push([c.fire[0], c.fire[1], up]);
       if (u < 0.5) { box(c.fire[0] - 3, c.fire[1] - 3, 6, 5, up ? '#f08a34' : '#8a3a26'); continue; }
       if (up) flames(Math.floor(now / 150) + id, (x, y, k) => box(c.fire[0] + x, c.fire[1] + y, 1, 1, k));
@@ -554,13 +564,18 @@ export class Renderer {
     // --- smoke from the hearths that are lit
     if (u >= 0.5) for (const [id, [x, y]] of art.chimneys) {
       const b = W.buildings[id];
-      const lit = b.type === 'workshop' ? awake.has(id) && hour >= b.open[0] && hour < b.open[1] : awake.has(id) && (sim.season === 3 || hour < 9 || hour > 16);
-      if (!lit || !seen(x, y, 40)) continue;
-      const dark = b.type === 'workshop' ? '96,92,98' : '226,226,232';
-      for (let k = 0; k < 5; k++) {
-        const t = ((now / 2600 + k / 5 + hash2(id + 1, 60)) % 1);
-        const r = 1 + Math.round(t * 3);
-        box(Math.round(x + Math.sin(t * 5 + id) * 2 + t * 9) - (r >> 1), Math.round(y - t * 24) - r, r + 1, r + 1, `rgba(${dark},${((1 - t) * 0.5).toFixed(2)})`);
+      const shop = b.type === 'workshop', winter = sim.season === 3 && !shop;
+      if (cold(b) || !seen(x, y, 40)) continue;
+      // a fire for the pot morning and evening, in winter one that burns all day and is banked with ash for the night
+      const banked = winter && !awake.has(id) && b.type === 'house' && b.residents.length > 0 && logs(b) !== undefined;
+      const lit = shop ? awake.has(id) && hour >= b.open[0] && hour < b.open[1] : awake.has(id) && (winter || hour < 9 || hour > 16);
+      if (!lit && !banked) continue;
+      const n = banked ? 3 : winter ? 11 : 5, rise = banked ? 14 : winter ? 38 : 24, thick = banked ? 0.45 : winter ? 0.85 : 0.5;
+      const dark = shop ? '96,92,98' : winter ? '132,134,148' : '226,226,232'; // against snow white smoke would not show
+      for (let k = 0; k < n; k++) {
+        const t = ((now / (winter ? 3400 : 2600) + k / n + hash2(id + 1, 60)) % 1);
+        const r = 1 + Math.round(t * (winter && !banked ? 5 : 3));
+        box(Math.round(x + Math.sin(t * 5 + id) * 2 + t * rise * 0.38) - (r >> 1), Math.round(y - t * rise) - r, r + 1, r + 1, `rgba(${dark},${((1 - t) * thick).toFixed(2)})`);
       }
     }
 

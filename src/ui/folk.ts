@@ -1,6 +1,7 @@
 // The people, as sprites. Each one keeps the same face, hair and build for life; clothes follow what they can afford.
 import type { Simulation } from '../sim/sim.ts';
 import type { Person } from '../sim/types.ts';
+import { fetching } from './given.ts';
 import { hash2 } from '../sim/rng.ts';
 import { Pix, ink } from './pix.ts';
 
@@ -36,6 +37,7 @@ const stick = (s: Pix, x0: number, y0: number, x1: number, y1: number, c: number
   for (let k = 0; k <= n; k++) s.set(Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), c);
 };
 
+const POLE = [ink('#d9b06a'), ink('#b98a48')]; // a fresh pole
 /** Both arms and a tool, at the top or the bottom of the stroke. face: -1 left, 1 right, 0 towards us, 2 away. */
 function stroke(s: Pix, tool: string, up: boolean, face: number, x: number, by: number, w: number, c: number, cD: number, skin: number) {
   if (tool === 'saw') { // two hands on the handle, to and fro across the log
@@ -46,6 +48,13 @@ function stroke(s: Pix, tool: string, up: boolean, face: number, x: number, by: 
     s.rect(x - 4 + d, by + 5, 14, 1, IRON[1]);
     for (let k = 0; k < 14; k += 2) s.set(x - 4 + d + k, by + 6, IRON[0]);
     s.rect(x + 1 + d, by + 5, 2, 1, HAFT);
+    return;
+  }
+  if (tool === 'pole') { // pushing a wall upright from below, both arms up
+    const d = up ? -2 : 0;
+    s.rect(x - 1, by - 2 + d, 1, 4, c); s.set(x - 1, by - 3 + d, skin);
+    s.rect(x + w, by - 2 + d, 1, 4, cD); s.set(x + w, by - 3 + d, skin);
+    for (let k = 0; k < 13; k++) s.rect(x + (w >> 1) + (k >> 2), by - 4 + d - k, 2, 1, POLE[k & 3 ? 0 : 1]);
     return;
   }
   if (face === 0 || face === 2) { // hammering at something behind them, or in front of us
@@ -78,6 +87,13 @@ function carry(s: Pix, load: string, face: number, by: number, x: number, w: num
     s.rect(a, y, n, 2, WOOD[1]);
     s.rect(a, y, n, 1, WOOD[2]);
     s.rect(a, y + 1, n, 1, WOOD[0]);
+  } else if (load === 'logs') { // firewood in a bundle, corded, on the shoulder
+    const a = face ? 1 : x - 3, n = face ? 15 : w + 6;
+    s.rect(a, by - 4, n, 5, ink('#5a3f2a'));
+    s.rect(a, by - 4, n, 1, ink('#7a5838'));
+    s.rect(a, by - 2, n, 1, ink('#3d2a1f'));
+    for (const e of [a, a + n - 2]) for (const y of [by - 4, by - 1]) { s.rect(e, y, 2, 2, ink('#c79a63')); s.set(e, y, ink('#e8c78c')); }
+    s.rect(a + 4, by - 4, 1, 5, ink('#c9b78d')); s.rect(a + n - 5, by - 4, 1, 5, ink('#c9b78d'));
   } else if (load === 'bucket') {
     const a = face ? 8 + face * 3 - 2 : x + w, y = by + 5;
     s.rect(a, y, 5, 5, WOOD[0]);
@@ -111,7 +127,7 @@ function carry(s: Pix, load: string, face: number, by: number, x: number, w: num
 const cache = new Map<string, HTMLCanvasElement>();
 /** up and down are the two halves of a stroke with whatever tool they hold. */
 export type Pose = 'stand' | 'step1' | 'step2' | 'lie' | 'sit' | 'up' | 'down';
-const LOADS = ['plank', 'bucket', 'hod', 'tool', 'pack', 'shafts', 'spear'];
+const LOADS = ['logs', 'plank', 'bucket', 'hod', 'tool', 'pack', 'shafts', 'spear'];
 
 
 /** dir: 0 towards us, 1 away, 2 left, 3 right. */
@@ -257,6 +273,8 @@ export function kitOf(sim: Simulation, p: Person): string {
   if (p.id === sim.mayor) return 'chain';
   if (p.act.kind === 'protest') return 'sign';
   if (p.act.kind === 'shop') return 'basket';
+  const wood = fetching(p);
+  if (wood) return wood.cart ? 'shafts' : wood.load ? 'logs' : 'tool'; // out with an axe, home with a bundle
   const job = p.jobId >= 0 ? sim.world.buildings[p.jobId]?.type : '';
   if (p.act.kind === 'work') return job === 'farm' ? 'straw' : job === 'workshop' || job === 'tavern' || job === 'market' ? 'apron' : '';
   return '';

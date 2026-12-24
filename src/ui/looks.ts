@@ -3,6 +3,7 @@ import type { Building } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import { KINDS } from '../sim/works.ts';
 import { ink, inks, speck } from './pix.ts';
+import { cartsOf, openAir, stack } from './given.ts';
 
 export const S = 16; // art pixels per tile
 
@@ -134,12 +135,12 @@ export function heaps(b: Building): number {
 /** How long it has lain in ruins: 0 just fallen, 1 going green, 2 nearly back to earth. */
 export const ruinAge = (b: Building, day: number) => { const t = (day - (b.built ?? day)) / (KINDS[b.made ?? 1].bare * 48); return t < 0.2 ? 0 : t < 0.6 ? 1 : 2; };
 /** Carts standing by a workplace. */
-export const cartsAt = (b: Building) => Math.min(3, Math.ceil(b.carts ?? 0));
+export const cartsAt = (b: Building) => Math.min(3, cartsOf(b));
 
 /** Everything about a building that can be seen from the street, in a few letters. It is painted again only when this changes. */
 export function sight(b: Building, day: number): string {
   if (b.gone) return 'gone';
   const w = b.work;
   const site = w ? `${w.is}${stepOf(b)}h${heaps(b)}${w.wait > 8 ? 'z' : ''}>${w.to}` : '';
-  return `${b.made ?? ''}${b.closed ? 'c' : ''}w${wearOf(b)}${b.ruin ? `r${w ? 0 : ruinAge(b, day)}` : ''}${site}k${cartsAt(b)}`;
+  return `${b.made ?? ''}${b.closed ? 'c' : ''}w${wearOf(b)}${b.ruin ? `r${w ? 0 : ruinAge(b, day)}` : ''}${site}k${cartsAt(b)}${stack(b) ? `l${stack(b)}` : ''}${openAir(b) ? 'o' : ''}`;
 }

@@ -431,7 +431,7 @@ const CAT: Record<string, string> = {
   birth: 'life', death: 'life', wedding: 'love', divorce: 'love', theft: 'crime', brawl: 'crime', eviction: 'crime', outbreak: 'health', outbreak_end: 'health',
   creed_new: 'faith', schism: 'faith', war: 'war', battle: 'war', battle_away: 'war', army_out: 'war', peace: 'war', conquest: 'war', revolt: 'war', outbreak_from: 'health',
   windfall: 'hand', trait: 'hand', famine: 'hand', protest: 'crime', protest_ignored: 'crime', concession: 'rule', mayor_falls: 'rule', election: 'rule', policy: 'rule', law: 'rule', law_gone: 'rule', regime: 'rule', coup: 'rule', new_ruler: 'rule', bandit_caught: 'crime',
-  begun: 'build', built: 'build', raised: 'build', rebuilt: 'build', opened: 'build', fell: 'build', cart: 'build', new_business: 'build', closed: 'build',
+  begun: 'build', built: 'build', raised: 'build', rebuilt: 'build', opened: 'build', fell: 'build', cart: 'build', boat: 'build', new_business: 'build', closed: 'build',
 };
 const FILTERS: [string, string][] = [['all', 'All'], ['build', 'Building, trade'], ['life', 'Births, deaths'], ['love', 'Love'], ['crime', 'Trouble'], ['war', 'War'], ['faith', 'Creeds'], ['rule', 'Laws, rulers'], ['health', 'Illness'], ['town', 'Town'], ['hand', 'Your hand']];
 const WORLD_FILTERS: [string, string][] = [['all', 'All'], ['war', 'War'], ['ties', 'Alliances, quarrels'], ['land', 'Towns'], ['craft', 'Know-how'], ['belief', 'Creeds'], ['rule', 'Laws, rulers'], ['road', 'Roads']];

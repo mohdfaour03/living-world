@@ -7,15 +7,18 @@ import { activity, esc } from '../sim/text.ts';
 import { building } from './houses.ts';
 import { camping } from './camp.ts';
 import { look } from './looks.ts';
+import { cold, helpers, logs, raising } from './given.ts';
 import { Pix, ink } from './pix.ts';
+import { gearHTML, woodHTML } from './yard.ts';
 import { roofsHTML } from './inspector.ts';
 
-export type Sight = 'up' | 'mend' | 'camp' | 'plot' | 'worn' | 'ruin';
+export type Sight = 'up' | 'mend' | 'camp' | 'plot' | 'cold' | 'worn' | 'ruin';
 export const SIGHTS: { k: Sight; name: string; how: string }[] = [
   { k: 'up', name: 'Being built', how: 'bare posts, rafters, a scaffold, and a bar that fills up' },
   { k: 'mend', name: 'Being mended', how: 'a scaffold and a ladder against a house' },
   { k: 'camp', name: 'Camping', how: 'a tent and a fire: a family whose house is not up yet' },
   { k: 'plot', name: 'Pegged out', how: 'four pegs and a string, and nobody building yet' },
+  { k: 'cold', name: 'Without a fire', how: 'a home with nothing to burn: no wood by the wall, no smoke' },
   { k: 'worn', name: 'Letting in rain', how: 'moss and holes in the roof' },
   { k: 'ruin', name: 'In ruins', how: 'stumps of wall and a heap of old roof' },
 ];
@@ -27,10 +30,11 @@ const pct = (b: Building) => `${Math.floor(share(b) * 100)}%`;
 
 /** Every building worth a look, by what there is to see. */
 export function sights(sim: Simulation): Record<Sight, Building[]> {
-  const out: Record<Sight, Building[]> = { up: [], mend: [], camp: [], plot: [], worn: [], ruin: [] };
+  const out: Record<Sight, Building[]> = { up: [], mend: [], camp: [], plot: [], cold: [], worn: [], ruin: [] };
   for (const b of sim.world.buildings) {
     if (b.gone) continue;
     if (camping(b)) out.camp.push(b);
+    if (cold(b) && b.residents.length) out.cold.push(b);
     if (rising(b)) out[begun(b) ? 'up' : 'plot'].push(b);
     else if (b.work) out.mend.push(b);
     else if (b.ruin) out.ruin.push(b);
@@ -41,13 +45,16 @@ export function sights(sim: Simulation): Record<Sight, Building[]> {
 
 /**
  * Who is working on a building at this moment. Builders are where the simulation sends them. For a family building for
- * itself it counts a day's work for everyone over 14 whom nobody employs today (idle() in works.ts), and does not say at
- * what hour: here it is whenever they are about the place in daylight and doing nothing else.
+ * itself, and the neighbours who come to help, it says so too where that rule is on ('raise'). Where it is not, it counts a
+ * day's work for everyone over 14 whom nobody employs today (idle() in works.ts), and does not say at what hour: here it is
+ * whenever they are about the place in daylight and doing nothing else.
  */
 export function handsAt(sim: Simulation, b: Building): number[] {
   const w = b.work;
   if (!w) return [];
-  if (!w.own) return b.occupants.filter((id) => w.crew.includes(id) && sim.people[id].act.kind === 'work');
+  const come = b.occupants.filter((id) => raising(sim.people[id]));
+  if (!w.own) return [...b.occupants.filter((id) => w.crew.includes(id) && sim.people[id].act.kind === 'work'), ...come];
+  if (come.length || 'help' in w) return come;
   if (!w.go || sim.hour < 6.5 || sim.hour > 19.5) return [];
   return b.occupants.filter((id) => {
     const p = sim.people[id];
@@ -56,24 +63,34 @@ export function handsAt(sim: Simulation, b: Building): number[] {
 }
 /** What somebody is doing, in words that agree with the picture. */
 export function doing(sim: Simulation, p: Person): string {
-  const b = p.inside >= 0 ? sim.world.buildings[p.inside] : null;
+  const b = p.inside >= 0 ? sim.world.buildings[p.inside] : null, to = sim.world.buildings[p.act.dest];
+  if (raising(p) && b !== to && to) return `Going to ${p.homeId === to.id ? 'build at' : 'help build'} ${to.name}`;
+  if (raising(p) && b?.work && p.homeId !== b.id) return `Helping to build ${b.name}`;
   if (!b?.work || !handsAt(sim, b).includes(p.id)) return activity(sim, p);
   const at = ` at ${b.name}`;
   return b.work.own ? `Building the family's house${at}` : b.work.is === 'mend' ? `Mending${at}` : `Building${at}`;
 }
 
 /** Who is at it, or what it is waiting for. */
-export function whose(sim: Simulation, b: Building): string {
+export function whose(sim: Simulation, b: Building, count = true): string {
   const w = b.work!;
   const shop = w.by >= 0 ? sim.world.buildings[w.by] : null;
   const n = w.crew.length;
-  if (w.own) return w.go ? 'the family is building it themselves' : !w.bare && w.come < Math.min(w.goods, w.goods * (share(b) + 0.1)) - 1e-6 ? 'the family has nothing to build with today' : 'the family builds on the days it has free';
-  if (w.go) return shop ? `${esc(shop.name)}, ${n} at work` : `${n} of its own people at work`;
+  const more = helpers(sim, b).length, also = more && count ? `, with ${more} neighbour${more === 1 ? '' : 's'} helping` : '';
+  if (w.own) return w.go || more ? `the family is building it themselves${also}` : !w.bare && w.come < Math.min(w.goods, w.goods * (share(b) + 0.1)) - 1e-6 ? 'the family has nothing to build with today' : 'the family builds on the days it has free';
+  if (w.go) return (shop ? `${esc(shop.name)}, ${n} at work` : `${n} of its own people at work`) + also;
   if (w.left < 1e-6) return 'done, handed over tomorrow';
   if (shop) return `${esc(shop.name)}, ${idleFor(b)}`;
   if (n) return `its own people, ${idleFor(b)}`;
   if (rising(b) && !begun(b) && (b.type === 'house' ? b.landlord : b.ownerId) < 0) return 'the town builds one thing at a time, as it can pay'; // works.ts: a fifth more than the price in hand, and nothing else of the town's begun
   return 'waiting for a builder';
+}
+/** The names of those who came to help today. `name`: how to write one. */
+export function comers(sim: Simulation, b: Building, name: (id: number) => string, most = 4): string {
+  const who = helpers(sim, b), n = who.length > most ? most - 1 : who.length; // "and 1 more" takes as much room as the name
+  if (!who.length) return '';
+  const said = who.slice(0, n).map(name);
+  return who.length > n ? `${said.join(', ')} and ${who.length - n} more` : said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}` : said[0];
 }
 /** Why a site that has been taken on stands still today. */
 export function idleFor(b: Building): string {
@@ -81,6 +98,7 @@ export function idleFor(b: Building): string {
   return !w.crew.length ? 'nobody to spare today' : w.come < Math.min(w.goods, w.goods * (share(b) + 0.1)) - 1e-6 ? 'waiting for timber and nails' : 'out of money';
 }
 
+export const days = (n: number) => (n < 1 ? 'less than a day' : `${Math.floor(n)} day${n < 2 ? '' : 's'}`);
 const years = (n: number) => (n < 1 ? 'less than a year' : n < 2 ? 'a year' : `${Math.floor(n)} years`);
 const SHORT = ['posts, daub and thatch', 'timber frame on stone', 'brick and tiles'];
 const state = (b: Building) => { const w = b.wear ?? 0; return w > 0.8 ? 'about to fall in' : w > 0.55 ? 'lets in the rain' : w > 0.3 ? 'needs mending' : w > 0.1 ? 'in good repair' : 'as good as new'; };
@@ -91,13 +109,15 @@ export function tipHTML(sim: Simulation, b: Building): string {
   const lines: string[] = [];
   const w = b.work;
   if (w) {
-    lines.push(rising(b) && !begun(b) ? 'pegged out, nothing built yet' : `being ${{ new: 'built', mend: 'mended', again: 'built anew' }[w.is]}, ${pct(b)} done`, whose(sim, b));
+    lines.push(rising(b) && !begun(b) ? 'pegged out, nothing built yet' : `being ${{ new: 'built', mend: 'mended', again: 'built anew' }[w.is]}, ${pct(b)} done`, whose(sim, b, false));
+    if (helpers(sim, b).length) lines.push(`helping today: ${comers(sim, b, (id) => esc(`${sim.people[id].first} ${sim.people[id].last}`))}`);
     if (camping(b)) lines.push(`${b.residents.length} ${b.residents.length === 1 ? 'person camps' : 'people camp'} beside it`);
   } else if (b.ruin) lines.push(bad(b.built !== undefined ? `in ruins for ${years((sim.day - b.built) / DAYS_PER_YEAR)}` : 'in ruins'));
   else {
     if (b.type === 'house' && b.made !== undefined) lines.push(SHORT[b.made]);
     if (b.wear !== undefined && (b.type === 'house' || b.wear > 0.55)) lines.push(b.wear > 0.55 ? bad(state(b)) : state(b));
     if (b.closed) lines.push('closed');
+    if (b.type === 'house' && b.residents.length && logs(b) !== undefined) lines.push(cold(b) ? bad('nothing to burn today') : `${days(logs(b)!)} of firewood`);
     if (b.type === 'house') lines.push(b.residents.length ? `${b.residents.length} live${b.residents.length === 1 ? 's' : ''} here` : 'empty');
     else if (b.occupants.length) lines.push(`${b.occupants.length} inside`);
   }
@@ -105,12 +125,13 @@ export function tipHTML(sim: Simulation, b: Building): string {
 }
 
 // ---------------------------------------------------------------- little pictures
-const INKS: Record<string, string> = { p: '#dcb172', P: '#9b7044', d: '#a3805a', l: '#f4f0e4', t: '#bb9848', T: '#937334', w: '#d9caa9', k: '#2a1d1c', s: '#868689', S: '#63646c', m: '#718547', M: '#53683e', c: '#f1ebd9', C: '#c0b59c', y: '#ffd35c', o: '#f08a34' };
+const INKS: Record<string, string> = { p: '#dcb172', P: '#9b7044', d: '#a3805a', l: '#f4f0e4', t: '#bb9848', T: '#937334', w: '#d9caa9', k: '#2a1d1c', s: '#868689', S: '#63646c', m: '#718547', M: '#53683e', c: '#f1ebd9', C: '#c0b59c', y: '#ffd35c', o: '#f08a34', b: '#3e5a78' };
 const ART: Record<Sight, string[]> = {
   up: ['.....pp.....', '...pp..pp...', '.pp......pp.', 'pppppppppppP', 'p..p....p..P', 'p..p....p..P', 'p..pPPPPp..P', 'p..p....p..P', 'dddddddddddd'],
   mend: ['...ttttt..p.', '..tttttk.p.p', '.ttttTkk.ppp', 'TTTTTkkkp.p.', '.wwwwwwwppp.', '.wwwwwwp.pw.', '.wwkkwwpppw.', '.wwkkwp.pww.', 'ddddddpddddd'],
   camp: ['....c.......', '...ccC......', '...ccCC.....', '..cckCCC....', '..ckkkCC..y.', '.cckkkkCC.yo', '.ckkkkkCCoyo', 'cckkkkkkCSSS', 'mmmmmmmmmmmm'],
   plot: ['............', '............', 'plllllllllp.', 'pddddddddlp.', '.ldddddddl..', '.lddMMdddlp.', 'plllllllllp.', 'p.........p.', 'mmmmmmmmmmmm'],
+  cold: ['....llllll..', '..llllllllll', '.llllllllll.', 'sslllllllsss', '.wwwwwwwwww.', '.wbbwwwwbbw.', '.wbbwkkwbbw.', '.wwwwkkwwww.', 'llllllllllll'],
   worn: ['...tttttt...', '..tmmttttt..', '.tmmmtkkttt.', 'TTmTTkkkTTTT', '.wwwwwwwwww.', '.wwkwwwkwww.', '.wwwwkkwwCw.', '.wCwwkkwCCw.', 'mmmmmmmmmmmm'],
   ruin: ['............', '............', '..........s.', 's.........S.', 'S..t......Ss', 'Ss..tT.P..SS', 'SS.TtmTtP.Ss', 'sSmTTtmTmmSS', 'mmmmmmmmmmmm'],
 };
@@ -167,17 +188,6 @@ export function townNowHTML(sim: Simulation): string {
     h += more(falling.length, 5);
     if (s.ruin.length) h += `<div class="facts">In ruins: ${s.ruin.slice(0, 6).map((b) => `<a data-b="${b.id}">${esc(b.name)}</a>`).join(', ')}${s.ruin.length > 6 ? ` and ${s.ruin.length - 6} more` : ''}.</div>`;
   }
-  // tools and carts have to be made as well
-  let have = 0, want = 0, carts = 0, making = 0, kept = false;
-  for (const b of sim.businesses) {
-    if (b.closed) continue;
-    carts += Math.floor((b.carts ?? 0) + 1e-6);
-    making += b.making?.length ?? 0;
-    if (b.tools === undefined) continue;
-    kept = true;
-    want += b.employees.length;
-    have += Math.min(b.employees.length, Math.floor(b.tools + 1e-6));
-  }
-  if (kept) h += `<h3>Tools and carts</h3><div class="facts">Tools for <b class="${have < want ? 'bad' : ''}">${have} of ${want}</b> hands · <b>${carts || 'no'}</b> cart${carts === 1 ? '' : 's'}${making ? ` · ${making} thing${making === 1 ? '' : 's'} on order from the workshops` : ''}</div>`;
+  h += woodHTML(sim) + gearHTML(sim);
   return h;
 }

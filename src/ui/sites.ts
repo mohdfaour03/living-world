@@ -6,16 +6,16 @@ import { hash2 } from '../sim/rng.ts';
 import { Pix, crown, ink, inks, patch, speck, tone, wobbleX } from './pix.ts';
 import { BEAM, DIRT, EARTH, GRASS, LEAVES, LINE, MOSS, NEW, RIM, ROOF, SNOW, WALL, fabric, heaps, look, ruinAge, shape, stepOf, wallAt, type Look, type Shape } from './looks.ts';
 
-export type Job = 'dig' | 'hew' | 'saw' | 'nail' | 'lay' | 'haul';
+export type Job = 'dig' | 'hew' | 'saw' | 'nail' | 'lay' | 'haul' | 'lift';
 /** A place to stand and something to do there, in art pixels. Hauling goes to and fro between two places. */
-export interface Spot { x: number; y: number; dir: 0 | 1 | 2 | 3; job: Job; to?: [number, number]; load?: 'plank' | 'bucket' | 'hod' }
+export interface Spot { x: number; y: number; dir: 0 | 1 | 2 | 3; job: Job; to?: [number, number]; load?: 'plank' | 'bucket' | 'hod'; many?: boolean } // many: only when a crowd has come to help
 /** The openings of a finished building, where a hole stays until the window is put in. */
 type Hole = [number, number, number, number];
 
 const POLE = inks(['#4d3823', '#80603a', '#a68353']);
 const WATTLE = inks(['#5d4125', '#9c7743', '#c39c60']);
 const CLAY = inks(['#6d4a2c', '#8c633b']);
-const LIME = inks(['#b9b1a0', '#dcd6c6', '#f4f0e4']);
+export const LIME = inks(['#b9b1a0', '#dcd6c6', '#f4f0e4']);
 const DARK = ink('#1d1517');
 
 const post = (g: Pix, x: number, base: number, tall: number, c = NEW) => {
@@ -227,7 +227,7 @@ function trestle(g: Pix, x: number, y: number) {
 }
 
 /** Room for the trestle to the left and for the heaps to the right: false where there is water, or a tree. */
-export interface Room { left: boolean; right: boolean }
+export interface Room { left: boolean; right: boolean; front?: boolean; end?: -1 | 0 | 1 } // front: no other house right before it. end: on which side of it firewood can be stacked
 
 /**
  * A building going up. Eight pictures: the plot pegged out, the footings, half a frame, the frame, the rafters,
@@ -316,7 +316,25 @@ export function rising(g: Pix, whole: Pix, holes: Hole[], flue: [number, number]
   const load = F === 'stone' && k < 5 ? 'hod' : k === 5 && F !== 'stone' ? 'bucket' : 'plank';
   spots.push({ x: right - 3, y: s.foot + 10, dir: 2, job: 'haul', to: [s.x0 + 8, s.foot + 6], load });
   spots.push({ x: s.x1 - 9, y: k >= 4 ? s.eave + 3 : s.foot + 3, dir: 1, job: F === 'stone' && k < 5 ? 'lay' : 'nail' });
+  crowd(spots, s, room, k >= 5 ? null : k === 0 ? 'dig' : F === 'stone' ? 'lay' : 'lift', load);
   return spots;
+}
+
+/**
+ * More to do for when more hands come than a crew has. `within`: what they do inside the open frame, or null where a wall is up already and
+ * they stand before it. The others fetch and hew. Where the next house stands right in front they keep to the plot itself.
+ */
+function crowd(spots: Spot[], s: Shape, room: Room, within: Job | null, load: Spot['load']) {
+  const right = s.X + s.W - 15, far = room.front === false ? 0 : 1;
+  const more: Spot[] = [
+    within ? { x: s.x0 + 8, y: s.back + 12, dir: 1, job: within } : { x: s.x0 + 6, y: s.foot + 4, dir: 1, job: 'lay' },
+    { x: s.mid + 2, y: s.foot + 4, dir: 1, job: within ?? 'nail' },
+    { x: right + 2, y: s.foot + 5 + far * 9, dir: 2, job: 'haul', to: [s.x0 + 2, s.foot + 5 + far * 8], load },
+    within ? { x: s.x1 - 7, y: s.back + 14, dir: 1, job: within } : { x: s.x1 - 3, y: s.foot + 4, dir: 1, job: 'lay' },
+  ];
+  if (room.left) more.push({ x: s.X - 7, y: s.foot - 4 + far * 13, dir: 3, job: 'hew' }, { x: s.X - 10, y: s.foot + 2 + far * 14, dir: 3, job: 'haul', to: [s.mid, s.foot + 4 + far * 11], load: 'bucket' });
+  if (room.right) more.push({ x: s.X + s.W + 5, y: s.foot + 1, dir: 2, job: 'hew' });
+  for (const m of more) spots.push({ ...m, many: true });
 }
 
 /**
@@ -346,6 +364,7 @@ export function mending(g: Pix, was: Pix, done: Pix, b: Building, season: number
   if (room.left && again) { trestle(g, s.X - 14, s.foot + 1); spots.push({ x: s.X - 8, y: s.foot - 5, dir: 0, job: 'saw' }); }
   spots.push({ x: s.X + s.W - 18, y: s.foot + 10, dir: 2, job: 'haul', to: [up + 3, s.foot + 6], load: L.tex === 'straw' || !again ? 'bucket' : 'plank' });
   spots.push({ x: Math.min(s.x1 - 4, at + 13), y: s.eave + 3, dir: 1, job: 'nail' });
+  if (again) crowd(spots, s, room, null, 'plank');
   return spots;
 }
 
@@ -449,7 +468,8 @@ export function ruin(g: Pix, was: Pix, b: Building, season: number, day: number)
 }
 
 /** A cart with its shafts on the ground, or on its way with somebody between them. `spin` turns the wheel. */
-export function cart(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' | 'cover', spin: number, moving: boolean) {
+export type Load = '' | 'food' | 'goods' | 'cover' | 'logs';
+export function cart(g: Pix, x: number, y: number, load: Load, spin: number, moving: boolean) {
   const wood = WALL.wood, cy = y - 4, cx = x + 14;
   if (!moving) g.shadeRect(x + 5, y - 1, 18, 3, 0.7);
   // the bed
@@ -461,6 +481,7 @@ export function cart(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' |
   if (load === 'food') for (let k = 0; k < 3; k++) { g.rect(x + 8 + k * 4, y - 12 - (k === 1 ? 1 : 0), 4, 5, LIME[1]); g.rect(x + 8 + k * 4, y - 12 - (k === 1 ? 1 : 0), 3, 1, LIME[2]); g.rect(x + 11 + k * 4, y - 11, 1, 4, LIME[0]); }
   else if (load === 'goods') { g.rect(x + 8, y - 14, 6, 6, NEW[1]); g.rect(x + 8, y - 14, 6, 1, NEW[2]); g.rect(x + 8, y - 11, 6, 1, NEW[0]); g.rect(x + 15, y - 13, 5, 5, WALL.wood[1]); g.rect(x + 15, y - 12, 5, 1, LINE); g.rect(x + 15, y - 9, 5, 1, LINE); }
   else if (load === 'cover') for (let k = 0; k < 16; k++) { const up = Math.round(Math.sin(((k + 0.5) / 16) * Math.PI) * 5) + 4; g.rect(x + 6 + k, y - 8 - up, 1, up, k % 5 === 4 ? LIME[0] : LIME[k < 9 ? 2 : 1]); }
+  else if (load === 'logs') for (let k = 0; k < 7; k++) { const a = x + 7 + (k < 4 ? k * 4 - 1 : (k - 4) * 4 + 1), t = y - (k < 4 ? 12 : 15); g.rect(a, t, 3, 3, BEAM); g.rect(a, t, 2, 2, NEW[k % 3 ? 1 : 2]); }
   // the wheel
   for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
     const d = Math.hypot(i, j);
@@ -475,7 +496,7 @@ export function cart(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' |
 }
 
 /** The same cart seen from behind or from in front, for roads that run up and down the map. */
-export function cartEnd(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' | 'cover', spin: number) {
+export function cartEnd(g: Pix, x: number, y: number, load: Load, spin: number) {
   const wood = WALL.wood;
   for (const a of [x, x + 14]) { g.rect(a, y - 9, 2, 10, BEAM); g.rect(a, y - 7 + spin * 3, 2, 1, wood[2]); g.rect(a, y - 2 + spin, 2, 1, wood[1]); }
   // the bed, looked into from above: floor boards between two raves, and the tailboard
@@ -485,6 +506,7 @@ export function cartEnd(g: Pix, x: number, y: number, load: '' | 'food' | 'goods
   g.rect(x + 2, y - 18, 12, 1, wood[1]);
   if (load === 'food') { g.rect(x + 3, y - 20, 5, 7, LIME[1]); g.rect(x + 8, y - 19, 5, 6, LIME[1]); g.rect(x + 5, y - 15, 6, 6, LIME[2]); g.rect(x + 3, y - 20, 4, 1, LIME[2]); g.rect(x + 8, y - 19, 4, 1, LIME[2]); g.rect(x + 7, y - 19, 1, 5, LIME[0]); g.rect(x + 5, y - 10, 6, 1, LIME[0]); }
   else if (load === 'goods') { g.rect(x + 4, y - 20, 8, 11, NEW[1]); g.rect(x + 4, y - 20, 8, 4, NEW[2]); g.rect(x + 4, y - 16, 8, 1, NEW[0]); g.rect(x + 4, y - 12, 8, 1, NEW[0]); }
+  else if (load === 'logs') for (let k = 0; k < 3; k++) { g.rect(x + 3 + k * 3 + (k & 1), y - 21, 3, 12, wood[k & 1]); g.rect(x + 3 + k * 3 + (k & 1), y - 21, 3, 1, NEW[2]); }
   g.rect(x + 2, y - 9, 12, 5, wood[1]);
   g.rect(x + 2, y - 9, 12, 1, wood[2]);
   g.rect(x + 2, y - 5, 12, 1, wood[0]);

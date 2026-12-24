@@ -5,29 +5,19 @@ import type { Party, Realm } from '../sim/realm.ts';
 import { LAND } from '../sim/region.ts';
 import { hash2 } from '../sim/rng.ts';
 import { SLOTS } from './render.ts';
-import { Pix, ink, inks, patch, speck, tone, wobbleX, wobbleY } from './pix.ts';
+import { Pix, ink, inks } from './pix.ts';
+import { Land, ROCK, S, SEA, SEAWARD } from './land.ts';
+import { sailing } from './boats.ts';
+import { boatsIn, gangs, place, seaWay } from './given.ts';
 
-const S = 8; // art pixels per map tile
 const ZOOMS = [3, 4, 5, 6, 8, 12, 16, 24];
-const LANDS = [
-  { plain: ['#5b964d', '#6aa454', '#7bb25d', '#92c069'], floor: ['#437f45', '#4c8a4a', '#58964f', '#67a356'], hill: ['#7c8f4c', '#8f9f57', '#a3b064', '#b9c276'], field: ['#8a6a44', '#a3b45c'], tree: [['#24583a', '#3b7d42', '#67a552'], ['#2f6a3a', '#4d8c46', '#86b85c'], ['#17392f', '#24573c', '#3d7a4c']] },
-  { plain: ['#4a8746', '#57954b', '#68a453', '#7eb05c'], floor: ['#356f3f', '#3e7a43', '#498648', '#56934e'], hill: ['#74873f', '#86964b', '#99a658', '#aeb768'], field: ['#7c7a3e', '#5f9a4a'], tree: [['#17412e', '#2a663a', '#4b8c48'], ['#1f5135', '#37733c', '#639a4e'], ['#122f2a', '#1d4a38', '#336b45']] },
-  { plain: ['#8a9146', '#9a9c4e', '#aba759', '#bdb468'], floor: ['#86703a', '#967b3f', '#a68746', '#b5944f'], hill: ['#8a7d48', '#9c8d53', '#ad9d60', '#beae71'], field: ['#d9b650', '#c39c40'], tree: [['#7a2f26', '#b4532c', '#df8a3c'], ['#80591f', '#b98d31', '#e3c152'], ['#1a3b30', '#28573d', '#447c4e']] },
-  { plain: ['#c2d2df', '#d5e1ea', '#e6eef4', '#f5f9fb'], floor: ['#afc3d0', '#bfd0db', '#cfdde6', '#dfe9ef'], hill: ['#aebecb', '#c3d0da', '#d7e1e8', '#ebf1f5'], field: ['#cfdae2', '#e9eff3'], tree: [['#6f8794', '#93a9b2', '#e6eef4'], ['#7a909b', '#a3b6bd', '#f0f5f8'], ['#1d4037', '#3a6354', '#e6eef4']] },
-].map((p) => ({ ...p, plain: inks(p.plain), floor: inks(p.floor), hill: inks(p.hill), field: inks(p.field), tree: p.tree.map(inks), sand: inks(['#b9a06c', '#d3bd87', '#e6d5a2', '#f2e6bf']) }));
-const SEA = '#1d4871';
-const SEAWARD = 14; // tiles of sea painted beyond the edge of the region
-const SEAS = inks([SEA, '#235684', '#2c6793', '#3a7da3', '#5599b4', '#7ab8c4']);
-const SURF = inks(['#dff0ef', '#9fd0d4']);
-const ROCK = inks(['#565a68', '#70747f', '#8c8f96', '#aaaba9', '#c3d0dc', '#f7fafc']);
-
 /** Roofs by how a house is built: thatch, slate or thatch on a frame, tiles. Light, dark. */
 const TOPS = [['#d3b25c', '#9c7a37'], ['#7c8ea6', '#56677f'], ['#c65c43', '#8e3d30']].map(inks);
 const WALLS = inks(['#eadfc6', '#b9a98a', '#8f8a80', '#6a655e']);
 const TIMBER = inks(['#dcb172', '#9b7044']);
 const RUBBLE = [['#7d8a55', '#8e8778', '#5f5a50'], ['#6f8249', '#8e8778', '#5f5a50'], ['#8a8a4c', '#8e8778', '#5f5a50'], ['#e6eef4', '#a7a49c', '#6b675f']].map(inks);
 /** A town as seen from far above: every second house, and every workplace, where it really stands and in the state it is in. */
-interface Mini { cv: HTMLCanvasElement; key: string; at: number; lights: [number, number][]; low: number; wide: number }
+interface Mini { cv: HTMLCanvasElement; key: string; at: number; boats: number; lights: [number, number][]; low: number; wide: number }
 const MW = 72, MH = 60; // art pixels, with the market square in the middle
 
 export const townColor = (R: Realm, i: number) => (R.root(i) < SLOTS.length ? SLOTS[R.root(i)] : '#9c9c9c');
@@ -38,11 +28,9 @@ export class WorldMap {
   realm!: Realm;
   cam = { x: 75, y: 48, zoom: 6 };
   selected = -1; // town index
-  private base: HTMLCanvasElement | null = null;
-  private bases = new Map<string, HTMLCanvasElement>(); // the four seasons, kept until towns come or go
+  private land!: Land;
   private minis: (Mini | undefined)[] = [];
   private shade: HTMLCanvasElement | null = null;
-  private baseKey = '';
   private shadeKey = '';
   private raw = 6;
   private dpr = 1;
@@ -55,10 +43,11 @@ export class WorldMap {
   }
   setRealm(R: Realm) {
     this.realm = R;
-    this.base = this.shade = null;
-    this.baseKey = this.shadeKey = '';
-    this.bases.clear();
+    this.land = new Land(R);
+    this.shade = null;
+    this.shadeKey = '';
     this.minis = [];
+    this.ports.clear();
     this.selected = -1;
     this.resize();
     // open with the land filling the view
@@ -99,11 +88,7 @@ export class WorldMap {
     return past;
   }
   where(p: Party): [number, number] {
-    const R = this.realm;
-    const f = (R.tick - p.start) / Math.max(1, p.end - p.start);
-    if (p.kind === 'settlers') return R.region.along(R.region.route(R.site[p.from], p.to), f);
-    // the way home retraces the way out
-    return R.region.along(R.route(p.from, p.to), f);
+    return place(this.realm, p);
   }
   pickTown(px: number, py: number): number {
     const t = this.toTile(px, py);
@@ -128,146 +113,6 @@ export class WorldMap {
     return best;
   }
 
-  // ---------------------------------------------------------------- the painted land
-  private paint(season: number) {
-    const G = this.realm.region;
-    const ew = G.w + SEAWARD * 2; // the picture runs on out to sea
-    const eh = G.h + SEAWARD * 2;
-    const pw = ew * S;
-    const ph = eh * S;
-    const g = new Pix(pw, ph, SEAWARD * S, SEAWARD * S);
-    const P = LANDS[season];
-    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= G.w || y >= G.h ? LAND.DEEP : G.tiles[y * G.w + x]);
-    const wet = (t: number) => t <= LAND.SHALLOW;
-    // how far each stretch of sea is from land
-    let far = new Float32Array(ew * eh).fill(99);
-    const queue: number[] = [];
-    for (let y = 0; y < eh; y++) for (let x = 0; x < ew; x++) if (!wet(at(x - SEAWARD, y - SEAWARD))) { far[y * ew + x] = 0; queue.push(y * ew + x); }
-    for (let q = 0; q < queue.length; q++) {
-      const i = queue[q];
-      const x = i % ew;
-      for (const j of [x ? i - 1 : -1, x < ew - 1 ? i + 1 : -1, i - ew, i + ew]) if (j >= 0 && j < far.length && far[j] === 99) { far[j] = far[i] + 1; queue.push(j); }
-    }
-    for (let pass = 0; pass < 3; pass++) {
-      const next = far.slice();
-      for (let y = 1; y < eh - 1; y++) for (let x = 1; x < ew - 1; x++) {
-        const i = y * ew + x;
-        next[i] = (far[i] * 2 + far[i - 1] + far[i + 1] + far[i - ew] + far[i + ew]) / 6;
-      }
-      far = next;
-    }
-    const depth = (px: number, py: number) => { // smoothed between tiles
-      const fx = Math.max(0, Math.min(ew - 1.001, px / S - 0.5));
-      const fy = Math.max(0, Math.min(eh - 1.001, py / S - 0.5));
-      const x = Math.floor(fx);
-      const y = Math.floor(fy);
-      const m = (a: number, b: number, t: number) => a + (b - a) * t;
-      return m(m(far[y * ew + x], far[y * ew + x + 1], fx - x), m(far[(y + 1) * ew + x], far[(y + 1) * ew + x + 1], fx - x), fy - y);
-    };
-    const kind = new Uint8Array(pw * ph);
-    for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
-      const tx = Math.floor((x + wobbleX(x, y) * 3.4) / S);
-      const ty = Math.floor((y + wobbleY(x, y) * 3.4) / S);
-      const t = at(tx - SEAWARD, ty - SEAWARD);
-      kind[y * pw + x] = t === LAND.RIVER ? LAND.PLAIN : t;
-    }
-    for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
-      const n = y * pw + x;
-      const t = kind[n];
-      const s = speck(x, y);
-      const dry = (d: number) => (y >= d && !wet(kind[n - pw * d])) || (y + d < ph && !wet(kind[n + pw * d])) || (x >= d && !wet(kind[n - d])) || (x + d < pw && !wet(kind[n + d]));
-      if (wet(t)) {
-        const d = depth(x, y);
-        g.buf[n] = dry(1) ? SURF[0] : dry(3) && s > 0.35 ? SURF[1] : tone(SEAS, 1 - Math.min(1, d / 9) + (patch(x * 2, y * 5) - 0.5) * 0.22 + (s > 0.992 ? 0.2 : 0), x, y);
-        continue;
-      }
-      const v = patch(x * 2, y * 2);
-      const cliff = y + 1 < ph && wet(kind[n + pw]);
-      if (t === LAND.BEACH) g.buf[n] = tone(P.sand, 0.4 + v * 0.5 + (s - 0.5) * 0.3 - (cliff ? 0.5 : 0), x, y);
-      else {
-        const ramp = t === LAND.HILL || t === LAND.MOUNTAIN ? P.hill : t === LAND.FOREST ? P.floor : P.plain;
-        g.buf[n] = tone(ramp, 0.12 + v * 0.76 + (s > 0.95 ? 0.3 : s < 0.05 ? -0.3 : 0), x, y);
-      }
-    }
-    // rivers widen a little on their way down; roads run under the trees and peaks
-    const lines = (is: (i: number) => boolean, joins: (x: number, y: number) => boolean, dot: (x: number, y: number) => void, bend = 0) => {
-      // one broad waver over the whole map, so a line bends without breaking
-      const put = (x: number, y: number) => dot(Math.round(x + Math.sin(y / 11 + 1) * bend + Math.sin(y / 4.3) * bend * 0.4), Math.round(y + Math.sin(x / 13) * bend + Math.sin(x / 5.1 + 2) * bend * 0.4));
-      for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) if (is(y * G.w + x)) {
-        const cx = x * S + 4 + Math.round((hash2(y * G.w + x, 34) - 0.5) * 3);
-        const cy = y * S + 4 + Math.round((hash2(y * G.w + x, 35) - 0.5) * 3);
-        for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (joins(x + dx, y + dy)) {
-          const j = (y + dy) * G.w + x + dx;
-          const ex = (x + dx) * S + 4 + Math.round((hash2(j, 34) - 0.5) * 3);
-          const ey = (y + dy) * S + 4 + Math.round((hash2(j, 35) - 0.5) * 3);
-          for (let k = 0; k <= 5; k++) put(cx + ((ex - cx) * k) / 9, cy + ((ey - cy) * k) / 9);
-        }
-        put(cx, cy);
-      }
-    };
-    const river = season === 3 ? [ink('#a9c9de'), ink('#d4e4ee')] : [ink('#3c80a9'), ink('#6fb2cc')];
-    lines((i) => G.tiles[i] === LAND.RIVER, (x, y) => at(x, y) === LAND.RIVER || wet(at(x, y)), (x, y) => { g.shadeRect(x - 1, y - 2, 4, 1, 0.75); g.rect(x - 1, y - 1, 4, 3, river[0]); if (speck(x, y) > 0.7) g.set(x, y, river[1]); }, 4.5);
-    const road = season === 3 ? [ink('#a89d8e'), ink('#c4b9a9')] : [ink('#a07c55'), ink('#cdae82')];
-    lines((i) => !!G.road[i], (x, y) => x >= 0 && y >= 0 && x < G.w && y < G.h && !!G.road[y * G.w + x], (x, y) => { g.rect(x, y + 1, 2, 1, road[0]); g.rect(x, y, 2, 1, road[1]); });
-
-    // ploughed strips around every town, then hills, peaks and trees from back to front
-    const homes = this.realm.site.map((s, i) => ({ ...G.sites[s], gone: this.realm.ruined[i] }));
-    const near = (x: number, y: number) => homes.some((s) => Math.abs(s.x - x) <= 3 && Math.abs(s.y - y) <= 2);
-    homes.forEach((s, i) => {
-      if (s.gone) return;
-      const farms = this.realm.towns[i].world.byType.farm.filter((f) => !f.closed && !f.ruin && !f.gone).length;
-      for (let k = 0; k < Math.min(16, 3 + farms * 2); k++) {
-        const a = hash2(i * 20 + k + 1, 36) * 6.28;
-        const x = Math.round((s.x + Math.cos(a) * (3.4 + hash2(k + 1, 37) * 1.6)) * S);
-        const y = Math.round((s.y + Math.sin(a) * (2.6 + hash2(k + 1, 38) * 1.2)) * S);
-        if ([0, 9].some((dx) => [0, 6].some((dy) => { const t = at((x + dx) >> 3, (y + dy) >> 3); return wet(t) || t === LAND.MOUNTAIN || t === LAND.RIVER; }))) continue;
-        for (let q = 0; q < 7; q++) g.rect(x, y + q, 10, 1, P.field[(q + k) % 2]);
-        g.shadeRect(x, y + 7, 10, 1, 0.75);
-      }
-    });
-    const spots: { y: number; draw: () => void }[] = [];
-    for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) {
-      const i = y * G.w + x;
-      const t = G.tiles[i];
-      if (near(x, y) || G.road[i]) continue;
-      const h = (k: number) => hash2(i, k);
-      const X = x * S;
-      const Y = y * S;
-      if (t === LAND.FOREST) for (let k = 0; k < 2; k++) {
-        const cx = X + 1 + Math.floor(h(41 + k) * 6);
-        const cy = Y + 4 + k * 3 + Math.floor(h(43 + k) * 3);
-        const pineish = patch(x * 12, y * 12) > 0.55;
-        const c = P.tree[pineish ? 2 : h(45 + k) < 0.6 ? 0 : 1];
-        spots.push({ y: cy, draw: () => {
-          g.shadeRect(cx - 1, cy, 6, 2, 0.72);
-          if (pineish) for (let r = 0; r < 7; r++) { const w = r >> 1; g.rect(cx + 1 - w, cy - 6 + r, w * 2 + 1, 1, c[season === 3 && r % 3 === 0 ? 2 : 1]); g.set(cx + 1 + w, cy - 6 + r, c[0]); }
-          else { g.rect(cx, cy - 5, 4, 6, c[1]); g.rect(cx - 1, cy - 4, 6, 4, c[1]); g.rect(cx, cy - 5, 3, 2, c[2]); g.rect(cx - 1, cy - 4, 2, 1, c[2]); g.rect(cx + 1, cy, 3, 1, c[0]); g.rect(cx + 4, cy - 3, 1, 3, c[0]); }
-        } });
-      } else if (t === LAND.MOUNTAIN && h(32) < 0.42) {
-        const size = 7 + Math.floor(h(46) * 7);
-        const cx = X + 4;
-        const cy = Y + 8;
-        spots.push({ y: cy, draw: () => {
-          for (let r = 0; r <= size; r++) {
-            const half = r * 0.85 + 0.5;
-            const crest = Math.round(Math.sin(r * 1.1 + i) * 1.1);
-            for (let q = Math.round(-half); q <= Math.round(half); q++) {
-              const lit = q < crest;
-              const snow = r < size * (season === 3 ? 0.8 : 0.32) + (hash2(q * 7 + r * 3 + 90, i) - 0.5) * 3;
-              g.set(cx + q, cy - size + r, snow ? ROCK[lit ? 5 : 4] : tone(ROCK.slice(0, 4), (lit ? 0.8 : 0.28) + (hash2(q * 13 + r * 5 + 200, i) - 0.5) * 0.35, cx + q, cy + r));
-            }
-          }
-          g.shadeRect(cx + 2, cy + 1, size, 1, 0.75);
-        } });
-      } else if (t === LAND.HILL && h(33) < 0.3) spots.push({ y: Y + 6, draw: () => {
-        for (let r = 0; r < 4; r++) { const w = [3, 6, 8, 9][r]; g.rect(X + 4 - (w >> 1), Y + 2 + r, w, 1, P.hill[3 - (r >> 1)]); g.rect(X + 4 + (w >> 1) - 1, Y + 2 + r, 2, 1, P.hill[0]); }
-      } });
-      else if (t === LAND.PLAIN && h(33) < 0.035) spots.push({ y: Y + 5, draw: () => { const c = P.tree[0]; g.shadeRect(X + 2, Y + 5, 5, 1, 0.75); g.rect(X + 2, Y + 1, 4, 4, c[1]); g.rect(X + 2, Y + 1, 2, 2, c[2]); g.rect(X + 3, Y + 4, 3, 1, c[0]); } });
-    }
-    spots.sort((p, q) => p.y - q.y);
-    for (const p of spots) p.draw();
-    this.base = g.canvas();
-  }
   /** A light wash of colour over the country each polity can reach. */
   private wash() {
     const R = this.realm;
@@ -302,12 +147,28 @@ export class WorldMap {
     this.shade = cv;
   }
 
+  private ports = new Map<number, [number, number][]>();
+  /** Where a town's boats lie: the sea if it is close by, else the river, and a few tiles of it. None if there is no water near. */
+  private port(site: number): [number, number][] {
+    let p = this.ports.get(site);
+    if (p) return p;
+    const G = this.realm.region, s = G.sites[site], near: [number, number, number][] = [];
+    for (let y = Math.max(0, s.y - 8); y <= Math.min(G.h - 1, s.y + 8); y++) for (let x = Math.max(0, s.x - 8); x <= Math.min(G.w - 1, s.x + 8); x++) {
+      const t = G.tiles[y * G.w + x], d = Math.hypot(x - s.x, y - s.y);
+      if (t <= LAND.SHALLOW) near.push([d, x, y]);
+      else if (t === LAND.RIVER) near.push([d + 4, x, y]);
+    }
+    p = [];
+    for (const [, x, y] of near.sort((a, b) => a[0] - b[0])) if (p.length < 5 && p.every(([a, b]) => Math.abs(a - x) + Math.abs(b - y) > 1)) p.push([x, y]);
+    this.ports.set(site, p);
+    return p;
+  }
   private mini(i: number, season: number): Mini {
     const R = this.realm, sim = R.towns[i], W = sim.world, lost = R.ruined[i];
     const old = this.minis[i], now = performance.now();
     if (old && now - old.at < 400) return old;
     const key = `${season}/${W.version}/${lost ? 1 : 0}/${W.buildings.length}`;
-    if (old && old.key === key) { old.at = now; return old; }
+    if (old && old.key === key) { old.at = now; old.boats = lost ? 0 : boatsIn(sim); return old; }
     const g = new Pix(MW, MH, MW >> 1, (MH >> 1) + 2);
     const G = R.region, home = G.sites[R.site[i]];
     const lights: [number, number][] = [];
@@ -348,7 +209,7 @@ export class WorldMap {
       if (shell) g.set(x + ((b.id >> 1) % 2), y, WALLS[3]);
       if (house && b.residents.length && !lost) lights.push([x, y + 1]);
     }
-    const m: Mini = { cv: g.canvas(old?.cv), key, at: now, lights, low, wide };
+    const m: Mini = { cv: g.canvas(old?.cv), key, at: now, boats: lost ? 0 : boatsIn(sim), lights, low, wide };
     this.minis[i] = m;
     return m;
   }
@@ -359,15 +220,8 @@ export class WorldMap {
     const G = R.region;
     const season = R.towns[0].season;
     const live = R.live();
-    const key = `${season}/${R.site.length}/${live.length}`;
-    if (key !== this.baseKey) {
-      if (this.baseKey.slice(1) !== key.slice(1)) this.bases.clear();
-      const old = this.bases.get(key);
-      if (old) this.base = old;
-      else { this.paint(season); this.bases.set(key, this.base!); }
-      this.baseKey = key;
-    }
-    const sk = R.lord.join() + key + live.map((k) => Math.round((R.stats[k]?.pop ?? 0) / 40)).join();
+    const base = this.land.picture(season);
+    const sk = R.lord.join() + `${R.site.length}/${live.length}/` + live.map((k) => Math.round((R.stats[k]?.pop ?? 0) / 40)).join();
     if (sk !== this.shadeKey) { this.wash(); this.shadeKey = sk; }
     const g = this.ctx;
     const z = this.cam.zoom;
@@ -379,7 +233,7 @@ export class WorldMap {
     g.fillStyle = SEA;
     g.fillRect(0, 0, this.cw, this.ch);
     g.imageSmoothingEnabled = !Number.isInteger(u * this.dpr);
-    g.drawImage(this.base!, ox - SEAWARD * z, oy - SEAWARD * z, (G.w + SEAWARD * 2) * z, (G.h + SEAWARD * 2) * z);
+    g.drawImage(base, ox - SEAWARD * z, oy - SEAWARD * z, (G.w + SEAWARD * 2) * z, (G.h + SEAWARD * 2) * z);
     g.imageSmoothingEnabled = false;
     g.drawImage(this.shade!, ox, oy, G.w * z, G.h * z);
 
@@ -420,6 +274,12 @@ export class WorldMap {
         g.fillStyle = '#ffd97a';
         m.lights.forEach(([lx, ly], h) => { if (hash2(i * 50 + h, 5) < 0.6) g.fillRect(x + lx * k, y + ly * k, k, k); });
       }
+      if (m.boats) this.port(R.site[i]).slice(0, m.boats).forEach(([bx, by], n) => { // drawn up or moored, sail down, and a jetty for the first of them
+        const X = Math.round(ox + (bx + 0.5) * z), Y = Math.round(oy + (by + 0.5) * z), r = (a: number, b: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(X + a * k, Y + b * k, w * k, h * k); };
+        if (!n) { const d = Math.hypot(x - X, y - Y) || 1; for (let q = -1; q < 5; q++) { g.fillStyle = q & 1 ? '#80603a' : '#b3834d'; g.fillRect(Math.round(X + ((x - X) / d) * q * k * 1.5), Math.round(Y + ((y - Y) / d) * q * k * 1.5) - 3 * k, 2 * k, 2 * k); } }
+        r(-3, 2, 8, 1, 'rgba(8,20,40,0.35)');
+        r(-3, 0, 7, 1, '#8f7257'); r(-2, 1, 5, 1, '#4a372c'); r(0, -4, 1, 4, '#4b3324'); r(-2, -2, 5, 1, '#d8ccae');
+      });
       if (!gone) {
         // the hall, once there is one, and the banner
         if (R.towns[i].world.byType.townhall.length) {
@@ -453,6 +313,17 @@ export class WorldMap {
       const X = Math.round(ox + tx * z);
       const Y = Math.round(oy + ty * z);
       const r = (ax: number, ay: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(X + ax * pk, Y + ay * pk, w * pk, h * pk); };
+      if (seaWay(p)) {
+        const [ax] = place(R, p, 1.5), [cx] = place(R, p, -1.5), end = p.kind === 'army' || !!p.group.length;
+        for (let q = 1; q < 9; q++) { // the wake opens out behind her and fades
+          const [wx, wy] = place(R, p, q * 0.42), w = Math.ceil(q / 3) * pk * 0.5, X2 = ox + wx * z, Y2 = oy + wy * z + pk;
+          g.fillStyle = `rgba(226,240,244,${(0.62 - q * 0.065).toFixed(2)})`;
+          for (const s of [-1, 1]) g.fillRect(Math.round(X2 - pk / 2), Math.round(Y2 + s * w * 1.1), pk, Math.max(1, pk / 2));
+        }
+        const cv = sailing(p.id, cx < ax, end ? 'folk' : p.food ? 'food' : p.goods ? 'goods' : ''), k2 = Math.max(1, pk * 0.5), bob = Math.round(Math.sin(now / 420 + p.id) * 0.6 * k2);
+        g.drawImage(cv, Math.round(X - 9.5 * k2), Math.round(Y - 16 * k2) + bob, 19 * k2, 19 * k2);
+        continue;
+      }
       if (p.kind === 'caravan' && TOOLS.carts && !p.cart) { // no cart to be had: a pack on the back
         r(-1, 1, 4, 1, 'rgba(0,0,0,0.35)');
         r(0, -3, 1, 1, '#e6b98f'); r(0, -2, 1, 2 + (step ? 1 : 0), '#5f7fa3'); r(-1, -2, 1, 2, p.food ? '#e3bd4b' : '#b48a5c');
@@ -481,6 +352,17 @@ export class WorldMap {
         r(1, 0, 2, 0.5, '#6b4a2b'); // the shafts, and whoever pulls
         r(3, -3, 1, 1, '#e6b98f'); r(3, -2, 1, 2, '#5f7fa3');
         r(step ? 3 : 2.5, 0, 0.5, 2, '#4a321c'); r(step ? 3 : 4, 0, 0.5, 2, '#4a321c');
+      }
+    }
+
+    // townsfolk mending a road, or camping by a river until the bridge is up
+    for (const w of gangs(R.region, R.tick)) {
+      const X = Math.round(ox + ((w.i % R.region.w) + 0.5) * z), Y = Math.round(oy + (Math.floor(w.i / R.region.w) + 0.5) * z), hit = Math.floor(now / 300);
+      const r = (a: number, b: number, wd: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(Math.round(X + a * pk), Math.round(Y + b * pk), Math.ceil(wd * pk), Math.ceil(h * pk)); };
+      if (w.camp) for (let q = 0; q < 4; q++) r(-7 - q * 0.5, -3 + q, 1 + q, 1, q ? '#cbb88f' : '#e6d8b4');
+      for (let q = 0; q < w.n; q++) {
+        const a = -3 + q * 2, b = (q % 2) * 2 + 1, up = (hit + q) % 2;
+        r(a, b, 1, 1, '#e6b98f'); r(a, b + 1, 1, 2, ['#7a6a9a', '#5f7fa3', '#9a6a5a', '#5f8a6a'][q]); r(a + 1, b + (up ? -0.5 : 1), 0.5, 1.5, '#8a5a32');
       }
     }
 
