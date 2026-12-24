@@ -79,6 +79,11 @@ export interface Building extends Rect {
   logs?: number; // firewood on the stack, in days of an ordinary home's fire
   cold?: boolean; // not enough of it to burn today
   keep?: number; // as many days of it as those who live there like to have by them
+  craft?: 'smith' | 'mill'; // a workshop with a forge, or one that grinds
+  // iron.ts
+  iron?: number; // kilos of bar iron lying here
+  old?: number; // and of worn-out iron, waiting for the smith
+  kit?: { axe: number; plough: number; saw: number }; // what the sets in `tools` are made up of: how many hands each kind is enough for
 }
 
 export interface Traits {
@@ -382,6 +387,7 @@ export interface Person {
   journal: Entry[]; // everything recent
   life: Entry[]; // milestones, kept forever
   turn?: Turn; // what they have said they will do today on a house
+  blooms?: number; // how often they have helped to smelt iron (iron.ts)
 }
 
 export interface Params {

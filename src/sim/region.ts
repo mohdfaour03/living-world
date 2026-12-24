@@ -2,6 +2,7 @@
 // Where a town sits decides what it is good at, which is what gives towns a reason to trade.
 import { RNG, clamp01, hash2 } from './rng.ts';
 import { WAYS, survey, type Ford, type Gang, type Made } from './ways.ts';
+import { IRON, lode } from './iron.ts';
 
 export const LAND = { DEEP: 0, SHALLOW: 1, PLAIN: 2, FOREST: 3, HILL: 4, MOUNTAIN: 5, RIVER: 6, BEACH: 7 } as const;
 /** effort to cross a tile; 0 = impassable */
@@ -40,6 +41,9 @@ export class Region {
   gangs: Gang[] = []; // townsfolk out working on a road or a bridge
   season = 0; // the one the routes were last worked out for
   version = 0; // goes up when a road on the map looks different
+  // iron.ts
+  ore?: Uint8Array; // 1 where ore can be dug
+  pits?: { i: number; by: number; since: number; last: number }[]; // where the town on site `by` digs and smelts, since when, and the day it last did
 
   constructor(rng: RNG, wanted: number) {
     const { w, h } = this;
@@ -163,6 +167,7 @@ export class Region {
         kind: r.sea > 0.2 ? 'coastal town' : o > 0.6 && o > f ? 'hill town' : r.wood > 0.42 ? 'woodland town' : r.river > 0.02 ? 'river town' : 'market town',
       });
     }
+    if (IRON.ore) this.ore = lode(this, salt);
   }
 
   near(i: number): number[] {

@@ -9,6 +9,7 @@ import { hash2 } from './rng.ts';
 import { TILE } from './world.ts';
 import { remember } from './psyche.ts';
 import { borrow, grip } from './tools.ts';
+import { ironPrice, nails, nailsIn } from './iron.ts';
 import { endTurn, free, muster, spare } from './hands.ts';
 import { haul, hew } from './woods.ts';
 
@@ -44,6 +45,8 @@ export const KINDS = [
   { name: 'brick under tiles', days: 35, goods: 27, bare: 35, frame: 300 },
 ];
 const kind = (b: Building) => KINDS[b.made ?? 1];
+/** The goods in one, less the nails and hinges where iron is counted by itself (iron.ts). */
+const goodsIn = (to: number) => KINDS[to].goods - nailsIn(to).less;
 /** Everything but a house costs by the ground it covers, against an ordinary house of three tiles by two. */
 const bulk = (b: Building) => (b.type === 'house' ? 1 : (b.w * b.h) / 6);
 const MARGIN = 1.25; // what a master asks above the wages, for tools, carting and risk (a guess)
@@ -79,6 +82,8 @@ export interface Work {
   who?: number; // the tenant paying for it, when the owner does not
   help?: number[]; // neighbours who said they would come today
   hewn?: boolean; // its timber has been felled
+  iron?: number; // kilos of nails and hinges it still wants (iron.ts), and the smith they lie ready at
+  nails?: number;
 }
 
 /** What can be seen from the street. The map is painted again only when this changes. */
@@ -133,14 +138,14 @@ const payer = (sim: Simulation, b: Building): Person | null => {
   return id >= 0 ? sim.people[id] : null;
 };
 /** What whoever pays for this building could put into it, over what they cannot do without: for a business, a week's wages and its owner's keep. */
-function purse(sim: Simulation, b: Building): number {
+export function purse(sim: Simulation, b: Building): number {
   const p = payer(sim, b);
   if (!p || isPublic(b)) return Math.max(0, sim.treasury - kept(sim));
   if (!mine(b)) return p.money;
   return rising(b) ? b.cash : Math.max(0, b.cash - b.employees.length * b.wage * 6) + Math.max(0, p.money - 100);
 }
 /** Coins leave the payer; what comes back is what there was to be had, and goes to whoever is owed. */
-function pay(sim: Simulation, b: Building, sum: number): number {
+export function pay(sim: Simulation, b: Building, sum: number): number {
   const p = payer(sim, b);
   let got: number;
   if (!p || isPublic(b)) {
@@ -160,7 +165,7 @@ function pay(sim: Simulation, b: Building, sum: number): number {
 }
 const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s = 0; for (const w of W) s += w.wage; return W.length ? s / W.length : 9 * sim.wageLevel; };
 const goodsPrice = (sim: Simulation) => sim.world.byType.market[0]?.priceGoods ?? 14;
-export const price = (sim: Simulation, to: number, part = 1) => part * (Math.max(0, KINDS[to].days * WORKS.days + haul(sim, to, KINDS[to].goods)) * wage(sim) * MARGIN + KINDS[to].goods * goodsPrice(sim));
+export const price = (sim: Simulation, to: number, part = 1) => part * (Math.max(0, KINDS[to].days * WORKS.days + haul(sim, to, KINDS[to].goods)) * wage(sim) * MARGIN + goodsIn(to) * goodsPrice(sim) + (nailsIn(to).iron && nailsIn(to).iron * ironPrice(sim)));
 
 /** Timber, nails and tiles: from the shelves of the workshop on the job, then the others', then what is on sale in the market. */
 function supply(sim: Simulation, b: Building, want: number, first: Building | null) {
@@ -198,8 +203,8 @@ function best(sim: Simulation): number {
 const craftFor = (is: Work['is'], to: number) => (to === 0 ? -1 : to === 2 && is !== 'mend' ? KILN : JOINTS);
 const start = (b: Building, is: Work['is'], to: number, part = 1, rotten = false): Work => {
   const days = Math.max(0.5, KINDS[to].days * WORKS.days * part * bulk(b));
-  const old = WORKS.reuse && is === 'again' && !rotten ? kind(b).goods * (1 - (b.wear ?? 0)) * SAVED : 0; // never more than was in it
-  return (b.work = { is, to, all: days, left: days, goods: Math.max(0, KINDS[to].goods * part - old) * bulk(b), come: 0, by: -1, crew: [], done: 0, go: false, wait: 0 });
+  const old = WORKS.reuse && is === 'again' && !rotten ? goodsIn(b.made ?? 1) * (1 - (b.wear ?? 0)) * SAVED : 0; // never more than was in it
+  return (b.work = { is, to, all: days, left: days, goods: Math.max(0, goodsIn(to) * part - old) * bulk(b), come: 0, by: -1, crew: [], done: 0, go: false, wait: 0 });
 };
 /** The best that can be paid for with something to spare. */
 const within = (sim: Simulation, money: number, size = 1) => {
@@ -420,6 +425,7 @@ function site(sim: Simulation, b: Building) {
     if (to !== w.to) return void start(b, 'new', to);
   }
   hew(sim, w); // trees come before nails
+  nails(sim, b, w.goods / goodsIn(w.to));
   const far = 1 - w.left / w.all;
   // enough for a third of the job ahead of the work
   const want = w.bare ? 0 : Math.min(w.goods, w.goods * (far + 0.34)) - w.come;
@@ -484,7 +490,7 @@ function site(sim: Simulation, b: Building) {
     if (!w.go && w.to === 0 && w.home && rising(b) && b.residents.length) { release(sim, b); w.own = true; }
     if (!can && w.wait === 12 && w.to > best(sim)) { // nobody left who knows how: it will have to be something plainer
       const lie = loose(w);
-      const plain = start(b, w.is, w.is === 'mend' ? w.to : best(sim), w.is === 'mend' ? w.goods / (KINDS[w.to].goods * bulk(b)) : 1);
+      const plain = start(b, w.is, w.is === 'mend' ? w.to : best(sim), w.is === 'mend' ? w.goods / (goodsIn(w.to) * bulk(b)) : 1);
       Object.assign(plain, { left: plain.all * (1 - far), come: plain.goods * far + lie, wait: 13, home: w.home, who: w.who });
       cartBack(sim, b, Math.max(0, plain.come - plain.goods)); // a plainer one needs less
       return;
@@ -553,7 +559,7 @@ const decay = (sim: Simulation, b: Building) => {
 
 /** What pulling a house down throws away: what it would fetch as it stands, less the timber that goes into the next. */
 const lost = (sim: Simulation, h: Building, rotten: boolean) =>
-  rotten ? 0 : price(sim, h.made ?? 0, 1 - bill(h.wear ?? 0)) - (WORKS.reuse ? kind(h).goods * (1 - (h.wear ?? 0)) * SAVED * goodsPrice(sim) : 0);
+  rotten ? 0 : price(sim, h.made ?? 0, 1 - bill(h.wear ?? 0)) - (WORKS.reuse ? goodsIn(h.made ?? 1) * (1 - (h.wear ?? 0)) * SAVED * goodsPrice(sim) : 0);
 
 function upkeep(sim: Simulation, h: Building, day: number) {
   const K = kind(h), made = h.made ?? 0;
@@ -632,7 +638,7 @@ function repairs(sim: Simulation, b: Building, day: number) {
     return;
   }
   const part = bill(b.wear!);
-  if (money > (ours ? KINDS[made].goods * goodsPrice(sim) * size * part * 1.2 : price(sim, made, size * part) * 1.5)) start(b, 'mend', made, part);
+  if (money > (ours ? goodsIn(made) * goodsPrice(sim) * size * part * 1.2 : price(sim, made, size * part) * 1.5)) start(b, 'mend', made, part);
 }
 
 // ---------------------------------------------------------------- who needs a house

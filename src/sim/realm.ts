@@ -19,6 +19,7 @@ import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { together } from './hands.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 import { recall, stepWays, tread } from './ways.ts';
+import { pack, tyres, unload } from './iron.ts';
 import { afloat, back, castOff, dailyBoats, embark, fare, moor, passage, sail, venture, waterway, type Venture } from './boats.ts';
 
 export interface Party {
@@ -42,6 +43,7 @@ export interface Party {
   boat?: { b: number; life: number }; // whose boat they are in, by its owner's place (-1 for nobody's in particular), and what is left of it
   sea?: Route; // the way they take over water; they are on no road then
   way?: Route; // the way over land they set out on, while ways change (ways.ts)
+  iron?: number; // kilos of bar iron they carry (iron.ts)
 }
 export interface Tie {
   v: number; // -100 (hatred) .. 100 (friendship)
@@ -474,11 +476,17 @@ export class Realm {
     if (merchant.trips === 1) sim.milestone(merchant, 'merchant', { s: this.towns[best.j].townName });
     else sim.log(merchant, ship ? 'sailed' : TOOLS.carts && !cart ? 'on_foot' : 'caravan', { s: this.towns[best.j].townName });
     this.totals.caravans++;
-    const cargo = { food: best.kind === 'food' ? q : 0, goods: best.kind === 'goods' ? q : 0 };
+    const cargo = { food: best.kind === 'food' ? q : 0, goods: best.kind === 'goods' ? q : 0, ...this.packIron(i, best.j, merchant, !!(ship || cart), ship ? 0 : q / load[best.kind]) };
+    if (cart && !ship) tyres(cart, roadWear(days));
     if (ship) {
       for (const p of ship.by.crew) sim.log(p, 'crewed', { o: merchant.id, s: this.towns[best.j].townName });
       this.send({ kind: 'caravan', from: i, to: best.j, group: [], ...cargo, coin: 0, ...sail(this, i, ship.by) }, ship.by.way.days);
     } else this.send({ kind: 'caravan', from: i, to: best.j, people: [{ w: i, id: merchant.id }], group: [], ...cargo, coin: 0, ...(cart && { cart: { b: cart.id, life: Math.max(0, lend(cart) - roadWear(days)) } }) }, days);
+  }
+  /** Kilos of iron a party has room for beside so much of a load: half a tonne on a cart or in a boat, 18 on a back. */
+  private packIron(from: number, to: number, lead: Person, wheels: boolean, full = 0): { iron?: number } {
+    const iron = pack(this, from, to, lead, (wheels ? 500 : 18) * Math.max(0, 1 - full));
+    return iron ? { iron } : {};
   }
   payMerchant(d: Depot, amount: number) {
     if (amount <= 0) return;
@@ -522,6 +530,7 @@ export class Realm {
         return;
       }
       host.treasury += p.coin;
+      if (p.iron) unload(host, p.people.length ? this.person(p.people[0]) : null, p.iron);
       const m = host.world.byType.market;
       if (p.food && m.length) for (const b of m) b.stockFood += p.food / m.length;
       return;
@@ -550,6 +559,7 @@ export class Realm {
         if (seized) this.incident(p.to, p.from, 6, 'a seized cargo', p.people[0]);
         if (seized && p.cart && !this.ruined[p.to]) { leaveCart(host, p.cart.life); p.cart = undefined; } // cart and all
         if (seized && p.boat) { moor(host, { b: -1, life: p.boat.life }); p.boat = undefined; } // or the boat; they walk home
+        if (p.iron && !this.ruined[p.to]) thief ? unload(thief.s, thief.p, p.iron) : unload(host, null, p.iron);
         if (thief) this.loot(thief.s, thief.p, home, p.food * this.stats[p.to].price + p.goods * this.stats[p.to].goods, p.food, p.goods);
         const store = WORKS.land && seized ? host.world.byType.market[0] : null;
         if (store) { store.stockFood += p.food; store.stockGoods += p.goods; }
@@ -565,9 +575,11 @@ export class Realm {
       this.obs.trade.push({ a: p.from, b: p.to, v });
       if (this.obs.trade.length > 6000) this.obs.trade.splice(0, 1500);
       this.mingle(host, lead, home, 7);
-      return this.homeward(p);
+      if (p.iron) unload(host, lead, p.iron);
+      return this.homeward(p, this.packIron(p.to, p.from, lead, !!(p.cart || p.boat)));
     }
     if (p.cart && !this.ruined[p.to]) leaveCart(host, p.cart.life); // whoever drove it died on the way
+    if (p.iron && !this.ruined[p.to]) unload(host, null, p.iron);
     if (p.kind === 'aid' && !this.ruined[p.to]) {
       const m = host.world.byType.market;
       for (const b of m) b.stockFood += p.food / m.length;
@@ -942,6 +954,7 @@ export class Realm {
     const rest = sim.living.filter((p) => p.alive && !p.away);
     if (rest.length) this.emigrate(sim, rest, near);
     castOff(this, i);
+    this.region.pits = this.region.pits?.filter((q) => q.by !== this.site[i]);
     this.ruined[i] = true;
     this.region.connect(this.live().map((k) => this.site[k])); // nobody keeps up the road any more
     for (let k = 0; k < this.lord.length; k++) if (this.lord[k] === i) this.lord[k] = -1;
