@@ -91,3 +91,22 @@ Numbers 5 and 8 are the ones to look at first. 5 must come out the same way with
 the answer.
 
 ## What it showed
+40 worlds of 40 years, four ways, commit 3d32096, with all the other rules of that day on. In brackets is the 95% range over the worlds. *Held* means the whole range lies inside what
+was expected, *missed* that it lies outside, *cannot tell* anything else.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | 45 to 65% of towns have a landing place | 61% (57 to 66) | cannot tell; the figure is inside |
+| 2 | 40 to 90% of the towns joined by water have a boat, 0.5 to 2 each | 85% (81 to 89), 1.6 each (1.4 to 1.7) | held |
+| 3 | 3 to 10 voyages a year for each boat, and I expected it to come out low | 1.8 (1.5 to 2.0) | **missed**, low as feared |
+| 4 | 10 to 40% of the trade between them goes over water, by worth | 66% (63 to 69) | **missed** |
+| 5 | Owners earn 0.8 to 1.6 times what a boat costs them | 2.1 (1.8 to 2.5); 3.6 when a boat costs half, 1.3 when it costs double | **missed** |
+| 6 | 0.2 to 1.5% of boats lost in a year, drowning under 1% of deaths | 0.8% (0.6 to 1.0); about 0.5% of deaths | held |
+| 7 | Bread costs more nearly the same, by 2 to 20% | 29.0% apart against 29.9% without boats | cannot tell; the figure is inside |
+| 8 | Hunger and deaths change by less than a tenth | hungry 0.76 against 0.70%, deaths 26.0 against 25.7 per 1,000 | held for deaths; cannot tell for hunger |
+
+**In plain words.** Where towns can be reached by water nearly all of them come to have a boat, without anybody being told to. A boat makes fewer voyages than one did, but each carries so much
+that most of the trade goes that way. A dearer boat means fewer boats that still pay, as it should: the guess about what a boat costs does not decide the answer.
+
+**Not explained yet:** why boats lie idle most of the year and still pay twice their cost. The owner's fee is a share of what the voyage earns, so a few very good voyages are enough. Real owners in that position
+would have built more boats until it paid less, and nobody here does so because a boat is only ordered when trade was missed.

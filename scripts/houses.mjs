@@ -50,7 +50,7 @@ if (mode === 'run') {
     const add = s.world.addHouse, note = s.note.bind(s), die = s.die.bind(s), payroll = s.payroll.bind(s);
     s.payroll = (b) => { const was = b.cash; payroll(b); if (b.type === 'farm') t.now.farmPay += was - b.cash; };
     s.die = (p, c) => { // of what, and how old
-      const a = s.age(p), k = `${a < 5 ? 'small children' : a > 62 ? 'the old' : 'others'}: ${c === 'starvation' ? 'hunger' : c === 'childbirth' ? c : /old age|a fever|an accident|a sudden illness/.test(c) ? 'the everyday risk' : /wounds|bandits|feud/.test(c) ? 'violence' : c === 'ill health' ? 'health run out' : 'an epidemic'}`; // the last but one: neither starving nor sick on the day, but weakened by either, or by the cold
+      const a = s.age(p), k = `${a < 5 ? 'small children' : a > 62 ? 'the old' : 'others'}: ${c === 'starvation' ? 'hunger' : c === 'childbirth' ? c : /old age|a fever|an accident|a sudden illness/.test(c) ? 'the everyday risk' : /wounds|bandits|feud/.test(c) ? 'violence' : /drown/.test(c) ? 'lost at sea' : c === 'ill health' ? 'health run out' : 'an epidemic'}`; // the last but one: neither starving nor sick on the day, but weakened by either, or by the cold
       if (p.alive) t.now.why[k] = (t.now.why[k] ?? 0) + 1;
       return die(p, c);
     };
