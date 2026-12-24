@@ -110,7 +110,7 @@ function carry(s: Pix, load: string, face: number, by: number, x: number, w: num
 
 const cache = new Map<string, HTMLCanvasElement>();
 /** up and down are the two halves of a stroke with whatever tool they hold. */
-export type Pose = 'stand' | 'step1' | 'step2' | 'lie' | 'up' | 'down';
+export type Pose = 'stand' | 'step1' | 'step2' | 'lie' | 'sit' | 'up' | 'down';
 const LOADS = ['plank', 'bucket', 'hod', 'tool', 'pack', 'shafts', 'spear'];
 
 
@@ -141,7 +141,7 @@ export function sprite(p: Person, years: number, top: string, dir: number, pose:
   const boot = ink('#2c2220');
   const eye = ink('#231a1c');
   const skirt = p.sex === 'f' && size === 2;
-  const legs = size === 2 ? 3 : size === 1 ? 2 : 1;
+  const legs = pose === 'sit' ? 1 : size === 2 ? 3 : size === 1 ? 2 : 1;
   const body = size === 2 ? 6 : size === 1 ? 4 : 3;
   const bw = size === 2 ? 6 : size === 1 ? 5 : 4;
   const hw = size === 0 ? 5 : 6;
@@ -154,7 +154,10 @@ export function sprite(p: Person, years: number, top: string, dir: number, pose:
   const by = g - legs - body + 1 - bob; // top of the body
   const bx = 8 - (bw >> 1);
   // legs
-  if (side) {
+  if (pose === 'sit') { // on the ground, feet out in front
+    if (side) { s.rect(f > 0 ? 8 : 4, g, 5, 1, leg); s.rect(f > 0 ? 12 : 3, g - 1, 1, 2, boot); s.rect(7, g, 2, 1, leg); }
+    else { s.rect(bx, g, bw, 1, leg); if (dir === 0) { s.rect(bx, g, 2, 1, boot); s.rect(bx + bw - 2, g, 2, 1, boot); } }
+  } else if (side) {
     s.rect(7 + (walk ? walk * 2 : 0) - (walk ? 0 : 0), g - legs + 1, 2, legs, leg);
     if (walk) s.rect(7 - walk * 2, g - legs + 1, 2, legs, leg);
     s.rect(7 + walk * 2 + (f > 0 ? 0 : -1), g, 3, 1, boot);
