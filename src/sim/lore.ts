@@ -326,7 +326,8 @@ export class Head {
   nKinds: number;
   /** The kind of stuff. */
   kind: Int32Array;
-  /** What one unit of it is worth to this person, in the unit of drive(). 0 as long as they have never used any up. */
+  /** What one unit of it is worth to this person, in the unit of drive(): what the ways they know that use it up bring for a
+   *  unit. 0 as long as they know no such way. */
   worth: Float32Array;
   /** 1 when the caller gave that worth with setWorth(); learn() then leaves it alone. */
   given: Uint8Array;
@@ -658,7 +659,8 @@ function find(h: Head, way: number): number {
   return -1;
 }
 
-/** Brings a head up to a day: evidence loses half its weight in HEAD.half years. Days that run backwards change nothing. */
+/** Brings a head up to a day: evidence loses half its weight in HEAD.half years, and what stuff is worth is reckoned anew. Days
+ *  that run backwards change nothing. */
 function age(h: Head, day: number): void {
   const from = h.day;
   h.day = day;
@@ -666,6 +668,56 @@ function age(h: Head, day: number): void {
   const f = Math.pow(0.5, (day - from) / (HEAD.half * h.year)), ev = h.ev, asked = h.asked;
   for (let i = 0, n = h.nWays; i < n; i++) ev[i] *= f;
   for (let c = 0, n = h.nKinds; c < n; c++) asked[c] *= f;
+  settle(h);
+}
+
+let S_NUM = new Float64Array(32), S_DEN = new Float64Array(32); // for settle(): what the uses of each kind brought, and the units used
+/**
+ * What a unit of each kind of stuff is worth to this person, reckoned from what they believe of the ways that use it up: what the
+ * rest of such a way brings, each need at the relief they are used to and other stuff at its worth, less its time, over the units
+ * that go in. Ways count by their evidence, so it is what a unit has usually brought them. It is never less than nothing. A worth
+ * the caller gave stays, and so does the worth of stuff that no way they know uses up. Each kind is reckoned with the worths as
+ * they stood, so a change takes a day for each step from bread to coin to work.
+ * It is reckoned from beliefs and not learned use by use, because a worth that is only mended by using the stuff can go wrong for
+ * good: somebody who came to hold coin dearer than the bread it buys would never buy again, and so never find out.
+ */
+function settle(h: Head): void {
+  const nK = h.nKinds, time = h.time > 0 ? h.time : 0;
+  if (nK > S_NUM.length) {
+    S_NUM = new Float64Array(nK * 2);
+    S_DEN = new Float64Array(nK * 2);
+  }
+  let any = false;
+  for (let i = 0, n = h.nWays; i < n; i++) {
+    const from = i * OUT, to = from + h.outN[i];
+    let uses = false, all = 0;
+    for (let e = from; e < to; e++) {
+      const k = h.outKind[e], a = h.outAmt[e];
+      if (k >= 0) {
+        all += h.worth[h.outAt[e]] * a;
+        if (a < 0) uses = true;
+      } else all += h.relief[-1 - k] * a;
+    }
+    const sh = h.share[i], ev = h.ev[i];
+    if (!uses || !(sh > 0) || !(ev > 0)) continue;
+    if (!any) {
+      for (let c = 0; c < nK; c++) S_NUM[c] = S_DEN[c] = 0;
+      any = true;
+    }
+    for (let e = from; e < to; e++) {
+      const a = h.outAmt[e];
+      if (h.outKind[e] < 0 || !(a < 0)) continue;
+      const c = h.outAt[e];
+      S_NUM[c] += ev * (sh * (all - h.worth[c] * a) - h.ticks[i] * time);
+      S_DEN[c] -= ev * sh * a;
+    }
+  }
+  if (!any) return;
+  for (let c = 0; c < nK; c++) {
+    if (!(S_DEN[c] > 0) || h.given[c] !== 0) continue;
+    const w = S_NUM[c] / S_DEN[c];
+    h.worth[c] = w > 0 ? w : 0;
+  }
 }
 
 /** How far drive() falls when need j rises by `a` from where it stands. A level cannot pass 1 or drop below 0. */
@@ -994,13 +1046,14 @@ export function choose(h: Head, dice: Dice, day: number, part: number, levels: L
  * What the doing was worth, pays(h, out, levels, weights), is set against what was believed, which is nothing for a way new to
  * them. The spread moves towards the square of the difference, and a difference of more than HEAD.odd roots of the spread marks the
  * way as odd, for good.
- * It also moves what the person holds in general. What a unit of a kind of stuff is worth to them is learned where it goes in: a
- * unit was worth what the rest of that doing came to, time taken off, for each unit that went, and never less than nothing. The
- * first such doing sets the worth and every later one moves it by HEAD.least. So bread is worth what eating it relieved, and coin
- * what was got for it. A worth given with setWorth() is left alone, and stuff that only ever comes in has no worth. The relief
- * they are used to for each need in `out` moves the same way, towards the fall in drive() for a rise of 1. What a tick of their
- * time usually brings is what their doings brought over the ticks they took, the last ones counting most (each doing takes
- * HEAD.least off the weight of all before it); stuff whose worth the caller gave is left out there, because it pays later.
+ * It also moves what the person holds in general. The relief they are used to for each need in `out` moves towards the fall in
+ * drive() for a rise of 1: the first doing sets it and every later one moves it by HEAD.least. What a unit of a kind of stuff is
+ * worth to them follows from that and from what they believe of the ways that use the stuff up: a unit is worth what the rest of
+ * such a way brings, time taken off, for each unit that goes in, and never less than nothing. So bread is worth what eating it
+ * relieves, and coin what is got for it. It is reckoned anew on the first call of every day, and at once when stuff goes in that
+ * they held no worth for. A worth given with setWorth() is left alone, and stuff that only ever comes in has no worth. What a tick
+ * of their time usually brings is what their doings brought over the ticks they took, the last ones counting most (each doing
+ * takes HEAD.least off the weight of all before it); stuff whose worth the caller gave is left out there, because it pays later.
  * Where the way is believed to bring the kind of stuff in its second slot, the day counts for wanting it: a try that came to
  * nothing is a day on which they wanted it and could not get it, one that came to something a day on which they got it. The share
  * of days of want for that kind moves once a day, a day on which they got it after all counts as got, and how badly off they were
@@ -1039,22 +1092,20 @@ export function learn(h: Head, day: number, way: number, out: Outcome, levels: L
   h.last[i] = day;
   h.times[i] += 1;
   if (came > 0) {
+    let first = false; // stuff went in that they hold no worth for yet
     for (let q = 0; q < n; q++) {
       const a = amounts[q];
       if (!a) continue;
       const k = kinds[q];
       if (k >= 0) {
         const c = place(h, k);
-        if (a > 0 || h.given[c] !== 0) continue;
-        // what went in: a unit of it was worth what the rest of the doing came to, for each unit that went
-        let to = (now - came * h.worth[c] * a) / (-a * came);
-        if (!(to > 0)) to = 0;
-        h.worth[c] = h.worth[c] > 0 ? h.worth[c] + least * (to - h.worth[c]) : to;
+        if (a < 0 && h.worth[c] === 0 && h.given[c] === 0) first = true;
       } else if (lv !== null && -1 - k < h.nNeeds) {
         const j = -1 - k, to = fall(lv, wt!, j, a) / a;
         h.relief[j] = h.relief[j] > 0 ? h.relief[j] + least * (to - h.relief[j]) : to;
       }
     }
+    if (first) settle(h);
   }
   // what a tick of their time brings: this doing joins the ones before, which count a little less each time
   const kept = (1 - least) * h.spent, span = kept + (out.ticks > 0 ? out.ticks : 0);
