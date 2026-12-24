@@ -66,6 +66,7 @@ export interface Work {
   done: number; // days worked since the last reckoning, by people who have to be paid for it
   go: boolean; // paid for and supplied, so there is something to do today
   wait: number; // days it has stood still
+  bare?: boolean; // it goes on without any more goods, pegged and lashed
   own?: boolean; // a family is doing it with its own hands, on the days nobody employs them
   home?: boolean; // whoever ordered it means to live in it
   who?: number; // the tenant paying for it, when the owner does not
@@ -401,16 +402,18 @@ function site(sim: Simulation, b: Building) {
   }
   const far = 1 - w.left / w.all;
   // enough for a third of the job ahead of the work
-  const want = Math.min(w.goods, w.goods * (far + 0.34)) - w.come;
-  const stuff = () => w.come >= Math.min(w.goods, w.goods * (far + 0.1)) - 1e-6;
+  const want = w.bare ? 0 : Math.min(w.goods, w.goods * (far + 0.34)) - w.come;
+  const stuff = () => !!w.bare || w.come >= Math.min(w.goods, w.goods * (far + 0.1)) - 1e-6;
   // Posts and thatch can go up without a nail, pegged and lashed, which takes longer. So a hut never waits for a shop, and the
   // first workshop does not have to wait for a workshop.
   const makeDo = () => {
     if (!WORKS.need || w.to > 0 || stuff()) return;
     cartBack(sim, b); // the odd plank is of no use by itself
-    w.left += (w.goods - w.come) * PEGGED;
-    w.all += (w.goods - w.come) * PEGGED;
-    w.goods = w.come = 0; // from here on nothing more is needed, and what is built in is used up
+    const more = (w.goods - w.come) * PEGGED;
+    w.left += more;
+    w.all += more;
+    w.goods = w.come && w.come / (1 - w.left / w.all); // so that what has come still counts as built in, all of it
+    w.bare = true;
   };
   w.crew.length = 0;
   let queue = false; // there are builders who could do it, and they are all at work somewhere else
