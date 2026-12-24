@@ -3,8 +3,8 @@
 The old experiment ([invention.md](invention.md)) ended with progress fading, and with two suspects: how people search, and how many steps
 the rules hold at all. The second was never measured. It is now. **The rules end ten deeds deep, with 1,329 different things. Nothing in them
 digs or warms better than what two deeds from raw stuff give. Beyond two deeds there are six steps of more than 3%, in all six needs together.**
-The bands of round four stood at that limit for digging and warmth, and at the best that stone allows for cutting. So for most of what
-they needed, the fade was the ceiling and not the search.
+The bands of round four stood at that limit for digging and warmth, and at the best that stone allows for cutting. For holding, food and
+looks a tenth or more was left that most bands never found. So both suspects are guilty: the ceiling is low, and the search did not reach it.
 
 The second half of this page is the band rebuilt on the head, and what is expected of it, written before it was run.
 
@@ -157,14 +157,14 @@ from the two who bring it up. Dying: a way is gone when the last head that held 
 ### One choice that had to be made: what children are taught
 The head's rule is that a child takes each way its carers know with a chance of 0.8. Read plainly, that includes every way they tried in
 vain and every way they only heard of. A carer brings up about two children, so a way in one head reaches 1.6 heads of the next generation,
-and every dead end ever tried spreads until everybody carries it. Measured: over 300 years a head held about 800 ways on average (two
-bands), over 1,000 years 4,275 (one band), 99 in 100 of them things that do not work, and that band took fourteen times as long to run.
-6,000 years cannot be run that way.
+and every dead end ever tried spreads until everybody carries it. Measured on the head's first working state: over 300 years a head held
+about 800 ways on average (two bands), over 1,000 years 4,275 (one band), 99 in 100 of them things that do not work, and that band took
+fourteen times as long to run. 6,000 years cannot be run that way.
 
 So in `old` and `head` children are taught what their two carers have by them, as in the old band, each thing with the chance of 0.8. What
 somebody tried in vain is passed on by telling only, and what is only heard is not told on. `teachall` is the plain reading, for 1,000 years
-at most. This is a choice of mine and the head's builder should look at it: without something like forgetting, the plain rule cannot be run
-for long in the towns either.
+at most. This is a choice of mine and the head's builder should look at it. The same may happen in the towns, where there are fewer ways
+to try: nothing in the head is ever forgotten while somebody lives who was told it.
 
 ### Expectations, written on 24 December 2026 before any run of more than six bands
 Seen before writing: that the script runs; `plain` against the old script on 2 bands; 4 bands of 1,000 years each way (tries that came to
@@ -206,7 +206,8 @@ Mine:
 
 ### The run
 `.github/workflows/bands.yml` runs 100 bands of 6,000 years nine ways: `old`, `head`, the three switches, and both strengths of the head
-halved and doubled. It has not been started. Nothing below this line was known when the expectations were written.
+halved and doubled, in 36 lots of 25 bands. It has not been started. To start it, push the joined commit to a branch called `bands-run`,
+or, once the file is on main, use Actions, Bands, Run workflow. Nothing below this line was known when the expectations were written.
 
 ### A first look: 40 bands of 1,000 years, run on the laptop after the expectations
 This is not the run. It is the check that the old search on the head repeats round three, and a first sight of the head's search, on the
