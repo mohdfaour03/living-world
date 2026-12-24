@@ -3,13 +3,15 @@
 import { TOOLS } from '../sim/tools.ts';
 import type { Simulation } from '../sim/sim.ts';
 import { TILE } from '../sim/world.ts';
-import type { Building, Person } from '../sim/types.ts';
+import { DAYS_PER_SEASON, type Building, type Person } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import type { Party } from '../sim/realm.ts';
 import { Layer, MARGIN, S, paintRoom } from './paint.ts';
 import { cart, cartEnd, type Spot } from './sites.ts';
 import { clothes, feet, kitOf, sprite, type Pose } from './folk.ts';
 import { Pix } from './pix.ts';
+import { POT, flames } from './camp.ts';
+import { begun, handsAt } from './now.ts';
 
 export type ColorMode = 'look' | 'activity' | 'mood' | 'creed' | 'faith' | 'wealth' | 'health' | 'age' | 'trait';
 
@@ -50,6 +52,8 @@ const ROOFS_OFF = 32; // from this zoom on, roofs lift off and you can see who i
 const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
 const BUBBLE = ['.XXXXXXX.', 'XXXXXXXXX', 'XX.X.X.XX', 'XXXXXXXXX', '.XXXXXXX.', '..XX.....', '..X......'];
 const BANG = ['XX', 'XX', 'XX', 'XX', '..', 'XX', 'XX'];
+const HAMMER = ['.XXXXX.', 'XXXXXXX', '..XXXX.', '...X...', '...X...', '...X...', '...X...'];
+const GLASS = ['XXXXX', '.XXX.', '..X..', '.X.X.', 'XXXXX'];
 const STAR = ['X..X..X', '.X.X.X.', '..XXX..', 'XXXXXXX', '..XXX..', '.X.X.X.', 'X..X..X'];
 
 const carts = new Map<string, HTMLCanvasElement>();
@@ -106,6 +110,7 @@ export class Renderer {
   private lastNow = 0;
   private movedAt = 0;
   private rooms = new Map<string, HTMLCanvasElement>();
+  private pot: HTMLCanvasElement | null = null;
   private facing = new Map<number, number>();
   private night = document.createElement('canvas');
   private glow = glowDisc();
@@ -129,6 +134,9 @@ export class Renderer {
     this.artTick = -1;
     this.rooms.clear();
     this.facing.clear();
+    this.hands.clear();
+    this.seats.clear();
+    this.callAt = -1;
     this.selected = null;
     this.selectedBuilding = null;
     this.resize();
@@ -178,6 +186,8 @@ export class Renderer {
   private at(p: Person, alpha: number): [number, number] {
     const job = this.jobOf(p);
     if (job) return [job.x / S, job.y / S];
+    const seat = this.seats.get(p.id);
+    if (seat && p.inside >= 0) return [seat[0] / S, seat[1] / S];
     const x = p.prx + (p.rx - p.prx) * alpha;
     const y = p.pry + (p.ry - p.pry) * alpha;
     const f = this.fountain;
@@ -190,16 +200,41 @@ export class Renderer {
   }
   /** The building site someone is working on at this moment, if they are. */
   private siteOf(p: Person): Building | null {
-    if (p.act.kind !== 'work' || !p.act.arrived || p.inside < 0) return null;
+    if (p.inside < 0) return null;
     const b = this.sim.world.buildings[p.inside];
-    return b.work?.crew.includes(p.id) ? b : null;
+    return this.hands.get(b.id)?.includes(p.id) ? b : null;
+  }
+  private hands = new Map<number, number[]>(); // by site: who is working on it at this moment
+  private seats = new Map<number, [number, number, number]>(); // by person: a place by the fire of their camp
+  private callAt = -1;
+  /** Who is to be seen at every site, worked out once for each step of the simulation. */
+  private rollCall() {
+    const sim = this.sim, camps = this.art!.camps;
+    if (this.callAt === sim.tick) return;
+    this.callAt = sim.tick;
+    this.hands.clear();
+    this.seats.clear();
+    for (const b of sim.world.buildings) {
+      const w = b.work;
+      if (!w || !b.occupants.length) continue;
+      const at = handsAt(sim, b);
+      if (at.length) this.hands.set(b.id, at);
+      const camp = camps.get(b.id);
+      if (!camp) continue;
+      let n = 0;
+      for (const id of b.occupants) {
+        if (at.includes(id) || sim.people[id].act.kind === 'sleep') continue;
+        const [x, y, d] = camp.seats[n % camp.seats.length], more = Math.floor(n++ / camp.seats.length) * 4;
+        this.seats.set(id, [x + Math.sign(x - camp.fire[0]) * more, y + more, d]);
+      }
+    }
   }
   /** Which of the jobs on the site is theirs today, and where they are with it, in art pixels. */
   private jobOf(p: Person): (Spot & { half: boolean; out: boolean }) | null {
     const b = this.siteOf(p);
     const spots = b && this.art?.spots.get(b.id);
     if (!b || !spots?.length) return null;
-    const i = b.work!.crew.indexOf(p.id);
+    const i = this.hands.get(b.id)!.indexOf(p.id);
     const s = spots[(i + this.sim.day) % spots.length];
     const again = Math.floor(i / spots.length) * 6; // more hands than places: they stand a little apart
     const t = this.clock + hash2(p.key, 77) * 5;
@@ -291,7 +326,7 @@ export class Renderer {
     if (p === this.selected || p.inside < 0) return false;
     const b = this.sim.world.buildings[p.inside];
     if (b.type === 'park' || b.type === 'plaza' || b.type === 'market') return false;
-    if (this.siteOf(p) || (b.type === 'farm' && b.field && p.act.kind === 'work')) return false; // out in the open
+    if (this.siteOf(p) || this.seats.has(p.id) || (b.type === 'farm' && b.field && p.act.kind === 'work')) return false; // out in the open
     return this.cam.zoom < ROOFS_OFF || (!!b.work && !this.lookIn(b));
   }
 
@@ -355,7 +390,9 @@ export class Renderer {
       this.next = new Layer(sim, sim.season, this.spare);
       this.spare = undefined;
     }
-    if (this.next && ready && this.next.work(6 * more, x, y)) {
+    // the further the season has got on, the more is painted at a time: slowly it goes unseen, at full speed it keeps up
+    const late = 1 + 3 * (sim.day % DAYS_PER_SEASON);
+    if (this.next && ready && this.next.work(Math.min(60, 6 * more * late), x, y)) {
       this.next.refresh(); // whatever changed while it was being painted
       this.next.work(30, x, y);
       this.spare = this.art.cv;
@@ -374,6 +411,7 @@ export class Renderer {
     if (now - this.movedAt < 400) this.clock += Math.min(100, now - this.lastNow) / 1000;
     this.lastNow = now;
     const art = this.scene();
+    this.rollCall();
     const g = this.ctx;
     const z = this.cam.zoom;
     const u = z / S; // screen pixels per art pixel
@@ -472,7 +510,8 @@ export class Renderer {
         const s = (beat + p.id) % 4;
         pose = asleep ? 'lie' : walking && s % 2 ? (s === 1 ? 'step1' : 'step2') : 'stand';
         kit = asleep ? '' : kitOf(sim, p);
-        if (p.act.kind === 'work') ({ dir, pose, kit } = this.labour(p, walking, dir, pose, kit));
+        if (this.seats.has(p.id)) { dir = this.seats.get(p.id)![2]; pose = 'sit'; }
+        else if (p.act.kind === 'work' || this.siteOf(p)) ({ dir, pose, kit } = this.labour(p, walking, dir, pose, kit));
         still = pose === 'stand';
       }
       const cv = sprite(p, f.from.age(p), color, dir!, pose, kit!);
@@ -492,6 +531,24 @@ export class Renderer {
       const idle = still && (beat + p.id * 3) % 14 < 1 ? 1 : 0; // a small shift of weight now and then
       g.drawImage(cv, X - ax * u, Y - (ay - idle) * u, cv.width * u, cv.height * u);
       if (f.cart && dir === 1) pull();
+    }
+
+    // --- the fires of those who camp on their plot: flames while anybody is up, embers while they sleep
+    const fires: [number, number, boolean][] = [];
+    for (const [id, c] of art.camps) {
+      const b = W.buildings[id];
+      if (!b.occupants.length || !seen(c.fire[0], c.fire[1], 60)) continue;
+      const up = awake.has(id);
+      fires.push([c.fire[0], c.fire[1], up]);
+      if (u < 0.5) { box(c.fire[0] - 3, c.fire[1] - 3, 6, 5, up ? '#f08a34' : '#8a3a26'); continue; }
+      if (up) flames(Math.floor(now / 150) + id, (x, y, k) => box(c.fire[0] + x, c.fire[1] + y, 1, 1, k));
+      else for (const x of [-2, 0, 1]) box(c.fire[0] + x, c.fire[1] - 1, 1, 1, (Math.floor(now / 700) + x + id) % 3 ? '#c8452b' : '#f08a34');
+      this.pot ??= POT.canvas();
+      g.drawImage(this.pot, ox + (c.fire[0] - 7) * u, oy + (c.fire[1] - 16) * u, 15 * u, 18 * u);
+      if (up) for (let k = 0; k < 4; k++) {
+        const t = (now / 2400 + k / 4 + hash2(id + 1, 60)) % 1, r = 1 + Math.round(t * 2);
+        box(Math.round(c.fire[0] + Math.sin(t * 5 + id) * 2 + t * 8) - (r >> 1), Math.round(c.fire[1] - 14 - t * 20) - r, r + 1, r + 1, `rgba(214,214,220,${((1 - t) * 0.45).toFixed(2)})`);
+      }
     }
 
     // --- smoke from the hearths that are lit
@@ -555,6 +612,7 @@ export class Renderer {
       n.imageSmoothingEnabled = false;
       const lights: [number, number, number, number][] = [];
       for (const [x, y] of art.lamps) if (seen(x, y, 60)) lights.push([x, y - 12, 46, 0.95 + Math.sin(now / 240 + x) * 0.03]);
+      for (const [x, y, up] of fires) lights.push([x, y - 3, up ? 42 + Math.sin(now / 130 + x) * 1.5 : 16, up ? 1 : 0.7]);
       for (const b of W.buildings) {
         const wins = art.windows.get(b.id);
         if (!wins || !awake.has(b.id) || !seen(b.x * S + 24, b.y * S + 24, 70)) continue;
@@ -579,6 +637,23 @@ export class Renderer {
         if (w > 3) box(x + 1, y, 1, h, `rgba(150,92,40,${(0.6 * dark).toFixed(2)})`);
       }
       for (const [x, y] of art.lamps) box(x - 1, y - 16, 3, 3, `rgba(255,240,190,${dark.toFixed(2)})`);
+    }
+
+    // --- how far each building site has got: a bar over it, bright while somebody is at it today and grey while it stands still
+    if (z >= 8) for (const b of W.buildings) {
+      const w = b.work;
+      if (!w || b.gone || (w.is === 'new' && !begun(b)) || !seen(b.x * S + 24, b.y * S + 24, 60)) continue; // a plot merely pegged out speaks for itself
+      const k = Math.max(1, Math.floor(u)), wide = 18 * k, x = Math.round(ox + (b.x + b.w / 2) * z) - (wide >> 1), y = oy + b.y * z - 7 * k;
+      const c = w.go ? '#f0c04f' : '#aeb6c2', rows = w.go ? HAMMER : GLASS;
+      g.fillStyle = 'rgba(20,14,10,0.78)';
+      g.fillRect(x - k, y - k, wide + 2 * k, 5 * k);
+      g.fillRect(x - 10 * k, y - 3 * k, 9 * k, 9 * k);
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      g.fillRect(x, y, wide, 3 * k);
+      g.fillStyle = c;
+      g.fillRect(x, y, Math.max(k, Math.round(((1 - w.left / w.all) * wide) / k) * k), 3 * k);
+      const lx = x - 9 * k + (rows === GLASS ? k : 0), ly = y - 2 * k + (rows === GLASS ? k : 0);
+      rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'X') g.fillRect(lx + i * k, ly + j * k, k, k); });
     }
 
     // --- marks: home and work of the selected person, or the selected building, and their ties
@@ -647,13 +722,13 @@ export class Renderer {
       g.font = '600 11px system-ui, sans-serif';
       g.textAlign = 'center';
       for (const b of W.buildings) {
-        if ((b.type === 'house' && b !== this.selectedBuilding) || b.gone) continue;
+        if ((b.type === 'house' && b !== this.selectedBuilding && !b.work && !b.ruin) || b.gone) continue;
         const x = ox + (b.x + b.w / 2) * z;
-        const y = oy + b.y * z - 14 * u;
+        const y = oy + b.y * z - (b.work ? 10 * u + 7 : 14 * u);
         if (x < -80 || y < 0 || x > this.cw + 80 || y > this.ch + 10) continue;
         g.lineWidth = 3;
         g.strokeStyle = 'rgba(10,12,16,0.85)';
-        const name = b.ruin && !b.work ? `${b.name}, in ruins` : b.work?.is === 'new' && b.type !== 'house' ? `${b.name}, being built` : b.name;
+        const name = b.ruin && !b.work ? `${b.name}, in ruins` : b.work ? `${b.name}, ${b.work.is === 'new' && !begun(b) ? 'pegged out' : `being ${{ new: 'built', mend: 'mended', again: 'built anew' }[b.work.is]}`}` : b.name;
         g.strokeText(name, x, y);
         g.fillStyle = '#f2efe6';
         g.fillText(name, x, y);

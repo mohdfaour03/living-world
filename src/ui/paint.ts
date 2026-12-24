@@ -8,6 +8,7 @@ import { Pix, crown, ink, inks, patch, pine, speck, tone, wobbleX, wobbleY } fro
 import { BANK, BARK, BEAM, COBBLE, DIRT, DOOR, FLOWER, FOAM, GRASS, LEAVES, LINE, MOSS, PINE, PINERIM, RIM, S, SNOW, SOIL, SPROUT, WALL, WATER, cartsAt, look, ruinAge, sight, stepOf } from './looks.ts';
 import { picture, reach } from './houses.ts';
 import { cart, type Spot } from './sites.ts';
+import { bundles, camping, crowd, hearth, pitch, tent, type Camp } from './camp.ts';
 
 export { S };
 export { building } from './houses.ts';
@@ -18,6 +19,7 @@ export interface Painting {
   windows: Map<number, [number, number, number, number][]>; // lit at night: x, y, w, h
   chimneys: Map<number, [number, number]>;
   spots: Map<number, Spot[]>; // where people work on a building site
+  camps: Map<number, Camp>; // where people live who have no more than a plot yet
   lamps: [number, number][];
   water: [number, number][]; // tiles of open water, for glints
 }
@@ -93,7 +95,7 @@ function pond(g: Pix, cx: number, cy: number, rx: number, ry: number, season: nu
   }
 }
 
-const CHUNK = 12; // tiles: a town is painted in pieces this big, so that no single frame has to wait for all of it
+const CHUNK = 8; // tiles: a town is painted in pieces this big, so that no single frame has to wait for all of it. A piece of 8 takes some 4 ms, one of 12 took 9 and made every season turn with a stutter
 const FAR = ink('#16212b');
 const BAYERISH = (x: number, y: number) => (((x & 3) * 5 + (y & 3) * 11 + ((x ^ y) & 1) * 7) % 16) / 16 + 0.03;
 const isRoad = (t: number) => t === TILE.ROAD || t === TILE.PLAZA || t === TILE.BRIDGE;
@@ -101,6 +103,7 @@ const KIND = [0, 1, 0, 3, 4, 0, 6, 1, 8]; // by tile: 0 grass, 1 water, 3 road, 
 const spotId = (x: number, y: number) => (y + 64) * 512 + x + 64;
 const idle = (b: Building) => !!(b.closed || b.ruin || b.gone || b.work?.is === 'new'); // nobody works its field
 interface Rect { x: number; y: number; w: number; h: number }
+const pitched = new WeakMap<Building, Camp>(); // a family stays where it put up its tent, whatever goes on around it
 
 /**
  * Everything that stands still in a town, for one season, on one canvas. Any piece of it can be painted by itself and
@@ -112,6 +115,7 @@ export class Layer implements Painting {
   windows = new Map<number, [number, number, number, number][]>();
   chimneys = new Map<number, [number, number]>();
   spots = new Map<number, Spot[]>();
+  camps = new Map<number, Camp>();
   lamps: [number, number][] = [];
   water: [number, number][] = [];
   season: number;
@@ -122,6 +126,8 @@ export class Layer implements Painting {
   private fallow!: Uint8Array;
   private tiles!: Uint8Array;
   private seen: string[] = []; // by building: what could be seen of it when it was last painted
+  private taken = new Set<number>(); // tiles under a camp, where no shrub or barrel can stand
+  private paved = true;
   private todo: Rect[] = [];
   private worn: number;
 
@@ -135,7 +141,9 @@ export class Layer implements Painting {
     this.cv.width = this.tw * S;
     this.cv.height = this.th * S;
     this.survey();
+    this.lights();
     this.fields();
+    this.encamp();
     this.seen = sim.world.buildings.map((b) => this.sign(b));
     for (let y = -MARGIN; y < sim.world.h + MARGIN; y += CHUNK) for (let x = -MARGIN; x < sim.world.w + MARGIN; x += CHUNK) this.todo.push({ x, y, w: CHUNK, h: CHUNK });
   }
@@ -159,19 +167,48 @@ export class Layer implements Painting {
       if ((y === W.cy && (x < 2 || x > W.w - 3) && isRoad(W.tiles[y * W.w + (x < 2 ? 2 : W.w - 3)])) || (x === W.cx && (y < 2 || y > W.h - 3) && isRoad(W.tiles[(y < 2 ? 2 : W.h - 3) * W.w + x]))) t = TILE.ROAD;
       T[(y + M) * tw + x + M] = t;
     }
-    const L: [number, number][] = [];
+  }
+  /** Lamps, and whether the square is paved. Neither is counted by the simulation; but on ground that was pegged out last week there is nobody yet to have made them. */
+  private lights() {
+    const W = this.sim.world, L: [number, number][] = [];
+    const hall = W.buildings.find((b) => b.type === 'townhall');
+    this.paved = !(hall?.work?.is === 'new' && hall.built === undefined);
+    const up = W.buildings.filter((b) => !b.gone && !b.ruin && b.work?.is !== 'new' && b.type !== 'park' && b.type !== 'plaza');
+    const busy = (x: number, y: number) => { let n = 0; for (const b of up) if (Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y) < 10 && ++n > 3) return true; return false; };
     for (const b of W.buildings) {
       const X = b.x * S, Y = b.y * S, w = b.w * S, h = b.h * S;
-      if (b.type === 'park') L.push([X + 5, Y + h - 6], [X + w - 6, Y + 14]);
-      else if (b.type === 'plaza') L.push([X + 7, Y + 14], [X + w - 7, Y + 14], [X + 7, Y + h - 6], [X + w - 7, Y + h - 6]);
+      if (b.type === 'park' && busy(b.x + b.w / 2, b.y + b.h / 2)) L.push([X + 5, Y + h - 6], [X + w - 6, Y + 14]);
+      else if (b.type === 'plaza' && this.paved) L.push([X + 7, Y + 14], [X + w - 7, Y + 14], [X + 7, Y + h - 6], [X + w - 7, Y + h - 6]);
     }
     // a lamp at the busier corners
     for (let y = 1; y < W.h - 1; y++) for (let x = 1; x < W.w - 1; x++) {
       if (this.tile(x, y) !== TILE.ROAD || this.tile(x, y - 1) !== TILE.ROAD || this.tile(x + 1, y) !== TILE.ROAD) continue;
-      if (this.tile(x + 1, y - 1) !== TILE.GRASS || Math.hypot(x - W.cx, y - W.cy) > 26 || L.some(([a, c]) => Math.abs(a - x * S) + Math.abs(c - y * S) < 110)) continue;
+      if (this.tile(x + 1, y - 1) !== TILE.GRASS || Math.hypot(x - W.cx, y - W.cy) > 26 || L.some(([a, c]) => Math.abs(a - x * S) + Math.abs(c - y * S) < 110) || !busy(x, y)) continue;
       L.push([(x + 1) * S + 2, y * S - 1]);
     }
     this.lamps = L;
+  }
+  /** Families living on a plot whose house is not up yet find a bit of grass near it for a tent and a fire. */
+  private encamp() {
+    const W = this.sim.world, who = W.buildings.filter(camping);
+    this.camps = new Map();
+    this.taken.clear();
+    if (!who.length) return;
+    const used = new Set<number>(); // where a trestle, a heap or a cart is going to stand
+    for (const b of W.buildings) {
+      if (b.work && !b.gone) for (const [x, y] of [[b.x - 1, b.y + b.h - 1], [b.x + b.w - 1, b.y + b.h], [b.x + b.w - 2, b.y + b.h]]) used.add(spotId(x, y));
+      for (const [x, y] of this.stands(b)) for (let k = 0; k < 2; k++) used.add(spotId((x >> 4) + k, (y - 4) >> 4));
+      used.add(spotId(b.doorX, b.doorY));
+    }
+    const clear = (x: number, y: number) => this.tile(x, y) === TILE.GRASS && x > 0 && y > 0 && x < W.w - 1 && y < W.h - 1 && !used.has(spotId(x, y)) && !this.taken.has(spotId(x, y));
+    const take = (b: Building, c: Camp) => {
+      this.camps.set(b.id, c);
+      pitched.set(b, c);
+      for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) this.taken.add(spotId(x, y));
+    };
+    const whole = (c: Camp) => { for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (!clear(x, y)) return false; return true; };
+    for (const b of who) { const c = pitched.get(b); if (c && whole(c)) take(b, { ...c, many: crowd(b) }); }
+    for (const b of who) if (!this.camps.has(b.id)) { const c = pitch(b, clear); if (c) take(b, c); }
   }
   /** Fields that nobody works. */
   private fields() {
@@ -182,7 +219,7 @@ export class Layer implements Painting {
   /** What can be seen of a building and of the things standing round it. */
   private sign(b: Building): string {
     const s = sight(b, this.sim.day), room = b.work ? this.room(b) : null;
-    return cartsAt(b) || room ? `${s}|${this.stands(b)}|${room?.left}${room?.right}` : s;
+    return cartsAt(b) || room ? `${s}|${this.stands(b)}|${room?.left}${room?.right}${camping(b) ? (crowd(b) ? 'T' : 't') : ''}` : s;
   }
   private room(b: Building) {
     const low = b.y + b.h;
@@ -203,7 +240,7 @@ export class Layer implements Painting {
     };
     let moved = false;
     for (let i = 0; i < W.tiles.length; i++) if (W.tiles[i] !== this.tiles[i]) { moved = true; break; }
-    const was = this.tiles, lamps = this.lamps, fallow = this.fallow;
+    const was = this.tiles, lamps = this.lamps, fallow = this.fallow, camps = this.camps, paved = this.paved;
     if (moved) this.survey();
     const again: Building[] = [];
     for (let i = 0; i < B.length; i++) {
@@ -214,7 +251,13 @@ export class Layer implements Painting {
       for (const m of [this.windows, this.chimneys, this.spots]) m.delete(i);
     }
     if (!moved && !again.length) return;
+    this.lights();
     this.fields();
+    this.encamp();
+    if (paved !== this.paved) for (const b of W.byType.plaza) add(b.x - 1, b.y - 1, b.w + 2, b.h + 2);
+    const over = (c: Camp) => add(c.x - 1, c.y - 2, c.w + 2, c.h + 3);
+    for (const [id, c] of camps) { const now = this.camps.get(id); if (!now || now.x !== c.x || now.y !== c.y || now.many !== c.many) over(c); }
+    for (const [id, c] of this.camps) { const old = camps.get(id); if (!old || old.x !== c.x || old.y !== c.y || old.many !== c.many) over(c); }
     if (moved) for (let i = 0; i < was.length; i++) if (was[i] !== W.tiles[i]) {
       // one row of changed tiles at a time
       const x = i % W.w, y = (i - x) / W.w;
@@ -268,7 +311,8 @@ export class Layer implements Painting {
       const a = i + i0, c = j + j0;
       const wx = Math.round(wobbleX(a, c) * 4.5);
       const wy = Math.round(wobbleY(a, c) * 4.5);
-      K[j * kw + i] = KIND[T[Math.max(0, Math.min(th - 1, (c + wy) >> 4)) * tw + Math.max(0, Math.min(tw - 1, (a + wx) >> 4))]];
+      const t = KIND[T[Math.max(0, Math.min(th - 1, (c + wy) >> 4)) * tw + Math.max(0, Math.min(tw - 1, (a + wx) >> 4))]];
+      K[j * kw + i] = t === 6 && !this.paved ? 3 : t;
     }
     // a trodden path from each door to the street
     for (const b of W.buildings) {
@@ -410,6 +454,7 @@ export class Layer implements Painting {
       const t = this.tile(x, y);
       if (t !== TILE.FOREST && t !== TILE.PARK && t !== TILE.GRASS) continue;
       const n = spotId(x, y);
+      if (this.taken.has(n)) continue;
       const X = x * S;
       const Y = y * S;
       if (t === TILE.FOREST || (t === TILE.PARK && hash2(n, 6) < 0.16)) {
@@ -466,7 +511,15 @@ export class Layer implements Painting {
       if (b.type === 'plaza') {
         const cx = X + (w >> 1);
         const cy = Y + (h >> 1);
-        things.push({ y: cy + 12, draw: () => {
+        if (!this.paved) things.push({ y: cy + 5, draw: () => { // no more than a well, dug in the middle of the green
+          g.shadeOval(cx + 2, cy + 3, 9, 5, 0.75);
+          pond(g, cx, cy, 5, 3, season, true);
+          for (const a of [cx - 7, cx + 6]) { g.rect(a, cy - 10, 2, 12, WALL.wood[1]); g.rect(a, cy - 10, 1, 12, WALL.wood[2]); }
+          g.rect(cx - 7, cy - 11, 15, 2, WALL.wood[2]);
+          g.rect(cx, cy - 9, 1, 6, ink('#cbb58a'));
+          g.rect(cx - 1, cy - 4, 3, 3, WALL.wood[1]);
+        } });
+        else things.push({ y: cy + 12, draw: () => {
           g.shadeOval(cx + 3, cy + 3, 15, 11, 0.75);
           pond(g, cx, cy, 11, 8, season, true);
           g.rect(cx - 2, cy - 10, 4, 11, WALL.stone[1]);
@@ -488,6 +541,12 @@ export class Layer implements Painting {
       const at = reach(b);
       things.push({ y: Y + h, draw: () => g.blit(p.pix, at.x, at.y) });
       for (const [x, y] of this.stands(b)) things.push({ y, draw: () => cart(g, x, y, '', (b.id + x) & 1, false) });
+    }
+    for (const [id, c] of this.camps) if (hits(c.x * S - 8, c.y * S - 16, c.w * S + 16, c.h * S + 24)) {
+      const [tx, ty] = c.tent, [fx, fy] = c.fire;
+      things.push({ y: ty, draw: () => tent(g, tx, ty, c.many, id, season) });
+      things.push({ y: fy - 2, draw: () => hearth(g, fx, fy) });
+      things.push({ y: ty + 3, draw: () => bundles(g, tx + (c.w > 2 ? 2 : -13), ty + 5, c.many ? 3 : 2, id, season) });
     }
     for (const [x, y] of this.lamps) if (hits(x - 3, y - 19, 10, 22)) things.push({ y, draw: () => {
       g.shadeRect(x + 1, y, 5, 1, 0.7);
