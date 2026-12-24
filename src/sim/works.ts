@@ -403,6 +403,7 @@ function site(sim: Simulation, b: Building) {
     const to = within(sim, purse(sim, b), size);
     if (to !== w.to) return void start(b, 'new', to);
   }
+  hew(sim, w); // trees come before nails
   const far = 1 - w.left / w.all;
   // enough for a third of the job ahead of the work
   const want = w.bare ? 0 : Math.min(w.goods, w.goods * (far + 0.34)) - w.come;
@@ -471,7 +472,6 @@ function site(sim: Simulation, b: Building) {
       return;
     }
   }
-  if (w.go) hew(sim, w);
   if (!queue) w.wait = w.go ? 0 : w.wait + 1; // waiting one's turn is not giving up
   // whoever lives on the plot goes on trying, and what the town began for itself waits until it can go on
   if (w.wait <= YEAR / 2 || (w.is === 'new' && (b.residents.length || (b.type !== 'house' && townPays(b))))) return;

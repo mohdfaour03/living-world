@@ -76,6 +76,7 @@ export interface Building extends Rect {
   // woods.ts
   logs?: number; // firewood on the stack, in days of an ordinary home's fire
   cold?: boolean; // not enough of it to burn today
+  keep?: number; // as many days of it as those who live there like to have by them
 }
 
 export interface Traits {

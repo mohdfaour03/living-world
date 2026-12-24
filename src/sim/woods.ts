@@ -103,7 +103,7 @@ export const whittle = (sim: Simulation, m3: number) => { if (on('timber')) fell
  * where they are near. A tonne is two loads on a cart, four times the way, and a cubic metre of green oak is a tonne.
  */
 export function hew(sim: Simulation, w: Work) {
-  if (!on('timber') || w.hewn) return;
+  if (!on('timber') || w.hewn || w.left < w.all) return; // what was begun as something better has its timber already
   w.hewn = true;
   const m3 = w.goods * TREES[w.to], more = (m3 * 4 * (sim.world.far - WOOD_PAR)) / 60; // sixty hours to a day here
   fell(sim, m3);
@@ -170,6 +170,7 @@ export function dailyWoods(sim: Simulation) {
   if (W.piece < 0 || W.tiles[W.piece] !== TILE.FOREST) { W.standing = 0; nextPiece(sim); } // built over, or it has only now grown back
   if (on('fire')) for (const h of W.buildings) if (h.type === 'house' && h.residents.length) {
     const want = burns(h, sim.season), had = h.logs ?? 0;
+    h.keep = AHEAD * Math.max(want, burns(h, (sim.season + 1) % 4)); // before the cold comes they reckon by that
     h.logs = Math.max(0, had - want);
     h.cold = had < want || undefined;
   }
@@ -179,29 +180,32 @@ export function dailyWoods(sim: Simulation) {
 // ------------------------------------------------------------------ fetching it
 export interface Errand { h: Building; urge: number; cart: Building | null; load: number; cut: number; haul: number; fee: number; due: number }
 const wealth = (sim: Simulation, h: Building) => h.residents.reduce<Person | null>((a, id) => (sim.age(sim.people[id]) >= 16 && sim.people[id].money > (a?.money ?? -1) ? sim.people[id] : a), null);
-/** How far the stack falls short of what they like to have by them, 0 to 1. Before a cold season that is reckoned by the season to come. */
-const short = (sim: Simulation, h: Building) => 1 - (h.logs ?? 0) / (AHEAD * Math.max(burns(h, sim.season), burns(h, (sim.season + 1) % 4)));
+/** How far the stack falls short of what they like to have by them, 0 to 1. Whoever moved in today has not thought about it yet. */
+const short = (h: Building) => (h.keep ? 1 - (h.logs ?? 0) / h.keep : 0);
 
 /** Whether this person might go for wood now, for whom, and how. */
 export function errand(sim: Simulation, p: Person, age: number, hour: number): Errand | null {
-  const W = sim.world, B = W.buildings, [dawn, dusk] = LIGHT[sim.season];
-  if (!on('fire') || W.piece < 0 || age < 10 || age > 75 || p.sick || hour < dawn || hour > dusk) return null;
+  const W = sim.world, B = W.buildings;
+  if (!on('fire') || W.piece < 0 || age < 10 || age > 75 || p.sick) return null;
+  const [dawn, dusk] = LIGHT[sim.season];
+  if (hour < dawn || hour > dusk) return null;
   const enough = 60 * sim.wageLevel; // three weeks' rent, as in works.ts: who has that much can pay others to go
   const out = (h: Building) => sim.living.some((q) => q.act.kind === 'wood' && q.act.dest === h.id);
   let h: Building | null = null, urge = 0, pays: Person | null = null;
-  const own = p.homeId >= 0 ? B[p.homeId] : null, s = own ? short(sim, own) : 0;
+  const own = p.homeId >= 0 ? B[p.homeId] : null, s = own ? short(own) : 0;
   // those who can pay wait for somebody to bring it until they are nearly out
-  if (own && s > (on('sell') && (wealth(sim, own)?.money ?? 0) > enough ? 0.75 : 0) && !out(own)) { h = own; urge = 0.3 + 0.7 * s + (own.cold ? 0.3 : 0); }
+  if (own && s > 0 && (s > 0.75 || !on('sell') || (wealth(sim, own)?.money ?? 0) <= enough) && !out(own)) { h = own; urge = 0.3 + 0.7 * s + (own.cold ? 0.3 : 0); }
   else if (age >= 16) {
     for (const id of p.parents) { // old people are looked after by their children
       const q = sim.people[id];
-      if (!h && q.alive && q.homeId >= 0 && q.homeId !== p.homeId && sim.age(q) > 60 && short(sim, B[q.homeId]) > 0.5 && !out(B[q.homeId])) { h = B[q.homeId]; urge = 0.7; }
+      if (!h && q.alive && q.homeId >= 0 && q.homeId !== p.homeId && short(B[q.homeId]) > 0.5 && sim.age(q) > 60 && !out(B[q.homeId])) { h = B[q.homeId]; urge = 0.7; }
     }
     if (!h && on('sell') && p.jobId < 0 && age < 65) {
       let most = 0.25;
       for (const b of B) if (b.type === 'house' && b.residents.length && b !== own) {
-        const lack = short(sim, b);
-        if (lack > most && (wealth(sim, b)?.money ?? 0) > enough && !out(b)) { most = lack; h = b; }
+        const lack = short(b);
+        // once they are nearly out even the poor find a few coins for a bundle: a load on the back comes to two or three
+        if (lack > most && (wealth(sim, b)?.money ?? 0) > (lack > 0.75 ? 4 * sim.wageLevel : enough) && !out(b)) { most = lack; h = b; }
       }
       if (h) { pays = wealth(sim, h); urge = 0.4 + 0.3 * most; }
     }
@@ -216,8 +220,9 @@ export function errand(sim: Simulation, p: Person, age: number, hour: number): E
   // On the back or on a cart: whichever costs less for a day's fire, their own time counted at what the town pays for it.
   const pay = 9 * sim.wageLevel, value = pay / SHIFT, load = BACK * (age < 16 || age > 65 ? 0.5 : 1), cut = CUT * load * DAY / 6;
   const haul = way + YOKE, chop = CUT * 0.5, fee = (HORSES * pay * haul) / 60, yard = age >= 16 && age <= 65 && p.money >= fee ? cartAt(sim) : null;
-  if (yard && chop + haul <= time && ((chop + haul) * value + fee) / CART < ((cut + way) * value) / load)
-    return { h, urge, cart: yard, load: CART, cut: chop, haul, fee, due: pays ? (chop + haul) * value + fee : 0 };
+  const dear = (chop + haul) * value + fee;
+  if (yard && chop + haul <= time && !(pays && dear > pays.money) && dear / CART < ((cut + way) * value) / load)
+    return { h, urge, cart: yard, load: CART, cut: chop, haul, fee, due: pays ? dear : 0 };
   return cut + way <= time ? { h, urge, cart: null, load, cut, haul: way, fee: 0, due: pays ? (cut + way) * value : 0 } : null;
 }
 
