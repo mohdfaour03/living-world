@@ -3,8 +3,8 @@
 The old page of materials ran out two deeds from raw stone. `src/sim/nature.ts` is its replacement, begun in this round: 28 raw stuffs,
 19 deeds and one law of work with five kinds. Nothing in the towns uses it, and no band lives on it yet.
 
-It holds the nine measured points the code already cites. Five of them it holds because one number each was reckoned from them. The other four
-follow from the laws. It is far from free of what is written by hand. It has 443 numbers about stuff and 150 in its laws, and 108 of those
+It holds the nine measured points the code already cites. Four of them it holds because one number each was reckoned from them. The other five
+follow from the laws, and the tests hold them within the ranges of their sources. It is far from free of what is written by hand. It has 443 numbers about stuff and 150 in its laws, and 108 of those
 150 are guesses. Whether it is deep enough is not known. The count of [frontier.md](frontier.md) has been run on it two deeds deep and no further.
 
 ## What the file says
@@ -91,9 +91,9 @@ salt, fishing and hunting, boats, roofs, and stones larger than one person carri
 edge of carbon metal, a walled and blown fire, a turning stone, a rolling wheel, boiled food and sown grain. Progress on it will fade at that limit.
 
 ## The measured points
-One number of each kind of work is reckoned from one measured point, so that point is met by construction and is no test. The second point of each
-kind then follows from the laws, and the tests hold it within the range its sources give. A sixth number, `chip`, is reckoned from the edge angle of
-real stone blades. The tests in `tests/nature.test.ts` build every thing below by deeds from raw stuff. They read the ranges from this table.
+One number of each kind of work is reckoned from one measured point, so that point is met by construction and is no test. For heating that point is
+the share of an open fire's heat that reaches a pot, which the code does not cite. The second point of each kind then follows from the laws, and the
+tests hold it within the range its sources give. A sixth number, `chip`, is reckoned from the edge angle of real stone blades. The tests in `tests/nature.test.ts` build every thing below by deeds from raw stuff. They read the ranges from this table.
 
 | Key | Measured point | Measured | Low | High | Low in a drawn world | High in a drawn world | The laws give | In twelve drawn worlds | How |
 |---|---|---|---|---|---|---|---|---|---|
@@ -208,6 +208,9 @@ A kit for `cost()` holds the amounts of the five kinds of work. The file has no 
 ## The numbers and where they come from
 How I know each number is said in one of four ways. *Page*: cited on a page of this project, which names its source. *Summary*: seen in the summary of a web search on 24 December, not read at the source.
 *Memory*: a handbook value as I remember it. *GUESS*: mine. Nothing was read in full.
+
+The tables below are written from the file. `NATURE_TABLES=1 node tests/nature.test.ts` prints them, and a test fails when a table here and the file differ.
+The sources by property, and the table of measured points above, are written by hand.
 
 **The stuffs, by property.**
 - `hard`: flint, granite and the two ores as on the old page (invention.md, from tables it names). Limestone, tin stone, shell: memory. Wood and softwood: the ball test of Janka, 5,000 to 6,000 newtons for

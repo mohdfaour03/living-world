@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEEDS, HAND, INNER, LAND, LAW, NEEDS, PROPS, RAW, SET, STD, WORK, cost, lasts, left, make, spread, tried, wear, world, type Stuff, type Thing } from '../src/sim/nature.ts';
 
-const FILE = readFileSync(new URL('../src/sim/nature.ts', import.meta.url), 'utf8'), PAGE = readFileSync(new URL('../docs/nature.md', import.meta.url), 'utf8');
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const FILE = read('../src/sim/nature.ts'), PAGE = read('../docs/nature.md');
 const SEEDS = ['rook', 'wren', 'kite', 'owl', 'jay', 'tern', 'lark', 'swift', 'crane', 'finch', 'heron', 'dove'];
 beforeEach(() => { world(); spread(1); });
 
@@ -282,19 +283,43 @@ test('a count that knows nothing of settings can be given them as deeds of their
   assert.equal(Object.keys(DEEDS).length, 19);
 });
 
-test('every number of the file stands on the page', () => {
-  const show = (v: number | [number, number]) => (typeof v === 'number' ? String(v) : `${v[0]} to ${v[1]}`);
-  const tables = PAGE.split('\n').filter((l) => l.startsWith('| Stuff |')).map((head) => ({ head: head.split('|').slice(1, -1).map((c) => c.trim()), rows: PAGE.slice(PAGE.indexOf(head)).split('\n\n')[0].split('\n').slice(2).map((l) => l.split('|').slice(1, -1).map((c) => c.trim())) }));
-  assert.ok(tables.length >= 3);
-  const cell = (stuff: string, col: string) => { for (const t of tables) { const j = t.head.indexOf(col), r = t.rows.find((q) => q[0] === stuff); if (j > 0 && r) return r[j]; } return undefined; };
-  for (const r of RAW) {
-    for (const [p, v] of Object.entries(r[5])) assert.equal(cell(r[0], p), show(v), `${r[0]}.${p}`);
-    if (r[6]) for (const [p, v] of Object.entries(r[6])) assert.equal(cell(`within ${r[0]}`, p), show(v), `within ${r[0]}: ${p}`);
-    assert.deepEqual([cell(r[0], 'where'), cell(r[0], 'got by'), cell(r[0], 'hours'), cell(r[0], 'kilos')], [r[1].split(' ').join(', '), r[2], String(r[3]), show(r[4])], r[0]);
+/**
+ * The tables of numbers as they have to stand on the page, written from the file itself: the stuffs by groups of properties, the numbers
+ * of the laws with what the file says of each, the settings, and the jobs. NATURE_TABLES=1 node tests/nature.test.ts prints them.
+ */
+function tables(): string[] {
+  const show = (v?: number | [number, number]) => (v === undefined ? '' : typeof v === 'number' ? String(v) : `${v[0]} to ${v[1]}`);
+  const table = (head: string[], rows: string[][]) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
+  const GROUPS: (keyof Stuff)[][] = [['long', 'wide', 'thick'], ['hard', 'tough', 'stiff', 'dense', 'grain', 'cleave'], ['round', 'hole', 'hollow', 'tight', 'warm', 'plastic', 'shine'], ['heat', 'carbon', 'sinter', 'melt', 'smelt', 'bound', 'gives', 'thirst'], ['kcal', 'locked', 'seed', 'firm', 'soil', 'damp'], ['inGround', 'inAir']];
+  for (const r of RAW) for (const p of [...Object.keys(r[5]), ...Object.keys(r[6] ?? {})]) assert.ok(GROUPS.flat().includes(p as keyof Stuff), `${r[0]}.${p} has a column on the page`);
+  const out = GROUPS.map((cols, g) => {
+    const rows: string[][] = [];
+    for (const r of RAW) {
+      if (g === 0 || cols.some((c) => r[5][c] !== undefined)) rows.push([r[0], ...(g === 0 ? [r[1].split(' ').join(', '), r[2], String(r[3]), show(r[4])] : []), ...cols.map((c) => show(r[5][c]))]);
+      if (r[6] && cols.some((c) => r[6]![c] !== undefined)) rows.push([`within ${r[0]}`, ...(g === 0 ? ['', '', '', ''] : []), ...cols.map((c) => show(r[6]![c]))]);
+    }
+    return table(['Stuff', ...(g === 0 ? ['where', 'got by', 'hours', 'kilos'] : []), ...cols], rows);
+  });
+  const from = FILE.indexOf('export const LAW = {'), laws: string[][] = [];
+  for (const line of FILE.slice(from, FILE.indexOf('\n};', from)).split('\n').slice(1)) {
+    const m = line.match(/^  (\w+): (.+?), \/\/ (.*)$/);
+    assert.ok(m, `a number of the laws with what it is: ${line}`);
+    const v = LAW[m[1] as keyof typeof LAW], b = m[3].match(/^(.*?) \[(.*)\]$/);
+    laws.push([`\`${m[1]}\``, typeof v === 'number' ? String(v) : Object.entries(v).map(([q, n]) => `${q} ${n}`).join(', '), b ? b[1] : m[3], b ? b[2] : 'a known value']);
   }
-  for (const [k, v] of Object.entries(LAW)) assert.equal(rowOf(`\`${k}\``)[1], typeof v === 'number' ? String(v) : Object.entries(v).map(([q, n]) => `${q} ${n}`).join(', '), k);
-  for (const [d, s] of Object.entries(SET)) s.forEach(([lo, hi, usual, what], j) => assert.deepEqual(rowOf(`${d} ${j + 1}`).slice(1), [what, String(lo), String(hi), String(usual)], d));
-  for (const [k, job] of Object.entries(STD)) for (const [p, v] of Object.entries(job)) if (v !== 0 && !(p === 'cleave' && v === 1)) assert.ok(rowOf(`job: ${k}`)[1].includes(`${p} ${v}`), `${k}.${p}`);
+  assert.equal(laws.length, Object.keys(LAW).length);
+  out.push(table(['Number', 'Value', 'What it is', 'Its range, and where it is from'], laws));
+  out.push(table(['Deed and setting', 'What it sets', 'Least', 'Most', 'Usual'], Object.entries(SET).flatMap(([d, s]) => s.map(([lo, hi, usual, what], j) => [`${d} ${j + 1}`, what, String(lo), String(hi), String(usual)]))));
+  out.push(table(['Job', 'The stuff it is measured on'], Object.entries(STD).map(([k, job]) => [`job: ${k}`, Object.entries(job).filter(([p, v]) => v !== 0 && !(p === 'cleave' && v === 1)).map(([p, v]) => `${p} ${v}`).join(', ') || 'nothing: a walk over open ground'])));
+  return out;
+}
+if (process.env.NATURE_TABLES) console.log(tables().join('\n\n'));
+
+test('every number of the file stands on the page', () => {
+  // the tables are written from the file, so a number changed in the file and not on the page fails here
+  for (const t of tables()) assert.ok(PAGE.includes(t), `the page has the table that begins: ${t.slice(0, 90)}`);
+  // every number of the laws says where it is from: a range and a source, a known value, a measured point, or the word GUESS
+  for (const [k, v] of Object.entries(LAW)) { const r = rowOf(`\`${k}\``); assert.equal(r[1], typeof v === 'number' ? String(v) : Object.entries(v).map(([q, n]) => `${q} ${n}`).join(', ')); assert.ok(r[3].length > 3, k); }
   // and the page says in plain words what is still written by hand
   for (const phrase of ['ore gives metal in a hot charcoal fire', 'a buried seed grows', 'a pinned round thing rolls', 'clay turns to pot in heat', 'cutting, digging, rubbing, carrying and heating', 'until somebody writes a law for it', 'GUESS']) assert.ok(PAGE.includes(phrase), `the page says: ${phrase}`);
 });
