@@ -90,6 +90,18 @@ test('at the quern it takes about five minutes a meal, a child is half as fast, 
   near(h.flour! * BREAD, 0.5 / ((2 / 3) * 48 / 60));
 });
 
+test('flour a family will have eaten within a month keeps, and of what is over some goes off each day', () => {
+  const T = make('rook').towns[0], [, h] = hearth(T), n = h.residents.length;
+  MILLS.mill = false;
+  h.flour = 1; dailyMills(T);
+  assert.ok(h.food === 40 && h.flour === 1);
+  h.food = 200; h.flour = 40; dailyMills(T);
+  near(200 - h.food, (200 - 5 * 1.7 * n) / 5); near(h.flour! * BREAD, h.food);
+  MILLS.stale = false;
+  const was = h.food; dailyMills(T);
+  assert.equal(h.food, was);
+});
+
 test('nobody sits down to it in the night, hungry, ill, very young, or while another of the family is at it', () => {
   const T = make('rook').towns[0], [p, h] = hearth(T), age = T.age(p);
   assert.ok(milling(T, p, age, 10, h));
@@ -131,7 +143,7 @@ test('they take the grain of those they get on with along, five homes at most, a
   const T = make('rook').towns[0], [m, , miller] = mill(T), [p, h] = hearth(T, 3, [miller]);
   T.world.byType.market[0].priceFood = 1;
   p.rels.clear();
-  const others = homes(T).filter((x) => x !== h).slice(0, 8);
+  const others = homes(T).filter((x) => x !== h && x.residents.length > 1).slice(0, 8);
   for (const x of others) p.rels.set(x.residents[0], { aff: 0.8 } as never);
   const g = milling(T, p, T.age(p), 10, h)!;
   assert.equal(g.sacks!.length, 6);

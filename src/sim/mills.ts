@@ -33,7 +33,7 @@ const RATE = (1.55 * 218 * 6) / KILOS / SHIFT;
 // six loads: their own and those of up to five homes they are on good terms with, who go another time. A load is 28 kilos on a back.
 const LOADS = 6, LOAD = 28 / KILOS;
 const EASY = 0.5; // what an hour on the way or in the queue counts beside one of hard work: travel is valued at about half the wage (from memory)
-const STALE = 0.05; // of the flour goes off in a day; meal keeps for some weeks, grain for years. No figure was found: a GUESS
+const KEEPS = 5; // days, a month: whole meal turns rancid after some weeks and grain keeps for years. No figure of the time was found: a GUESS
 const PLAIN = 0.05; // what a dinner of pottage takes off the day, a GUESS
 // What a mill takes to build, all told. A windmill came to rather less than £10, 100 days of a craftsman (History Today; £7 13s 6d for one in
 // Kent): half of it for work, a little more for stones, iron, timber and cloth (a GUESS). No price of a water mill was found: the same, and 14 days
@@ -77,8 +77,8 @@ export function unload(sim: Simulation, p: Person, home: Building) {
   p.pack = 0; p.sacks = undefined;
 }
 export interface Grist { at: Building; q: number; urge: number; sacks?: [number, number][] }
-/** Grain in this pantry that somebody could take to the mill now: what is not yet ground, less a meal each for whoever has no bread meanwhile. */
-const spareGrain = (h: Building) => { const have = Math.min((h.flour ?? 0) * BREAD, h.food); return Math.min(LOAD, h.food - have - Math.max(0, h.residents.length - have)); };
+/** Grain in this pantry that somebody could take to the mill now: what is not yet ground, less a meal each for whoever has no bread meanwhile, and no more than they eat before it goes off. */
+const spareGrain = (h: Building) => { const n = h.residents.length, have = Math.min((h.flour ?? 0) * BREAD, h.food); return Math.min(LOAD, KEEPS * n * MEALS - have, h.food - have - Math.max(0, n - have)); };
 /** Nobody there is at it already, and what is ground will not last for so many days. */
 const lacks = (sim: Simulation, h: Building, days: number) => h.flour !== undefined && !h.atMill && h.flour * BREAD < days * h.residents.length * MEALS && !h.residents.some((id) => sim.people[id].act.kind === 'grind');
 /** Is it cheaper to take so many meals to the mill, so many ticks out of the way and after so many of waiting, than to grind them at home? */
@@ -153,8 +153,8 @@ export function dailyMills(sim: Simulation) {
     if (h.atMill) h.atMill = 0; // whoever took it has not come home
     // on the first day every home has some by it; a new one starts with none
     h.flour = Math.min(h.flour ?? (first ? 2 * hash2(h.id + 1, 47) : 0), h.food / BREAD);
-    if (!MILLS.stale) continue;
-    h.food -= STALE * h.flour * BREAD; h.flour *= 1 - STALE;
+    const over = (h.flour * BREAD - KEEPS * h.residents.length * MEALS) / KEEPS; // more than they will have eaten by the time it goes off
+    if (MILLS.stale && over > 0) { h.food -= over; h.flour -= over / BREAD; }
   }
   if (!milled()) return;
   for (const p of sim.living) if (p.sacks && p.act.kind !== 'grind') p.sacks = undefined; // something came between: what is in the bag is theirs now
