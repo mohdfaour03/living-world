@@ -80,7 +80,7 @@ export interface Building extends Rect {
   cold?: boolean; // not enough of it to burn today
   keep?: number; // as many days of it as those who live there like to have by them
   // herds.ts
-  herd?: Herd; // the animals that stand here: a farm's own, or what those who live in the house own between them
+  herd?: Herd; // the animals that stand here: a farm's own, or what those who live in the house own between them. All noughts where there are none
   hay?: number; // winter feed in store, in days of one grown animal
   lean?: number; // how thin the animals here are, 0 to 1
   yoke?: number; // oxen that pull for this farm today, with those it has hired and without those it has lent

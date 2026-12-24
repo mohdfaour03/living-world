@@ -26,7 +26,7 @@ const meals = (T: Simulation) => T.world.buildings.reduce((a, b) => a + (b.food 
 /** The clock is put to this day of a year. */
 const on = (T: Simulation, doy: number) => { while (T.day % YEAR !== doy) T.tick += DAY; };
 /** Nobody has an animal any more. */
-const clear = (T: Simulation) => { for (const f of farms(T)) { f.herd = none(); f.hay = 0; } for (const p of T.living) p.beasts = undefined; for (const h of T.world.byType.house) h.herd = h.hay = h.lean = h.milk = undefined; };
+const clear = (T: Simulation) => { for (const f of farms(T)) { f.herd = none(); f.hay = 0; } for (const p of T.living) p.beasts = undefined; for (const h of T.world.byType.house) { h.herd = none(); h.hay = h.lean = h.milk = 0; } };
 /** Two homes, each with somebody of between twenty and fifty in it. */
 const homes = (T: Simulation) => T.world.byType.house.flatMap((h) => { const p = h.residents.map((id) => T.people[id]).find((q) => T.age(q) > 20 && T.age(q) < 50); return p ? [[h, p] as [Building, Person]] : []; });
 const own = (h: Building, p: Person, x: Partial<Herd>): Keeper => { p.beasts = { ...none(), ...x }; h.herd = { ...p.beasts }; return { b: h, p, h: p.beasts }; };
@@ -226,7 +226,7 @@ test('animals go to the heir, with a farm to another farm, and with those who le
   bequeath(T, p, null); assert.equal(n(), 3); assert.ok(!p.beasts);
   a.herd = { ...none(), draught: 7 }; a.hay = 50; b.hay = 10;
   const was = n();
-  handOver(a, b); assert.equal(n(), was); assert.equal(b.hay, 60); assert.ok(!a.herd);
+  handOver(T, a, b); assert.equal(n(), was); assert.equal(b.hay, 60); assert.equal(heads(a.herd), 0);
   const go = T.living.slice(0, 5); shareOut(T, go);
   assert.equal(go.reduce((s, x) => s + heads(x.beasts), 0), farms(T).length ? was : 0);
 });

@@ -137,6 +137,7 @@ export function milking(sim: Simulation, K: Keeper[]) {
   for (const h of homes) if (h.milk) { h.food += h.milk; h.milk = 0; } // yesterday's
   for (const { b, p, h } of K) if (b && h.cows) {
     const q = ((h.cows * MILK) / 48) * FLOW[sim.season] * (1 - (b.lean ?? 0));
+    sim.beast!.gave += q;
     if (!p) { b.stockFood += q; continue; }
     const own = clamp(craves(sim, b) - (b.milk ?? 0), 0, q);
     b.milk = (b.milk ?? 0) + own;

@@ -50,16 +50,17 @@ export const richest = (sim: Simulation, ids: number[]) => ids.reduce<Person | n
 /** Whether a household has neither bread for so many days nor the price of it. */
 export const lacks = (sim: Simulation, b: Building, days: number) => { const need = b.residents.length * 1.7 * days - b.food; return need > 0 && (richest(sim, b.residents)?.money ?? 0) < need * bread(sim); };
 
-/** Everybody who has animals. What stands at a house is what belongs to those who live there. */
+/** Everybody who has animals. What stands at a house is what belongs to those who live there. Every house and farm gets all the fields at once and keeps them: many shapes make the world slow. */
 function keepers(sim: Simulation): Keeper[] {
   const B = sim.world.buildings, out: Keeper[] = [];
-  for (const b of B) if (!('herd' in b)) Object.assign(b, { herd: undefined, hay: undefined, lean: undefined, yoke: undefined, milk: undefined }); // all at once: buildings of many shapes make everything slow
-    else if (b.type === 'house') b.herd = undefined;
-  for (const b of sim.world.byType.farm) out.push({ b, p: null, h: (b.herd ??= none()) });
+  for (const b of B) if (b.type === 'house' || b.type === 'farm') {
+    if (!b.herd) Object.assign(b, { herd: none(), hay: 0, lean: 0, yoke: 0, milk: 0 }); else if (b.type === 'house') b.herd = none();
+  }
+  for (const b of sim.world.byType.farm) out.push({ b, p: null, h: b.herd! });
   for (const p of sim.living) if (p.alive && p.beasts) {
     if (!grown(p.beasts)) { p.beasts = undefined; continue; }
     const b = p.homeId >= 0 ? B[p.homeId] : null;
-    if (b) add((b.herd ??= none()), p.beasts);
+    if (b) add(b.herd!, p.beasts);
     out.push({ b, p, h: p.beasts });
   }
   return out;
@@ -70,10 +71,11 @@ function keepers(sim: Simulation): Keeper[] {
  */
 export function oldHerds(sim: Simulation, fresh: boolean) {
   if (!HERDS.keep) return;
-  sim.beast = { ...PRICE, until: -1e6 };
+  sim.beast = { ...PRICE, until: -1e6, gave: 0 };
   if (fresh) return;
   const lot = (i: number, k: number) => hash2(i + 1, k + sim.idx * 13), doy = sim.day % YEAR, left = doy < SPRING ? SPRING - doy : doy < AUTUMN ? 0 : SPRING + YEAR - doy;
-  for (const f of sim.world.byType.farm) f.herd = { ...none(), draught: (f.yoke = full(f) + Math.round(TEAM * lot(f.id, 61))) };
+  keepers(sim);
+  for (const f of sim.world.byType.farm) f.herd!.draught = f.yoke = full(f) + Math.round(TEAM * lot(f.id, 61));
   const heads = sim.world.byType.house.flatMap((h) => richest(sim, h.residents) ?? []).sort((a, b) => b.money - a.money || a.id - b.id);
   let cows = Math.round(sim.living.length * 0.11);
   heads.forEach((p, i) => {
@@ -98,6 +100,7 @@ function butcher(sim: Simulation, { b, p, h }: Keeper, t: (typeof KINDS)[number]
   if (h[t] < 1) return;
   h[t]--;
   const meat = MEAT[t] * (1 - 0.4 * (b?.lean ?? 0));
+  sim.beast!.gave += meat;
   if (!p) b!.stockFood += meat; else if (b) b.food += meat; else p.pack += meat;
   if (p) sim.log(p, 'slaughtered', { s: t });
 }
@@ -110,7 +113,7 @@ export function dailyHerds(sim: Simulation) {
   const K = keepers(sim), green = grass(sim, K.reduce((a, x) => a + grown(x.h), 0));
   if (on('murrain') && lot() < 1 / (PLAGUE.every * YEAR)) sicken(sim);
   const plague = sim.beast!.until > sim.day ? 1 - (1 - PLAGUE.kills) ** (1 / PLAGUE.days) : 0;
-  for (const h of homes) if (!h.herd && h.hay) h.hay = h.lean = undefined; // what is left when the last cow has gone rots
+  for (const h of homes) if (h.hay && !grown(h.herd!)) h.hay = h.lean = 0; // what is left when the last cow has gone rots
   for (const b of new Set(K.map((x) => x.b))) if (b?.herd && grown(b.herd)) {
     const want = grown(b.herd), fed = grows ? green : Math.min(1, (b.hay ?? 0) / want);
     if (!grows) b.hay = Math.max(0, (b.hay ?? 0) - want);
@@ -138,8 +141,8 @@ export function dailyHerds(sim: Simulation) {
   keepers(sim); // as it stands now, for whoever looks
   teams(sim);
   for (const p of sim.living) if (p.turn?.hay) p.turn = undefined; // yesterday's
-  if (doy >= HAY && doy < AUTUMN) for (const b of homes) if (b.herd) {
-    let left = Math.ceil((WINTER * grown(b.herd) - (b.hay ?? 0)) / MOW);
+  if (doy >= HAY && doy < AUTUMN) for (const b of homes) if (grown(b.herd!)) {
+    let left = Math.ceil((WINTER * grown(b.herd!) - (b.hay ?? 0)) / MOW);
     const go = (p: Person) => { if (left > 0 && !p.turn && free(sim, p)) { p.turn = { b: b.id, n: Math.min(SHIFT, left), hay: true }; left -= SHIFT; } };
     for (const id of b.residents) go(sim.people[id]);
     // where all are too old or too young somebody without work does it for a day's pay, if they can spare a week's (GUESS)
@@ -228,10 +231,10 @@ export function arrived(R: Realm, p: Party, cart: Party['cart']) {
   }
   if (p.people.length) haggle(R, p);
 }
-/** A farm that closes leaves its animals and their feed to another. */
-export function handOver(from: Building, to: Building) {
-  add((to.herd ??= none()), from.herd!); to.hay = (to.hay ?? 0) + (from.hay ?? 0);
-  from.herd = from.hay = from.yoke = undefined;
+/** A farm that closes leaves its animals and their feed to another. The last one leaves them to whoever is best off. */
+export function handOver(sim: Simulation, from: Building, to?: Building) {
+  if (to) { add((to.herd ??= none()), from.herd!); to.hay = (to.hay ?? 0) + from.hay!; } else takeIn(sim, from.herd!);
+  from.herd = none(); from.hay = from.yoke = 0;
 }
 /** Animals go to the heir. What nobody inherits a farm takes in. */
 export function bequeath(sim: Simulation, p: Person, heir: Person | null) {

@@ -96,7 +96,7 @@ export class Simulation {
   wageLevel = 1; // local pay against the usual; rents and house prices follow it
   soil = 1; // how much life is left in the fields: worn down by heavy cropping, slow to come back
   reaped = 0; // food grown today
-  beast?: { draught: number; cows: number; until: number }; // what an ox and a cow cost here, and the day a cattle plague ends (herds.ts)
+  beast?: { draught: number; cows: number; until: number; gave: number }; // what an ox and a cow cost here, the day a cattle plague ends, and all the milk and meat so far, in meals (herds.ts)
   known = 0; // every better way of working that somebody here knows
   weary = 0; // 0..1: how tired of war the town is
   // what the town holds and how it is run
@@ -517,8 +517,8 @@ export class Simulation {
       list[0].stockFood += b.stockFood;
       list[0].stockGoods += b.stockGoods;
       list[0].consigned += b.consigned; // along with what the shops still owe for
-      if (b.herd) handOver(b, list[0]);
     }
+    if (b.herd) handOver(this, b, list[0]);
     b.stockFood = b.stockGoods = b.consigned = 0;
     b.closed = true;
     this.totals.closed = (this.totals.closed ?? 0) + 1;

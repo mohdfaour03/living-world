@@ -292,7 +292,9 @@ export function lots(sim: Simulation, K: Keeper[]): Lot[] {
   const out: Lot[] = [], put = (k: Keeper, t: Lot['t'], n: number) => { for (; n >= 1; n--) out.push({ k, t }); };
   for (const k of K) {
     put(k, 'draught', k.p ? k.h.draught : k.h.draught - full(k.b!) - TEAM - 1);
-    put(k, 'cows', !k.p || !k.b || lacks(sim, k.b, 2) ? k.h.cows : Math.min(k.h.cows, k.b.herd!.cows - 2));
+    const n = !k.p || !k.b || lacks(sim, k.b, 2) ? k.h.cows : Math.min(k.h.cows, k.b.herd!.cows - 2);
+    put(k, 'cows', n);
+    if (k.p && k.b && n > 0) k.b.herd!.cows -= n; // so that two in one house do not both sell the same surplus
   }
   return out;
 }
