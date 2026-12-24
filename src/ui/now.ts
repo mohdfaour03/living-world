@@ -10,6 +10,7 @@ import { look } from './looks.ts';
 import { cold, helpers, logs, raising } from './given.ts';
 import { Pix, ink } from './pix.ts';
 import { gearHTML, woodHTML } from './yard.ts';
+import { stockTip, townStockHTML } from './stock.ts';
 import { roofsHTML } from './inspector.ts';
 
 export type Sight = 'up' | 'mend' | 'camp' | 'plot' | 'cold' | 'worn' | 'ruin';
@@ -117,6 +118,7 @@ export function tipHTML(sim: Simulation, b: Building): string {
     if (b.type === 'house' && b.made !== undefined) lines.push(SHORT[b.made]);
     if (b.wear !== undefined && (b.type === 'house' || b.wear > 0.55)) lines.push(b.wear > 0.55 ? bad(state(b)) : state(b));
     if (b.closed) lines.push('closed');
+    lines.push(...stockTip(sim, b));
     if (b.type === 'house' && b.residents.length && logs(b) !== undefined) lines.push(cold(b) ? bad('nothing to burn today') : `${days(logs(b)!)} of firewood`);
     if (b.type === 'house') lines.push(b.residents.length ? `${b.residents.length} live${b.residents.length === 1 ? 's' : ''} here` : 'empty');
     else if (b.occupants.length) lines.push(`${b.occupants.length} inside`);
@@ -188,6 +190,6 @@ export function townNowHTML(sim: Simulation): string {
     h += more(falling.length, 5);
     if (s.ruin.length) h += `<div class="facts">In ruins: ${s.ruin.slice(0, 6).map((b) => `<a data-b="${b.id}">${esc(b.name)}</a>`).join(', ')}${s.ruin.length > 6 ? ` and ${s.ruin.length - 6} more` : ''}.</div>`;
   }
-  h += woodHTML(sim) + gearHTML(sim);
+  h += woodHTML(sim) + gearHTML(sim) + townStockHTML(sim);
   return h;
 }
