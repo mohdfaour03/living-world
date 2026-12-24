@@ -131,4 +131,21 @@ the inn. So they starved in houses where the parents had eaten that day, some of
 somebody who had eaten within the hour, against 1% under the old rule. Small children wait to be fed. The old rule had also kept the last bit of food for them by accident, because it was too little for anybody else.
 Now what is shared is the food and not each serving. In six small worlds small children and grown-ups in such homes were about equally full afterwards (0.42 and 0.44, against 0.37 and 0.46).
 
-The same five expectations stand for the second try, on the same worlds.
+The same five expectations stood for the second try, on the same worlds.
+
+### What the second try showed
+160 worlds of 20 years, twice, commit d52a094. In brackets is the 95% range.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | A fifth fewer small children starve | -42% (-56 to -27) | held |
+| 2 | Grown-ups starve a little more often, but fewer people in all | in all -31% (-44 to -20); those over five +1% (-31 to 40) | held for all together; cannot tell for grown-ups |
+| 3 | A weaker link between bread and the deaths of small children, still above the Swedish one | 1.46 (1.25 to 1.66) against 1.72 (1.52 to 1.89); in Sweden 0.43 | above Sweden: held. Weaker: cannot tell, the ranges overlap |
+| 4 | Deaths in all between -5 and +2% | -3.2% (-5.8 to -0.9), and -2.9% (-5.4 to -0.5) in the other set | cannot tell; the figure is inside |
+| 5 | Losing the mother from two to five less dangerous | 2.0 times (1.8 to 2.4), as before | **missed** |
+
+**In plain words.** Fewer small children starve, and it is not paid for by anybody else. Children without a mother are helped as much as the others, so the gap between them stays.
+Deaths of small children still follow the price of bread more than three times as closely as they did in Sweden.
+
+**The next suspect was cleared.** Expectation 3 blamed whoever is first at the market. In four worlds of twelve years that is not it: when the shelves were bare, all cupboards together
+held a tenth of a day's food per head beyond that day. The town was out of food. Two thirds of those starving did so while there was bread on sale. Why is not known yet.
