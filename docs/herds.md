@@ -87,7 +87,7 @@ was found on how much better children do in a home with a cow, so no such effect
 ## Expectations, written before the run
 Planned: worlds of 40 years with five towns of about 150 people, with animals and without, and with `dig` at 0.5 and 2.
 
-**Not blind.** About a dozen small worlds of two to five years had been seen, three or four towns each. Two rules were changed after looking, because they did what no family would:
+**Not blind.** About a dozen runs of two to five years had been seen, of five small worlds with three or four towns each, some of them while the rule was still changing. Two rules were changed after looking, because they did what no family would:
 households with bread money killed their calves on the first hungry day, and old couples lost their cow every autumn because nobody could mow for them.
 The ranges come from the sources named or are marked as mine.
 

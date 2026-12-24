@@ -53,7 +53,8 @@ export const lacks = (sim: Simulation, b: Building, days: number) => { const nee
 /** Everybody who has animals. What stands at a house is what belongs to those who live there. */
 function keepers(sim: Simulation): Keeper[] {
   const B = sim.world.buildings, out: Keeper[] = [];
-  for (const b of B) if (b.type === 'house' && b.herd) b.herd = undefined;
+  for (const b of B) if (!('herd' in b)) Object.assign(b, { herd: undefined, hay: undefined, lean: undefined, yoke: undefined, milk: undefined }); // all at once: buildings of many shapes make everything slow
+    else if (b.type === 'house') b.herd = undefined;
   for (const b of sim.world.byType.farm) out.push({ b, p: null, h: (b.herd ??= none()) });
   for (const p of sim.living) if (p.alive && p.beasts) {
     if (!grown(p.beasts)) { p.beasts = undefined; continue; }
