@@ -29,6 +29,7 @@ import { firstArts, pickUp, practise, tillage } from './arts.ts';
 import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
 import { dailyTools } from './tools.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
+import { shelter, squalid } from './home.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
 import { creedShares, dailyCreed } from './creed.ts';
 import { AXES, allLinks, applyValues, firstHabits, firstValues, inherit, type Links } from './culture.ts';
@@ -1161,13 +1162,13 @@ export class Simulation {
   private chill(p: Person, age: number): number {
     if (this.season !== 3 || !this.links.given) return 1;
     const frail = (age > 60 ? 0.3 : age < 5 ? 0.25 : 0.05) + (1 - p.health) * 0.4 + (1 - p.comfort) * 0.25 + (p.homeId < 0 ? 0.6 : 0);
-    return 1 + frail;
+    return 1 + frail * shelter(this, p);
   }
 
   /** Sickness finds the hungry, the homeless and the crowded first. */
   private squalor(): number {
     let bad = 0;
-    for (const p of this.living) if (p.starving || p.homeId < 0 || p.health < 0.6 || (this.home(p)?.residents.length ?? 0) > 6) bad++;
+    for (const p of this.living) if (squalid(this, p)) bad++;
     return 0.8 + (bad / Math.max(1, this.living.length)) * 4;
   }
 
