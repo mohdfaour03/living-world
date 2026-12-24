@@ -9,6 +9,7 @@ import type { Building, Person } from './types.ts';
 import { bits, knowHow } from './arts.ts';
 import { hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
+import { BOATS } from './boats.ts';
 
 /** Switches, as in works.ts. With both off the world is the one it was before this file. `life` stretches how long things last. */
 export const TOOLS = { tools: true, carts: true, life: 1 };
@@ -67,8 +68,10 @@ const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s =
 const price = (sim: Simulation, k: typeof SET) => k.days * wage(sim) * MARGIN + k.goods * (sim.world.byType.market[0]?.priceGoods ?? 14);
 export const setPrice = (sim: Simulation) => price(sim, SET);
 export const cartPrice = (sim: Simulation) => price(sim, CART);
-export const boatPrice = (sim: Simulation) => price(sim, HULL);
 const KIND = { tools: SET, cart: CART, boat: HULL };
+/** The work and the goods in one of them. How much is in a boat is the weakest number here, so a switch can stretch it. */
+const takes = (is: Order['is']) => (is === 'boat' ? { days: HULL.days * BOATS.work, goods: HULL.goods * BOATS.work } : KIND[is]);
+export const boatPrice = (sim: Simulation) => price(sim, takes('boat'));
 /** Where a workplace keeps the carts and the boats it owns, and what they cost. */
 const YARD = { cart: 'carts', boat: 'boats' } as const;
 type Craft = keyof typeof YARD;
@@ -223,7 +226,7 @@ export function dailyTools(sim: Simulation) {
     if (!s.making?.length) continue;
     if (s.closed) {
       // half-made things are nobody's, and the stuff put by for them goes to the others in the trade
-      for (const o of s.making) if (s.type === 'workshop' && W.workshop.length) W.workshop[0].stockGoods += KIND[o.is].goods - o.goods;
+      for (const o of s.making) if (s.type === 'workshop' && W.workshop.length) W.workshop[0].stockGoods += takes(o.is).goods - o.goods;
       s.making.length = 0;
       continue;
     }
@@ -317,7 +320,7 @@ function order(sim: Simulation, b: Building, is: Craft) {
   }
   const s = b.type === 'workshop' && bench(sim, b) > 0 ? b : maker(sim);
   if (!s) return;
-  s.making!.push({ is, for: b.id, left: KIND[is].days, goods: KIND[is].goods });
+  s.making!.push({ is, for: b.id, left: takes(is).days, goods: takes(is).goods });
 }
 /** A cart whose driver will not be coming home stays where it is, at whichever farm has least to drive. A boat likewise. */
 export function leaveCart(sim: Simulation, life: number, is: Craft = 'cart') {

@@ -10,8 +10,8 @@ import { DAYS_PER_YEAR, TICKS_PER_DAY, type Building, type Person } from './type
 import { remember } from './psyche.ts';
 import { TOOLS, askCart, boatPrice, cartAt, leaveCart, lend } from './tools.ts';
 
-/** Switches, as in works.ts. Without `boats` nobody has one; without `storms` none is lost. */
-export const BOATS = { boats: true, storms: true };
+/** Switches, as in works.ts. Without `boats` nobody has one; without `storms` none is lost. `work` stretches what it takes to build one. */
+export const BOATS = { boats: true, storms: true, work: 1 };
 /** Boats are made by those who make carts, and a merchant weighs one against the other. */
 export const afloat = () => BOATS.boats && TOOLS.carts;
 
