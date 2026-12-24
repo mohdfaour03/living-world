@@ -212,7 +212,7 @@ or, once the file is on main, use Actions, Bands, Run workflow. Nothing below th
 ### A first look: 40 bands of 1,000 years, run on the laptop after the expectations
 This is not the run. It is the check that the old search on the head repeats round three, and a first sight of the head's search, on the
 same 40 names as round three's first 40 bands (`round3-0` to `round3-39`). The head is `src/sim/lore.ts` as of commit `eae072d` on the
-branch `dyn-head`. Percentages are of bands.
+branch `dyn-head`; the two commits after it, to `87af9e5`, give the same bands to the last number. Percentages are of bands.
 
 | | Round three's own (`plain`) | `old` | `head` |
 |---|---|---|---|
@@ -255,10 +255,12 @@ branch `dyn-head`. Percentages are of bands.
   years: the head's search ties something to something in 4.9% of its tries and the old search in 6.2%, and of those tries a head and a
   handle are in the right places in 2.1% against 1.1%. So over 400 years the head's search gets it right more often. But the first time
   comes in year 109 in the middle band, against year 46, and in 5 bands of 16 not at all. The head changes one thing of a known way at a
-  time. Before anybody knows a way of tying that works, the deed, the head and the handle all have to come right by way of ways that do
+  time, and takes the change it believes in most. Before anybody knows a way of tying that works, the deed, the head and the handle all have to come right by way of ways that do
   not work. Once one such way is known, changing one thing of it finds the next quickly. The old search draws all three at once, every
   time. If a remedy is wanted, it belongs in the head and not in this script.
 - **The head is still moving, and this look moves with it.** On its first working state (`6ddaec3`) the same 40 bands gave a tool on a
-  handle in 85% of bands, fire in 80%, a fired pot in 25%, and the first tool on a handle in year 288. Between the two states the head
-  changed when a way counts as having surprised somebody, and such ways are told three times as often. So what is told matters a great
-  deal here, and the first look should be made again on the head that is joined: the commands are at the top of `scripts/bands.ts`.
+  handle in 85% of bands, fire in 80%, a fired pot in 25%, and the first tool on a handle in year 288. Between the two states the head's
+  way of trying something new was rebuilt: it now calls 14 known ways to mind and takes the most promising change among them, where it
+  first drew one way and one change. It also changed when a way counts as having surprised somebody. So this look depends on rules of
+  the head that are still being settled, and it should be made again on the head that is joined: the commands are at the top of
+  `scripts/bands.ts`.
