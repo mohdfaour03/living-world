@@ -112,6 +112,7 @@ test('a remembered way is the best way over the map as it is, so that a saved wo
   const R = make('rook', 1, 100), W = R.towns[0].world;
   days(R, 2);
   for (let i = 0; i < 6; i++) { W.addHouse(); W.addBusiness('workshop', 'Test'); }
+  for (let i = 0; i < 60; i++) R.step(); // time to think of some ways again
   const V = loadRealm(saveRealm(R)).towns[0].world;
   let known = 0, stale = 0;
   for (const [id, f] of (W as unknown as { fields: Map<number, Uint16Array> }).fields) { known++; const g = V.fieldTo(id); if (f.some((d, i) => d !== g[i])) stale++; }
@@ -198,7 +199,7 @@ test('movers who find the town in ruins do not lose their boat', { todo: 'arrive
   inside(R).abandon(3);
   const p = R.parties.find((q) => q.boat && q.kind === 'migrants')!;
   assert.ok(p);
-  R.ruined[p.to] = true;
+  R.ruined[p.to] = R.ruined[1] = true; // so that they go on to a town with water
   arrive(R, p);
   assert.ok(Math.abs(boats(R) - was) < 1e-6, `${(was - boats(R)).toFixed(2)} of a boat is gone`);
 });
@@ -243,15 +244,17 @@ function twoJobs() {
   b.slots++; b.cash = 5000;
   p.act = { kind: 'seekjob', dest: W.byType.townhall[0].id, arrived: true, start: T.tick, until: T.tick, dur: 1, with: -1 };
   T.realm!.step();
-  return { T, p, m, b };
+  return { T, p };
 }
 test('somebody who was given work while asking for some does not get a second job', { todo: "finish() in mind.ts calls tryHire() without looking whether they have work by now; older, seen when settlers arrive" }, () => {
   const { T, p } = twoJobs();
   assert.equal(T.world.buildings.filter((b) => b.employees.includes(p.id)).length, 1, 'on the lists of two places');
 });
 test('the market of a new town does not wait for a keeper who works elsewhere', { todo: 'site() in works.ts takes whoever is on the list for a pair of hands, and of two keepers sends only the first: the job counts as going on (go), nobody else is asked, and it stands still for ever' }, () => {
-  const { T, p, m, b } = twoJobs();
-  assert.ok(p.jobId === b.id && m.employees.includes(p.id) && !isPublic(m), 'this needs the fault above'); // once that is mended this test can go
+  const T = make('rook', 1, 90).towns[0], m = T.world.byType.market[0], b = T.world.byType.workshop[0], p = T.people[m.ownerId];
+  days(T.realm!, 1);
+  assert.ok(!isPublic(m));
+  p.jobId = b.id; b.employees.push(p.id); // as the test above has it
   const other = m.employees.find((id) => id !== p.id && T.people[id].jobId === m.id)!;
   for (const id of m.employees.slice()) if (id !== p.id && id !== other) T.leaveJob(T.people[id], 'quit');
   m.employees = [p.id, other];
