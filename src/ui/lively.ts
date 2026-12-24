@@ -37,13 +37,13 @@ export function posts(sim: Simulation, trades: Map<number, Trade>, clock: number
     const [man, boy] = afield(sim, b), f = t.dir === 2 ? -1 : 1, pose = step(clock);
     teams.push(t);
     at.set(man, { x: t.x - f * 15, y: t.y + 2, dir: t.dir, pose, kit: 'stilts' });
-    if (boy !== undefined) at.set(boy, { x: t.x + f * (t.n > 2 ? 44 : 22), y: t.y + 9, dir: t.dir, pose, kit: 'goad' });
+    if (boy !== undefined) at.set(boy, { x: t.x + f * (t.n > 2 ? 30 : 13), y: t.y + 10, dir: t.dir, pose, kit: 'goad' });
   }
   for (const [id, t] of trades) {
     const b = sim.world.buildings[id], here = b.occupants.filter((q) => sim.people[q]?.act.kind === 'work');
     if (t.anvil && t.post) here.slice(0, 2).forEach((q, k) => { // the smith, and the striker across from him: blow by turns
       const s = (clock * 1.1 + k * 0.5) % 1, down = s >= 0.5;
-      at.set(q, k ? { x: t.anvil![0] - 9, y: t.anvil![1] + 14, dir: 3, pose: down ? 'down' : 'up', kit: 'hammer' } : { x: t.post![0], y: t.post![1], dir: 2, pose: down ? 'down' : 'up', kit: 'hammer' });
+      at.set(q, { x: t.anvil![0] + (k ? -10 : 11), y: t.anvil![1] + 6, dir: k ? 3 : 2, pose: down ? 'down' : 'up', kit: 'hammer' });
       if (down && s < 0.85) sparks.push([t.anvil![0], t.anvil![1], (s - 0.5) / 0.35]);
     });
     if (!t.hub) continue;

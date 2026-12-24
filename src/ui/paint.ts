@@ -253,9 +253,14 @@ export class Layer implements Painting {
       const n = heads(herd(b)), spots: [number, number][] = [], stack = rick(b);
       if (!n && !stack) continue;
       const near: [number, number, number][] = [];
-      for (let y = b.y - 2; y < b.y + b.h + 3; y++) for (let x = b.x - 3; x < b.x + b.w + 3; x++) if (open(x, y)) near.push([Math.hypot(x + 0.5 - b.x - b.w / 2, (y + 0.5 - b.y - b.h) * 1.2), x, y]);
+      for (let y = b.y - 2; y < b.y + b.h + 3; y++) for (let x = b.x - 3; x < b.x + b.w + 3; x++) if (open(x, y) && open(x + 1, y)) near.push([Math.hypot(x + 1 - b.x - b.w / 2, (y + 0.5 - b.y - b.h) * 1.2), x, y]); // two tiles side by side: an animal is longer than one
       near.sort((p, q) => p[0] - q[0]);
-      const pick = () => { const e = near.shift(); if (!e) return null; this.taken.add(spotId(e[1], e[2])); return [e[1] * S + 8, e[2] * S + 13] as [number, number]; };
+      const pick = (): [number, number] | null => {
+        const e = near.find(([, x, y]) => !this.taken.has(spotId(x, y)) && !this.taken.has(spotId(x + 1, y)));
+        if (!e) return null;
+        this.taken.add(spotId(e[1], e[2])).add(spotId(e[1] + 1, e[2]));
+        return [e[1] * S + 16, e[2] * S + 13];
+      };
       const hay = stack ? pick() : null;
       for (let k = 0, want = Math.min(3, Math.ceil(n / 2)); k < want; k++) { // two small ones to a place
         const i = common.length ? Math.floor(hash2(b.id * 7 + k, 197) * common.length) : -1, at = i >= 0 ? common.splice(i, 1)[0] : pick();
@@ -286,6 +291,7 @@ export class Layer implements Painting {
     const flock = herd(b), yard = flock || rick(b) ? `|${Math.min(8, heads(flock))}h${rick(b)}` : '';
     return (cartsAt(b) || room || hull >= 0 ? `${s}|${this.stands(b)}|${hull}|${room?.left}${room?.right}${room?.front}${camping(b) ? (crowd(b) ? 'T' : 't') : ''}` : s) + yard;
   }
+  private way = (x: number, y: number) => { const t = this.tile(x, y); return t === TILE.WATER || t === TILE.BRIDGE ? 'wet' : t === TILE.BUILDING || t === TILE.FIELD || t === TILE.PARK ? 'built' : ''; };
   private room(b: Building) {
     const low = b.y + b.h;
     const beside = (x: number) => { const t = this.tile(x, low - 1); return t !== TILE.WATER && t !== TILE.FOREST && this.tile(x, low) !== TILE.WATER; };
@@ -293,7 +299,7 @@ export class Layer implements Painting {
     let front = true;
     for (let x = b.x; x < b.x + b.w; x++) if (this.tile(x, low) === TILE.BUILDING || this.tile(x, low + 1) === TILE.BUILDING) front = false;
     const end = stack(b) < 4 ? 0 : this.tile(b.x + b.w, low - 1) === TILE.GRASS ? 1 : this.tile(b.x - 1, low - 1) === TILE.GRASS ? -1 : 0;
-    const river = millOf(b) === 'water' ? race(b, (x, y) => this.tile(x, y) === TILE.WATER) : undefined;
+    const river = millOf(b) === 'water' ? race(b, this.way) : undefined;
     return { left: beside(b.x - 1), right: below !== TILE.WATER && below !== TILE.FOREST, front, end, river } as const;
   }
   tile(x: number, y: number) {
@@ -496,8 +502,8 @@ export class Layer implements Painting {
     }
 
     for (const b of W.buildings) if (millOf(b) === 'water' && !b.gone && b.work?.is !== 'new') {
-      const [f, far] = race(b, (x, y) => this.tile(x, y) === TILE.WATER);
-      if (hits((b.x - far - 1) * S, (b.y + b.h) * S, (b.w + far * 2 + 2) * S, S)) leat(g, b, season, f, far);
+      const [f, far] = race(b, this.way);
+      if (hits((b.x - far - 1) * S, (b.y + b.h - 1) * S, (b.w + far * 2 + 2) * S, S * 2)) leat(g, b, season, f, far, (x) => isRoad(this.tile(Math.floor(x / S), b.y + b.h - 1)));
     }
     const things: { y: number; draw: () => void }[] = [];
     const post = ink('#6e5238');

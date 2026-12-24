@@ -133,26 +133,33 @@ export function wheel(k: number, frozen: boolean): HTMLCanvasElement {
   return cv;
 }
 
-/** On which side of a water mill its wheel hangs: where the river is nearest. 0 when there is none in reach, and how many tiles away it is. */
-export function race(b: Building, wet: (x: number, y: number) => boolean): [-1 | 0 | 1, number] {
-  for (let d = 0; d < 9; d++) for (const f of [-1, 1] as const) for (const y of [b.y + b.h, b.y + b.h - 1]) if (wet(f < 0 ? b.x - 1 - d : b.x + b.w + d, y)) return [f, d];
-  return [0, 0];
+/** On which side of a water mill its wheel hangs, and how many tiles of channel bring the water to it: along the row of its front, with nothing built in the way. Failing that the side the river is on, and no channel. */
+export function race(b: Building, is: (x: number, y: number) => 'wet' | 'built' | ''): [-1 | 0 | 1, number] {
+  let side: -1 | 0 | 1 = 0;
+  for (let d = 0, shut = [false, false]; d < 9; d++) for (const f of [-1, 1] as const) {
+    const x = f < 0 ? b.x - 1 - d : b.x + b.w + d, k = f < 0 ? 0 : 1, here = is(x, b.y + b.h - 1);
+    if (here === 'wet' && !shut[k]) return [f, d];
+    if (here === 'built') shut[k] = true;
+    if (!side) for (let y = b.y; y <= b.y + b.h; y++) if (is(x, y) === 'wet') side = f;
+  }
+  return [side, 0];
 }
-/** The channel that brings the water to the wheel, between banks of stone. */
-export function leat(g: Pix, b: Building, season: number, f: -1 | 0 | 1, far: number) {
-  const s = shape(b), side = f || -1, hx = side < 0 ? s.x0 + 10 : s.x1 - 11, W = WATER[season];
-  const from = side < 0 ? s.x0 - 6 - far * S : hx - 14, to = side < 0 ? hx + 14 : s.x1 + 6 + far * S;
-  for (let x = from; x <= to; x++) for (let j = 0; j < 10; j++) {
-    const y = s.foot + 1 + j;
-    g.set(x, y, j === 0 ? WALL.stone[0] : j === 9 ? WALL.stone[(x >> 2) & 1 ? 1 : 2] : season === 3 && speck(x, y) < 0.5 ? SNOW[1] : tone(W, 0.3 + (j / 8) * 0.4 + (speck(x, y) > 0.9 ? 0.3 : 0), x, y));
+const wheelAt = (b: Building, f: number): [number, number] => { const s = shape(b); return [f < 0 ? s.x0 - 5 : s.x1 + 4, s.foot - 13]; };
+/** The channel, between banks of stone. It goes under a road: `over` says where one crosses it. */
+export function leat(g: Pix, b: Building, season: number, f: -1 | 0 | 1, far: number, over: (x: number) => boolean = () => false) {
+  const s = shape(b), side = f || -1, [hx] = wheelAt(b, side), W = WATER[season];
+  const from = side < 0 ? s.X - 4 - far * S : s.x1, to = side < 0 ? s.x0 - 1 : s.X + s.W + 4 + far * S;
+  for (let x = from; x <= to; x++) if (!over(x)) for (let j = 0; j < 10; j++) {
+    const y = s.foot - 7 + j, deep = Math.abs(x - hx) < 14 ? 0.15 : 0;
+    g.set(x, y, j === 0 ? WALL.stone[0] : j === 9 ? WALL.stone[(x >> 2) & 1 ? 1 : 2] : season === 3 && speck(x, y) < 0.5 ? SNOW[1] : tone(W, 0.3 - deep + (j / 8) * 0.4 + (speck(x, y) > 0.9 ? 0.3 : 0), x, y));
   }
 }
-/** The wheel's place at the front corner on the river's side, standing in the channel. */
+/** The wheel's place against the end wall on the river's side, standing in the channel. */
 export function wheelPit(g: Pix, b: Building, season: number, f: -1 | 0 | 1, far: number, windows: [number, number, number, number][]): Trade {
-  const s = shape(b), side = f || -1, hx = side < 0 ? s.x0 + 10 : s.x1 - 11, hy = s.foot - 5;
+  const s = shape(b), side = f || -1, [hx, hy] = wheelAt(b, side);
   leat(g, b, season, f, far);
-  for (let j = s.eave + 2; j < s.foot; j++) for (let x = hx - 13; x <= hx + 13; x++) if (x > s.x0 && x < s.x1 - 1) g.shade(x, j, 0.72); // damp on the wall behind it
-  for (let k = windows.length - 1; k >= 0; k--) if (Math.abs(windows[k][0] + 2 - hx) < 14) windows.splice(k, 1);
+  g.rect(Math.min(hx, side < 0 ? s.x0 : s.x1 - 1), hy - 1, 7, 3, WALL.wood[0]); // the axle, through the wall
+  for (let k = windows.length - 1; k >= 0; k--) if (Math.abs(windows[k][0] + 2 - hx) < 15) windows.splice(k, 1);
   return { hub: [hx, hy], post: [s.mid + 4 * -side, s.foot + 3], queue: Array.from({ length: 5 }, (_, k) => [s.mid - side * (8 + (k % 3) * 11), s.foot + 5 + (k > 2 ? 10 : 0)]) };
 }
 
