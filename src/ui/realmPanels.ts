@@ -125,7 +125,8 @@ export function townHTML(R: Realm, i: number): string {
 export function partyLabel(R: Realm, p: Party): string {
   const to = p.kind === 'settlers' ? 'an empty valley' : R.towns[p.to]?.townName ?? 'the frontier';
   const from = R.towns[p.from].townName;
-  const cargo = p.food ? `${Math.round(p.food)} food` : p.goods ? `${Math.round(p.goods)} goods` : '';
+  const bars = (p as Party & { iron?: number }).iron, load = p.food ? `${Math.round(p.food)} food` : p.goods ? `${Math.round(p.goods)} goods` : '';
+  const cargo = bars ? `${load ? `${load} and ` : ''}${Math.round(bars)} kg of iron` : load;
   const lead = p.people[0] ? R.towns[p.people[0].w].people[p.people[0].id] : p.group[0];
   const name = lead ? `${esc(lead.first)} ${esc(lead.last)}` : '';
   const n = teamOf(p), by = seaWay(p) ? ' by boat' : n ? ` with ${n === 1 ? 'an ox' : `${n} oxen`}` : '';

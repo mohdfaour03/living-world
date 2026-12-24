@@ -297,7 +297,7 @@ export function kitOf(sim: Simulation, p: Person): string {
   if (p.act.kind === 'shop') return 'basket';
   const wood = fetching(p);
   if (wood) return wood.cart ? 'shafts' : wood.load ? 'logs' : 'tool'; // out with an axe, home with a bundle
-  if (grinding(p)) return p.act.arrived ? '' : 'sack';
+  if (grinding(p)) return p.act.arrived || !p.pack ? '' : 'sack';
   const job = p.jobId >= 0 ? sim.world.buildings[p.jobId]?.type : '';
   if (p.act.kind === 'work') return job === 'farm' ? 'straw' : job === 'workshop' || job === 'tavern' || job === 'market' ? 'apron' : '';
   return '';

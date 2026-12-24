@@ -217,7 +217,6 @@ export class Renderer {
   private hands = new Map<number, number[]>(); // by site: who is working on it at this moment
   private seats = new Map<number, [number, number, number]>(); // by person: a place by the fire of their camp
   private callAt = -1;
-  private gone = new Map<number, number>(); // by workplace: how many of its animals are away with a cart
   private stir: ReturnType<typeof posts> = { at: new Map<number, Post>(), teams: [], sacks: [], sparks: [] };
   /** Who is to be seen at every site, worked out once for each step of the simulation. */
   private rollCall() {
@@ -266,9 +265,7 @@ export class Renderer {
     const PACE = 2.5; // tiles in ten minutes: under half of what somebody walks without a load
     const place = (i: number) => R.region.sites[i];
     const here = place(R.site[me]);
-    this.gone.clear();
     for (const p of R.parties) {
-      if ((p.back ? p.to : p.from) === me && p.cart && teamOf(p)) this.gone.set(p.cart.b, (this.gone.get(p.cart.b) ?? 0) + teamOf(p));
       if (seaWay(p)) continue; // not by this road
       const leaving = p.from === me;
       if (!leaving && (p.to !== me || p.kind === 'settlers')) continue;
@@ -437,7 +434,7 @@ export class Renderer {
     this.lastNow = now;
     const art = this.scene();
     this.rollCall();
-    this.stir = posts(sim, art.trades, this.clock);
+    this.stir = posts(sim, art.trades, art.pens, this.clock);
     const g = this.ctx;
     const z = this.cam.zoom;
     const u = z / S; // screen pixels per art pixel
@@ -524,7 +521,7 @@ export class Renderer {
     for (const [x, y] of this.stir.sacks) stand(x, y, SACK(), 1, 10, '#c2ae88', false);
     for (const [id, pen] of art.pens) {
       if (!seen(pen.x * S + pen.w * 8, pen.y * S + pen.h * 8, pen.fence ? 60 : 400)) continue;
-      const away = (this.stir.teams.find((t) => t.coat === id)?.n ?? 0) + (this.gone.get(id) ?? 0);
+      const away = this.stir.teams.find((t) => t.coat === id)?.n ?? 0; // those out with a merchant's cart the rules have taken off already
       for (const a of grazing(sim, W.buildings[id], pen, sim.tick + alpha, away)) stand(a.x, a.y, a.cv, a.cv.width >> 1, a.cv.height - 2, a.pale ? '#efe7d8' : '#7a4a30', !a.small);
     }
     crowd.sort((a, b) => a[0] - b[0]);
@@ -576,7 +573,7 @@ export class Renderer {
         else if (this.seats.has(p.id)) { dir = this.seats.get(p.id)![2]; pose = 'sit'; }
         else if (p.act.kind === 'work' || raising(p) || fetching(p) || (grinding(p) && !walking) || this.siteOf(p)) ({ dir, pose, kit } = this.labour(p, walking && !fetching(p), dir, pose, kit));
         const haul = fetching(p);
-        if (haul?.cart) { f.cart = cartArt(haul.load ? 'logs' : '', dir, walking ? beat & 1 : 0); f.team = teamOut(p); if (f.team) kit = 'goad'; }
+        if (haul?.cart) { f.cart = cartArt(haul.load ? 'logs' : '', dir, walking ? beat & 1 : 0); f.team = teamOut(sim); if (f.team) kit = 'goad'; }
         still = pose === 'stand';
       }
       const cv = sprite(p, f.from.age(p), color, dir!, pose, kit!);

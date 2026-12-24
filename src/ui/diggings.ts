@@ -34,10 +34,10 @@ function dig(season: number, cold: boolean, kind: number): HTMLCanvasElement {
 export function diggings(R: Realm, g: CanvasRenderingContext2D, ox: number, oy: number, z: number, k: number, season: number, dark: number) {
   const G = R.region, now = performance.now();
   for (const p of pits(G) ?? []) {
-    const X = Math.round(ox + ((p.i % G.w) + 0.5) * z), Y = Math.round(oy + (Math.floor(p.i / G.w) + 0.5) * z), t = R.site.indexOf(p.by), cold = t < 0 || !!R.ruined[t], kind = Math.floor(hash2(p.i, 220) * 2), f = kind ? -1 : 1;
+    const X = Math.round(ox + ((p.i % G.w) + 0.5) * z), Y = Math.round(oy + (Math.floor(p.i / G.w) + 0.5) * z), t = R.site.indexOf(p.by), idle = p.last === undefined ? 0 : R.day - p.last, cold = t < 0 || !!R.ruined[t] || idle > 48, kind = Math.floor(hash2(p.i, 220) * 2), f = kind ? -1 : 1;
     if (X < -40 * k || Y < -40 * k || X > g.canvas.width + 40 * k || Y > g.canvas.height + 40 * k) continue;
     g.drawImage(dig(season, cold, kind), X - 15 * k, Y - 13 * k, DW * k, DH * k);
-    if (cold) continue;
+    if (cold || idle > 12) continue; // a bloom takes them some days, and only a finished one is noted
     const box = (x: number, y: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(Math.round(X + x * k), Math.round(Y + y * k), w * k, h * k); };
     box(f * 4, -1, 2, 1, Math.floor(now / 190) % 3 ? '#ffb347' : '#ff7a2c');
     if (dark > 0.3) box(f * 4 - 2, -2, 6, 3, 'rgba(255,140,50,0.3)');

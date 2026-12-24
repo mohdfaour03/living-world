@@ -27,7 +27,7 @@ Object.assign(globalThis, { ImageData: Img, document: { createElement: () => new
 const { paintTown } = await import('../src/ui/paint.ts');
 const { Renderer } = await import('../src/ui/render.ts');
 const { WorldMap } = await import('../src/ui/worldmap.ts');
-const { heads, herd, rick, turning } = await import('../src/ui/given.ts');
+const { heads, herd, raising, rick, turning } = await import('../src/ui/given.ts');
 const { grazing, ploughing, posts } = await import('../src/ui/lively.ts');
 const { buildingHTML } = await import('../src/ui/inspector.ts');
 const { tipHTML } = await import('../src/ui/now.ts');
@@ -40,11 +40,11 @@ const differ = (a: Uint32Array, b: Uint32Array) => { let n = 0; for (let i = 0; 
 function dress(R: Realm) {
   for (const s of R.towns) {
     const W = s.world, [a, b, c] = W.byType.workshop as any[];
-    Object.assign(a, { craft: 'smith', iron: 40, kit: { axe: 2, plough: 0.4, saw: 0 } });
-    if (b) Object.assign(b, { craft: 'mill', power: 'wind' });
+    Object.assign(a, { craft: 'smith', iron: 40, old: 6, kit: { axe: 6, plough: 0, saw: 0.4 } });
+    if (b) Object.assign(b, { craft: 'mill', power: 'wind', stones: 0.4, landlord: s.living[0].id });
     if (c) Object.assign(c, { craft: 'mill', power: 'water' });
-    W.byType.farm.forEach((f: any, k) => { f.herd = k % 2 ? { draught: 0, cows: 0, sheep: 0, young: 0 } : { draught: 2, cows: 3, sheep: 5, young: 1 }; f.hay = k % 2 ? 0 : 11; });
-    W.byType.house.forEach((h: any, k) => { h.flour = k % 9; h.herd = { draught: 0, cows: k % 3 ? 0 : 1, sheep: k % 4 ? 0 : 2, young: 0 }; h.hay = k % 3 ? 0 : 6; });
+    W.byType.farm.forEach((f: any, k) => { f.herd = k % 2 ? { draught: 0, cows: 0, sheep: 0, young: 0 } : { draught: 2, cows: 3, sheep: 5, young: 1 }; f.hay = k % 2 ? 0 : 100; });
+    W.byType.house.forEach((h: any, k) => { h.flour = k % 9; h.herd = { draught: 0, cows: k % 3 ? 0 : 1, sheep: k % 4 ? 0 : 2, young: 0 }; h.hay = k % 3 ? 0 : 20; });
     W.version++;
   }
   const G = R.region as any, home = G.sites[R.site[0]];
@@ -63,7 +63,7 @@ test('a town that gets a smith, mills and animals patch by patch looks like one 
   assert.ok(differ(before, after) > 5000, 'mills, pens and haystacks are there to be seen');
   assert.equal(differ(after, pixels(paintTown(s, 1).cv)), 0);
   assert.equal(L.trades.size, s.world.byType.workshop.length > 2 ? 3 : s.world.byType.workshop.length, 'the fire, the sails and the wheel have a place');
-  for (const b of s.world.buildings as any[]) if (b.hay) b.hay = Math.max(0, b.hay - 5); // half the winter gone
+  for (const b of s.world.buildings as any[]) if (b.hay) b.hay = b.hay / 2; // half the winter gone
   for (const b of s.world.byType.farm as any[]) b.herd = { draught: 0, cows: 0, sheep: 0, young: 0 }; // and then the animals
   const later = mend();
   assert.ok(differ(after, later) > 500, 'the stacks have shrunk');
@@ -73,7 +73,7 @@ test('a town that gets a smith, mills and animals patch by patch looks like one 
 test('without any of it a town is painted and moves as before', () => {
   const s = make().towns[0], L = paintTown(s, 1);
   assert.equal(L.pens.size + L.trades.size, 0);
-  const now = posts(s, L.trades, 3);
+  const now = posts(s, L.trades, L.pens, 3);
   assert.equal(now.at.size + now.teams.length + now.sacks.length + now.sparks.length, 0);
   assert.equal(heads(herd(s.world.byType.farm[0])), 0);
   assert.equal(rick(s.world.byType.farm[0]), 0);
@@ -111,6 +111,9 @@ test('a team ploughs in spring only where there are oxen, a plough and somebody 
   f.kit = { plough: 0 };
   assert.equal(ploughing(s, f, 1), null);
   delete f.kit;
+  f.yoke = 0; // it has lent its oxen, or they are out with a cart
+  assert.equal(ploughing(s, f, 1), null);
+  delete f.yoke;
   f.herd.draught = 0;
   assert.equal(ploughing(s, f, 1), null);
   f.herd = { draught: 3, cows: 1, sheep: 0, young: 0 }; // few enough that each has room
@@ -118,23 +121,45 @@ test('a team ploughs in spring only where there are oxen, a plough and somebody 
   assert.equal(grazing(s, f, pen, 5, 0).length - grazing(s, f, pen, 5, 2).length, 2, 'the two at the plough are not in the pen as well');
 });
 
-test('sails turn while somebody works there and stand when the rule says so', () => {
+test('sails turn while the miller is at work and stand when the rule says so', () => {
   const R = make(), s = R.towns[0];
   dress(R);
   const m = mill(s) as any;
   at(s, 10, 1);
-  assert.equal(turning(s, m), m.occupants.some((id: number) => s.people[id].act.kind === 'work'));
+  assert.ok(m.employees.some((id: number) => s.people[id].inside === m.id && s.people[id].act.kind === 'work'), 'somebody is there at ten');
+  assert.equal(turning(s, m), true);
   m.still = true;
   assert.equal(turning(s, m), false);
   assert.match(buildingHTML(s, m), /no wind to turn it/);
+  delete m.still;
+  m.stones = 0;
+  assert.equal(turning(s, m), false);
+  assert.match(buildingHTML(s, m), /stones are worn out/);
+  m.stones = 1;
+  for (const id of m.employees) s.people[id].act = { ...s.people[id].act, kind: 'idle' as any };
+  assert.equal(turning(s, m), false, 'those who wait do not turn it');
+});
+
+test('making hay is not taken for building, and is seen by the stack', () => {
+  const R = make(), s = R.towns[0];
+  dress(R);
+  const L = paintTown(s, 1), h = s.world.byType.house.find((b) => L.pens.get(b.id)?.hay)!, p = s.living.find((q) => q.alive && !q.away)! as any;
+  p.act = { ...p.act, kind: 'raise', dest: h.id, arrived: true };
+  assert.equal(raising(p), true);
+  p.turn = { b: h.id, n: 9, hay: true };
+  assert.equal(raising(p), false);
+  s.tick += 14 * 144; // summer, for the eyes only
+  assert.equal(posts(s, L.trades, L.pens, 1).at.get(p.id)?.kit, 'scythe');
 });
 
 test('the panels say what is there', () => {
   const R = make(2), s = R.towns[0];
   dress(R);
-  assert.match(buildingHTML(s, smith(s)), /Smithy[^]*40 kg of bar iron[^]*2 axes and 1 plough/);
-  assert.match(buildingHTML(s, mill(s)), /Windmill/);
-  assert.match(buildingHTML(s, s.world.byType.farm[0]), /2 oxen, 3 cows, 5 sheep and 1 young one[^]*Hay[^]*11 days/);
+  assert.match(buildingHTML(s, smith(s)), /Smithy[^]*40 kg of bar iron[^]*6 kg of worn-out iron[^]*axes for 6 and saws for less than one/);
+  assert.match(buildingHTML(s, mill(s)), /Windmill[^]*nothing ground[^]*more than half worn[^]*Belongs to /);
+  s.log(s.living[3], 'milled', { b: mill(s).id, n: 24 });
+  assert.match(buildingHTML(s, mill(s)), /flour for 24 meals in the last six days/);
+  assert.match(buildingHTML(s, s.world.byType.farm[0]), /2 oxen, 3 cows, 5 sheep and 1 young one[^]*Hay[^]*16 days/);
   assert.match(buildingHTML(s, s.world.byType.house.find((h: any) => h.residents.length && h.flour > 1)!), /Flour/);
   assert.match(tipHTML(s, mill(s)), /windmill/);
   const town = townHTML(R, 0);
@@ -142,6 +167,6 @@ test('the panels say what is there', () => {
   assert.match(town, /Mill: /);
   assert.match(town, /oxen, \d+ cows/);
   assert.match(overviewHTML(R), /There is ore under \d+[^]*Ore is dug and smelted by [^]*since year 2/);
-  const p = { kind: 'caravan', from: 0, to: 1, people: [{ w: 0, id: s.living[0].id }], group: [], food: 9, goods: 0, cart: { b: 0, life: 1, team: 2 } } as any;
-  assert.match(partyLabel(R, p), /with 2 oxen/);
+  const p = { kind: 'caravan', from: 0, to: 1, people: [{ w: 0, id: s.living[0].id }], group: [], food: 9, goods: 0, iron: 120, cart: { b: 0, life: 1, team: 2 } } as any;
+  assert.match(partyLabel(R, p), /9 food and 120 kg of iron[^]*with 2 oxen/);
 });

@@ -5,7 +5,7 @@ import type { Simulation } from '../sim/sim.ts';
 import type { Building } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import { beast, show, type Beast, type Pen, type Stance } from './beasts.ts';
-import { grinding, herd, kitOfPlace } from './given.ts';
+import { grinding, haying, herd, kitOfPlace, turning, yoked } from './given.ts';
 import { S } from './looks.ts';
 import type { Pose } from './folk.ts';
 import type { Trade } from './trades.ts';
@@ -19,9 +19,9 @@ const step = (t: number): Pose => (Math.floor(t * 4) % 2 ? 'stand' : Math.floor(
 const afield = (sim: Simulation, b: Building) => b.occupants.filter((id) => sim.people[id]?.act.kind === 'work');
 /** Oxen in front of a plough: to and fro along the ridges in spring, one furrow after another. Null where there is nothing to pull it, no plough, or nobody to drive. */
 export function ploughing(sim: Simulation, b: Building, clock: number): Team | null {
-  const f = b.field, h = herd(b), kit = kitOfPlace(b);
-  if (!f || sim.season || !h?.draught || b.closed || b.ruin || (kit && kit.plough < 0.05) || !afield(sim, b).length) return null;
-  const n = Math.min(h.draught, f.w > 6 ? 4 : 2), ahead = n > 2 ? 60 : 38, run = f.w * S - ahead - 18;
+  const f = b.field, ox = yoked(b), kit = kitOfPlace(b);
+  if (!f || sim.season || ox < 1 || b.closed || b.ruin || (kit && kit.plough < 0.05) || !afield(sim, b).length) return null;
+  const n = Math.min(ox, f.w > 6 ? 4 : 2), ahead = n > 2 ? 60 : 38, run = f.w * S - ahead - 18;
   const t = clock * 7 + hash2(b.id, 200) * 900, lap = Math.floor(t / (run + 10)), at = Math.min(run, t - lap * (run + 10)), left = lap % 2 === 0;
   const y = f.y * S + 18 + (lap % Math.floor((f.h * S - 24) / 8)) * 8; // a ridge is eight pixels wide
   const from = left ? (f.x + f.w) * S - 16 : f.x * S + 16;
@@ -29,7 +29,7 @@ export function ploughing(sim: Simulation, b: Building, clock: number): Team | n
 }
 
 /** Everybody who has such a place now, by id. `trades`: where the fire, the anvil and the doors are. */
-export function posts(sim: Simulation, trades: Map<number, Trade>, clock: number): { at: Map<number, Post>; teams: Team[]; sacks: [number, number][]; sparks: [number, number, number][] } {
+export function posts(sim: Simulation, trades: Map<number, Trade>, pens: Map<number, Pen>, clock: number): { at: Map<number, Post>; teams: Team[]; sacks: [number, number][]; sparks: [number, number, number][] } {
   const at = new Map<number, Post>(), teams: Team[] = [], sacks: [number, number][] = [], sparks: [number, number, number][] = [];
   if (sim.season === 0) for (const b of sim.world.byType.farm) {
     const t = ploughing(sim, b, clock);
@@ -39,6 +39,11 @@ export function posts(sim: Simulation, trades: Map<number, Trade>, clock: number
     at.set(man, { x: t.x - f * 15, y: t.y + 2, dir: t.dir, pose, kit: 'stilts' });
     if (boy !== undefined) at.set(boy, { x: t.x + f * (t.n > 2 ? 30 : 13), y: t.y + 10, dir: t.dir, pose, kit: 'goad' });
   }
+  // Hay is made in the meadows outside the town, which this map does not show: they are seen where it is brought to, by the stack.
+  if (sim.season === 1 || sim.season === 2) for (const p of sim.living) if (haying(p) && p.act.arrived) {
+    const pen = pens.get(p.act.dest), spot = pen?.hay ?? pen?.spots[0], s = (clock * 0.7 + hash2(p.id, 208)) % 1;
+    if (spot) at.set(p.id, { x: spot[0] - 17 + (p.id % 3) * 4, y: spot[1] + 3 + (p.id % 2) * 5, dir: 3, pose: s < 0.5 ? 'up' : 'down', kit: 'scythe' });
+  }
   for (const [id, t] of trades) {
     const b = sim.world.buildings[id], here = b.occupants.filter((q) => sim.people[q]?.act.kind === 'work');
     if (t.anvil && t.post) here.slice(0, 2).forEach((q, k) => { // the smith, and the striker across from him: blow by turns
@@ -47,7 +52,7 @@ export function posts(sim: Simulation, trades: Map<number, Trade>, clock: number
       if (down && s < 0.85) sparks.push([t.anvil![0], t.anvil![1], (s - 0.5) / 0.35]);
     });
     if (!t.hub) continue;
-    if (here.length && t.post) { const s = (clock * 0.22 + hash2(id, 201)) % 1, f = s < 0.5 ? s * 2 : 2 - s * 2; at.set(here[0], { x: t.post[0] + Math.round(f * 16), y: t.post[1], dir: s < 0.5 ? 3 : 2, pose: step(clock), kit: s < 0.5 ? '' : 'sack' }); }
+    if (here.length && t.post && turning(sim, b)) { const s = (clock * 0.22 + hash2(id, 201)) % 1, f = s < 0.5 ? s * 2 : 2 - s * 2; at.set(here[0], { x: t.post[0] + Math.round(f * 16), y: t.post[1], dir: s < 0.5 ? 3 : 2, pose: step(clock), kit: s < 0.5 ? '' : 'sack' }); }
     b.occupants.filter((q) => sim.people[q] && grinding(sim.people[q])).slice(0, t.queue.length).forEach((q, k) => {
       const [x, y] = t.queue[k];
       at.set(q, { x, y, dir: k % 3 === 1 ? 0 : 2, pose: k % 3 === 2 ? 'sit' : 'stand', kit: '' });

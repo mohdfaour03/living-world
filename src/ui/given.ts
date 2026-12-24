@@ -1,5 +1,6 @@
 // What the rules for wood, roads, boats and helping hands leave behind for the eye, read in one place. Any of it may be
 // missing, in a world that runs without the rule or was saved before it: then nothing is known, and it looks as it used to.
+import { RULES } from '../sim/rules.ts';
 import type { Party, Realm } from '../sim/realm.ts';
 import type { Region, Route } from '../sim/region.ts';
 import type { Simulation } from '../sim/sim.ts';
@@ -78,14 +79,16 @@ export const tieOf = (R: Realm, a: number, b: number) => R.ties.get(Math.min(a, 
 /** A market place where nothing has been put up yet: they trade off a cart and a sheet on the ground. */
 export const openAir = (b: Building) => !!(b as Building & { stalls?: boolean }).stalls;
 /** At work on a house of their own, or on a neighbour's. */
-export const raising = (p: Person) => (p.act.kind as string) === 'raise';
+export const raising = (p: Person) => (p.act.kind as string) === 'raise' && !haying(p);
+/** Making hay for the animals of a home: the rules send them off in the same way as to a building site. */
+export const haying = (p: Person) => (p.act.kind as string) === 'raise' && !!(p as { turn?: { hay?: boolean } }).turn?.hay;
 /** Who came to help today: people of this town, by id. */
 export const helpers = (sim: Simulation, b: Building) => ((b.work as { help?: number[] } | undefined)?.help ?? []).filter((id) => sim.people[id]);
 
 // ------------------------------------------------------------------ iron, mills and animals
 export interface Herd { draught: number; cows: number; sheep: number; young: number }
-export interface Pit { i: number; by: number; since: number }
-type More = Building & { craft?: string; iron?: number; kit?: Record<string, number>; power?: string; flour?: number; herd?: Herd; hay?: number };
+export interface Pit { i: number; by: number; since: number; last?: number }
+type More = Building & { craft?: string; iron?: number; old?: number; kit?: Record<string, number>; power?: string; stones?: number; still?: boolean; flour?: number; herd?: Herd; hay?: number; lean?: number; yoke?: number };
 export const smithy = (b: Building) => (b as More).craft === 'smith';
 /** What turns the mill in this building, or nothing if it is none. */
 export const millOf = (b: Building): '' | 'wind' | 'water' => ((b as More).craft !== 'mill' ? '' : (b as More).power === 'water' ? 'water' : 'wind');
@@ -102,20 +105,34 @@ export function herd(b: Building): Herd | undefined {
 }
 export const heads = (h?: Herd) => (h ? h.draught + h.cows + h.sheep + h.young : 0);
 export const hay = (b: Building) => (b as More).hay;
-/** How big the haystack looks, 0 to 5: a full one is feed for the twelve days of a winter. */
-export const rick = (b: Building) => { const n = hay(b) ?? 0; return n < 0.3 ? 0 : Math.min(5, 1 + Math.floor(n / 2.5)); };
+/** Days on which no grass grows, from the end of October to late April (herds.ts). */
+export const WINTER = 24;
+/** For how many days there is feed. The rules count hay in days of one grown animal, and a young one eats half. */
+export const feed = (b: Building) => { const n = hay(b), h = herd(b); return n === undefined ? undefined : n / Math.max(1, h ? h.draught + h.cows + h.sheep / 8 + h.young / 2 : 1); };
+/** How big the haystack looks, 0 to 5: a full one lasts all winter. */
+export const rick = (b: Building) => { const n = feed(b) ?? 0; return n < 0.3 ? 0 : Math.min(5, 1 + Math.floor((n * 5) / WINTER)); };
+/** How thin the animals are, 0 to 1. */
+export const lean = (b: Building) => (b as More).lean ?? 0;
+/** Oxen that pull for a farm today: its own, those it has hired, and without those it has lent. */
+export const yoked = (b: Building) => Math.floor(((b as More).yoke ?? herd(b)?.draught ?? 0) + 1e-6);
 /** Animals in front of a cart: none where people pull it themselves. */
 export const teamOf = (p: Party) => Math.max(0, Math.floor((p.cart as { team?: number } | undefined)?.team ?? 0));
-/** The same for a cart that is out for wood. */
-export const teamOut = (p: Person) => Math.max(0, Math.floor((p.act as { team?: number }).team ?? 0));
+/** The same for a cart that is out for wood: the rules let none go out without two oxen, where carts want animals at all. */
+export const teamOut = (sim: Simulation) => (RULES.HERDS?.keep && RULES.HERDS.carts && kept(sim, 'herd') ? 2 : 0);
 export const ores = (G: Region) => (G as Region & { ore?: Uint8Array }).ore;
 export const pits = (G: Region) => (G as Region & { pits?: Pit[] }).pits;
 /** On the way to a mill or back, waiting there, or at the quern at home. */
 export const grinding = (p: Person) => (p.act.kind as string) === 'grind';
-/** Whether its sails or its wheel go round now: somebody is at work or has corn ground there, and nothing the rules know of holds it still. */
+/** Is the miller at the stones? */
+export const manned = (sim: Simulation, b: Building) => b.employees.some((id) => sim.people[id].inside === b.id && sim.people[id].act.kind === 'work');
+/** Whether its sails or its wheel go round now. `still` is for a day without wind or water: see turning() in mills.ts, which knows. */
 export function turning(sim: Simulation, b: Building): boolean {
-  if (b.closed || b.work || b.ruin || (b as Building & { still?: boolean }).still) return false;
-  return b.occupants.some((id) => { const p = sim.people[id]; return !!p && (p.act.kind === 'work' || grinding(p)); });
+  const m = b as More;
+  return !b.closed && !b.work && !b.ruin && !m.still && (m.stones ?? 1) > 0 && manned(sim, b);
 }
+/** What is left of its stones and gear, 1 to 0. */
+export const stones = (b: Building) => (b as More).stones;
+/** Kilos of worn-out iron, for the smith. */
+export const scrap = (b: Building) => (b as More).old ?? 0;
 /** Does anybody in this town have to be told what a mill, a smithy or an animal is? Only where the rules know of them. */
 export const kept = (sim: Simulation, what: 'herd' | 'iron' | 'flour') => sim.world.buildings.some((b) => (b as More)[what] !== undefined);

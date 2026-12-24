@@ -46,7 +46,7 @@ function trees(what: string, t: number[]): string {
   return `<div class="trees" title="${what}"><i style="width:${(t[0] / all) * 100}%"></i><i style="width:${(t[1] / all) * 100}%"></i><i style="width:${(t[2] / all) * 100}%"></i></div><div class="facts trees-key"><span><i></i>${pct[0]}% standing</span><span><i></i>${pct[1]}% growing back</span><span><i></i>${pct[2]}% felled</span></div>`;
 }
 
-const THING: Record<string, string> = { tools: 'a set of tools', cart: 'a cart', boat: 'a boat' };
+const THING: Record<string, string> = { tools: 'a set of tools', cart: 'a cart', boat: 'a boat', nails: 'nails', bloom: 'a bloom of iron', bars: 'bar iron from the traders', forge: 'a forge' };
 /** What lies on the benches of a workshop, the first of it being worked on now. */
 export function benchHTML(sim: Simulation, b: Building): string {
   const list = b.making ?? [];

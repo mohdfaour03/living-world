@@ -346,7 +346,8 @@ export function buildingHTML(sim: Simulation, b: Building): string {
     }
     return s + '</div>';
   };
-  if (b.type !== 'house' && !b.gone && b.slots) h += `<div class="facts">Owned by ${b.ownerId >= 0 ? plink(sim, b.ownerId) : isPublic(b) ? 'the town' : 'nobody at present'}.</div>`;
+  if (millOf(b) && !b.gone && b.landlord >= 0) h += `<div class="facts">Belongs to ${plink(sim, b.landlord)}${b.ownerId >= 0 && b.ownerId !== b.landlord ? `, and ${plink(sim, b.ownerId)} runs it` : ''}.</div>`;
+  else if (b.type !== 'house' && !b.gone && b.slots) h += `<div class="facts">Owned by ${b.ownerId >= 0 ? plink(sim, b.ownerId) : isPublic(b) ? 'the town' : 'nobody at present'}.</div>`;
   if (b.type === 'townhall') h += `<h3>The town's roofs</h3>${roofsHTML(sim)}`;
   h += list(b.work?.is === 'new' ? 'Camping here until it is up' : 'Lives here', b.residents, (p) => `${Math.floor(sim.age(p))} · ${occupation(sim, p)}`);
   h += list('Works here', b.employees, (p) => `${p.owner ? 'owner · ' : ''}skill ${Math.round(p.skill * 100)}`);
