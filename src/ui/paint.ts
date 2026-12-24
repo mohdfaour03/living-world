@@ -262,7 +262,7 @@ export class Layer implements Painting {
     };
     let moved = false;
     for (let i = 0; i < W.tiles.length; i++) if (W.tiles[i] !== this.tiles[i]) { moved = true; break; }
-    const was = this.tiles, lamps = this.lamps, fallow = this.fallow, camps = this.camps, paved = this.paved, fleet = this.fleet.length, lay = this.bank;
+    const was = this.tiles, lamps = this.lamps, fallow = this.fallow, camps = this.camps, paved = this.paved, fleet = this.fleet.length, lay = this.bank, counted = this.counted;
     if (moved) this.survey();
     const again: Building[] = [];
     for (let i = 0; i < B.length; i++) {
@@ -276,6 +276,7 @@ export class Layer implements Painting {
     this.lights();
     this.fields();
     this.encamp();
+    if (counted !== this.counted) for (let y = -MARGIN; y < W.h + MARGIN; y += 8) for (let x = -MARGIN; x < W.w + MARGIN; x += 8) add(x, y, 8, 8); // the first day that anybody counts firewood
     if (paved !== this.paved) for (const b of W.byType.plaza) add(b.x - 1, b.y - 1, b.w + 2, b.h + 2);
     for (const q of new Set([lay, this.bank])) if (q && (fleet !== this.fleet.length || lay?.y !== this.bank?.y)) add(Math.min(...q.edge) - 2, q.y - 1, Math.max(...q.edge) - Math.min(...q.edge) + 6, q.edge.length + 2);
     const over = (c: Camp) => add(c.x - 1, c.y - 2, c.w + 2, c.h + 3);

@@ -73,7 +73,7 @@ export class Land {
   /** What people have made of a tile, in one number: its road and how far that has grown over, its bridge, its trees. */
   private look(i: number): number {
     const G = this.realm.region, b = this.spans.get(i), c = cleared(G);
-    return G.road[i] + (G.road[i] ? Math.round(lost(G, i) * 5) * 4 : 0) + (c ? c[i] * 32 : 0) + (b ? 128 + Math.min(4, Math.floor((b.at / Math.max(1e-9, b.of)) * 4)) * 256 + (b.stone ? 2048 : 0) : 0);
+    return G.road[i] + (G.road[i] ? Math.round(lost(G, i) * 5) * 4 + (roadsMade(G) ? 4096 : 0) : 0) + (c ? c[i] * 32 : 0) + (b ? 128 + Math.min(4, Math.floor((b.at / Math.max(1e-9, b.of)) * 4)) * 256 + (b.stone ? 2048 : 0) : 0);
   }
   private farms(k: number) { return this.realm.ruined[k] ? -1 : Math.min(16, 3 + this.realm.towns[k].world.byType.farm.filter((f) => !f.closed && !f.ruin && !f.gone).length * 2); }
 
