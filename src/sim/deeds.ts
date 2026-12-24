@@ -338,6 +338,26 @@ export function bite(sim: Simulation, p: Person, lunch: (sim: Simulation, p: Per
   n.add[NEED.hunger] -= ate; n.add[NEED.fun] -= p.fun - fun; n.pack += p.pack - m.pack;
 }
 
+/**
+ * A child under five is fed inside decide() (feed in care.ts), before it is put to bed or left to play. That is eating, a doing of
+ * its own on the spot, and no part of the sleep that follows: or small children would learn that sleeping stills hunger. Milk
+ * alone is no way of the child's, and is only left out of what follows.
+ */
+function fedSmall(S: Town, sim: Simulation, p: Person, h: lore.Head, n: Note): void {
+  const ate = p.hunger - n.lv[0];
+  if (!(ate > 1e-9) || ME !== p) return;
+  const m: Note = { ...n, lv: n.lv.slice(), add: n.add.slice(), bread: 0, logs: 0, flour: 0 };
+  pour(m);
+  const bread = m.bread + p.pack - n.pack;
+  n.lv[0] = p.hunger; n.pack = p.pack;
+  if (!(bread < -1e-9)) return;
+  m.deed = DEED.eat; m.what = STUFF.bread; m.wth = ROLE.home;
+  OUT.kinds.length = OUT.amounts.length = 0;
+  OUT.kinds.push(lore.need(NEED.hunger), STUFF.bread); OUT.amounts.push(ate, bread);
+  OUT.came = 1; OUT.ticks = 0;
+  learnt(S, sim, p, h, m);
+}
+
 /** Somebody else's choice ended what this person was at: their partner asked them out. What they were at is over, and this is what they do now. */
 function calledAway(S: Town, sim: Simulation, o: Person, where: number): void {
   close(S, sim, o);
@@ -394,6 +414,7 @@ export function onward(sim: Simulation, p: Person): void {
   NEXT = n;
   old(S, sim, p, age);
   NEXT = null;
+  if (age < 5) fedSmall(S, sim, p, h, n);
   // inside decide() the hungry who cannot pay borrow, or are helped out by a friend, before anything is begun
   for (let i = p.journal.length - 1; i >= 0 && p.journal[i] !== last && p.journal[i].t === tick; i--) {
     const e = p.journal[i];
@@ -426,6 +447,8 @@ function look(S: Town, sim: Simulation, p: Person, age: number): void {
 }
 /** For tests: the facts of this person now, so that one deed can be asked about and begun by itself. */
 export function facts(sim: Simulation, p: Person): void { look(town(sim), sim, p, sim.age(p)); }
+/** For tests: the dice of the heads of this town. */
+export const diceOf = (sim: Simulation): lore.Dice => town(sim).dice;
 
 /** FACT, from during() in mind.ts: below either of these whatever they are at ends at once, unless it is eating, buying, sleeping, begging or taking. */
 const up = () => C.p.hunger >= 0.08 && C.p.energy >= 0.04;
