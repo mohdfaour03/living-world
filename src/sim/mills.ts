@@ -60,7 +60,7 @@ export const turning = (sim: Simulation, b: Building) =>
 /** So much of a meal is eaten at home. True when it was bread, and not grain boiled in a pot. */
 export function bread(p: Person, home: Building, part: number): boolean {
   if (!MILLS.grind || home.flour === undefined) return true;
-  const q = Math.min(part, home.flour * BREAD); home.flour = Math.max(0, home.flour - q / BREAD);
+  const q = Math.min(part, home.flour * BREAD); home.flour = clamp(home.flour - q / BREAD, 0, Math.max(0, home.food) / BREAD); // others take from the pantry too: small children, helpers, whoever packs for a journey
   if (q < part / 2) p.fun = Math.max(0, p.fun - PLAIN);
   return q >= part / 2;
 }
