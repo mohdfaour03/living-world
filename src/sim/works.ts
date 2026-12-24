@@ -43,6 +43,9 @@ const MARGIN = 1.25; // what a master asks above the wages, for tools, carting a
 const CREW = 3;
 /** Repairs came in two sizes: a few shillings on a £3 house for a worn roof, and two thirds of its price or more for one left to itself (Dyer 1986). */
 const bill = (wear: number) => wear * (0.3 + 0.5 * wear);
+const DUE = 0.3; // how worn a building is when whoever keeps it sees to it (a guess)
+/** How many days the frame of this one will last. */
+const span = (b: Building) => kind(b).frame * WORKS.life * (0.7 + 0.6 * hash2(b.id + 3, 17)) * YEAR;
 
 export interface Work {
   is: 'new' | 'mend' | 'again';
@@ -80,7 +83,11 @@ const rising = (b: Building) => b.work?.is === 'new';
 const begun = (b: Building) => b.work!.come > 0 || b.work!.left < b.work!.all;
 const ages = (b: Building) => b.type === 'house' || (WORKS.shops && b.type !== 'park' && b.type !== 'plaza');
 
-/** The town as it is when the record begins: buildings of every age, the better houses belonging to those who own more. */
+/**
+ * The town as it is when the record begins: buildings of every age, the better houses belonging to those who own more. It has
+ * been kept by the rules below all along, so what is in use is nowhere further gone than that, and frames are of any age
+ * short of their last. Otherwise half the town would want a builder on the first morning. Empty houses nobody has kept.
+ */
 export function oldHouses(sim: Simulation, fresh: boolean) {
   if (!WORKS.wear) return;
   const rich = sim.people.map((p) => p.money).sort((a, b) => a - b)[Math.floor(sim.people.length * 0.7)] ?? 0;
@@ -90,8 +97,8 @@ export function oldHouses(sim: Simulation, fresh: boolean) {
     const own = h.landlord >= 0 ? sim.people[h.landlord] : null;
     // barns, where the records say how they were built, were as well framed as houses (Dyer 1986)
     h.made = h.type !== 'house' ? (fresh ? 0 : 1) : !fresh && own && own.homeId === h.id && own.money >= rich ? 1 : 0;
-    h.wear = fresh ? 0 : hash2(h.id + 1, salt) * 0.6;
-    h.built = sim.day - (fresh ? 0 : Math.floor(hash2(h.id + 1, salt + 1) * kind(h).frame * 0.9 * YEAR));
+    h.wear = fresh ? 0 : hash2(h.id + 1, salt) * (h.type !== 'house' || h.residents.length ? DUE : 1);
+    h.built = sim.day - (fresh ? 0 : Math.floor(hash2(h.id + 1, salt + 1) * span(h)));
   }
 }
 
@@ -497,7 +504,7 @@ export function dailyWorks(sim: Simulation) {
 
 const decay = (sim: Simulation, b: Building) => {
   if (!b.work?.go) b.wear = Math.min(1, (b.wear ?? 0) + 1 / (kind(b).bare * WORKS.life * YEAR)); // builders prop up what they are working on
-  return sim.day - (b.built ?? 0) > kind(b).frame * WORKS.life * (0.7 + 0.6 * hash2(b.id + 3, 17)) * YEAR; // the frame itself is rotten
+  return sim.day - (b.built ?? 0) > span(b); // the frame itself is rotten
 };
 
 function upkeep(sim: Simulation, h: Building, day: number) {
@@ -510,7 +517,7 @@ function upkeep(sim: Simulation, h: Building, day: number) {
   if (WORKS.need && h.landlord >= 0 && h.residents.includes(h.landlord) && !((day + h.id) % 6)) {
     for (let k = best(sim), money = purse(sim, h); k > made; k--) if (money > price(sim, k) * 2) return void start(h, 'again', k);
   }
-  if (h.wear! < 0.3) return;
+  if (h.wear! < DUE) return;
   // Thatch and daub anybody can see to: straw, clay and wattle cost nothing but the time of whoever lives there and is free
   // today. On a framed house that keeps the rain out and no more; the timbers want a carpenter.
   if (h.residents.length && !spent && (made === 0 || (WORKS.need && made === 1 && h.wear! > 0.45))) {
@@ -553,7 +560,7 @@ function repairs(sim: Simulation, b: Building, day: number) {
   const made = b.made ?? 0;
   const spent = decay(sim, b);
   if (b.closed) { if (b.wear! >= 1) fall(sim, b); return; }
-  if (b.work || b.wear! < 0.3 || (day + b.id) % 6) return;
+  if (b.work || b.wear! < DUE || (day + b.id) % 6) return;
   const size = bulk(b), money = purse(sim, b), top = best(sim);
   const need = craftFor('mend', made);
   const able = !isPublic(b) && b.employees.length > 0;
