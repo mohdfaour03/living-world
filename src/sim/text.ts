@@ -384,7 +384,7 @@ export function activity(sim: Simulation, p: Person): string {
   const where = b.id === p.homeId ? 'home' : b.name;
   if (a.kind === 'wood') return a.arrived ? l[0] : a.load ? `Bringing wood to ${where}` : 'Going out for wood';
   if (a.kind === 'grind' && b.id !== p.homeId) return a.arrived ? `Waiting at ${where} for the flour` : `Taking grain to ${where}`;
-  if (a.kind === 'grind' && !a.arrived) return 'Carrying flour home';
+  if (a.kind === 'grind' && !a.arrived && a.load) return 'Carrying flour home';
   if (!a.arrived) return `${l[1]} (${where})`;
   if (a.kind === 'home') return 'At home';
   return `${l[0]} at ${where}`;
@@ -439,7 +439,7 @@ export function thought(sim: Simulation, p: Person): string {
     case 'shop': return p.money < 15 ? pick(['Prices again. I have to count every coin.', 'What can I afford today?']) : pick(['The pantry is running low.', 'Bread, and maybe something nice.']);
     case 'social': return p.t.extra > 0.6 ? pick(['Who is about tonight?', 'I need people around me.', 'There is always a story going round.']) : pick(['A quiet corner will do.', 'I should show my face, I suppose.']);
     case 'wood': return a.load ? pick(['This should see us through a few days.', 'Heavier with every step.']) : pick(['It is further every year.', 'We will want more than this before the frost.']);
-    case 'grind': return a.dest === p.homeId ? pick(a.arrived ? ['Round and round. My arm is falling off.', 'Bread does not make itself.'] : ['Still warm from the stones.', 'I hope the miller took no more than his due.']) : pick(['Always somebody in front of me.', 'You hear everything there is to hear at the mill.']);
+    case 'grind': return a.dest === p.homeId ? pick(!a.load ? ['Round and round. My arm is falling off.', 'Bread does not make itself.'] : ['Still warm from the stones.', 'I hope the miller took no more than his due.']) : pick(['Always somebody in front of me.', 'You hear everything there is to hear at the mill.']);
     case 'visit': return `I wonder how ${name(a.with)} is doing.`;
     case 'date': return pick([`Time with ${name(a.with)}. Good.`, `I hope ${name(a.with)} is in a good mood.`, `I like who I am around ${name(a.with)}.`]);
     case 'leisure': return pick(['A little time for myself.', 'Nothing to do and nowhere to be.', 'The light is nice at this hour.']);
