@@ -28,7 +28,7 @@ heat better than either, but its tiles hold less than thatch does. Take a house 
 ## The rule (`src/sim/home.ts`)
 - **Draught** runs from 0 for a sound framed or brick house to 1 for one no longer fit to live in. It is the wear of the house, and 0.1
   more for daub and thatch. A house still going up counts as 1.
-- **Winter.** The danger winter adds is multiplied by 1 + a third of (draught - 0.36). It is a third because the English homes give 0.5 against 0.3, later studies
+- **Winter.** The danger winter adds is multiplied by 1 + a third of (draught - 0.21). It is a third because the English homes give 0.5 against 0.3, later studies
   less than half of that gap, and a third from end to end puts about half of it between the quarters. For somebody old that is 0.15 between the best
   home and the worst. For somebody of thirty it is less than half as much, because winter adds less to begin with. No rule says "the old" or "the ill".
 - **Crowding.** Everybody has one ticket in the draw for who falls ill first, and people who live more than six to a house have one and a half.
@@ -45,7 +45,7 @@ With the rule on, the first figure becomes 1.44 (1.19 to 1.74). The two ranges o
 
 ## Why the average person should not notice
 The numbers in `chill()` were written when all homes were alike, so they stand for the average home. The average home is taken to be that of
-the first day: wear from 0 to 0.6, six people in ten under thatch. That makes 0.3 + 0.06 = 0.36. It comes from how houses are handed out before
+the first day: wear from 0 to 0.3, six people in ten under thatch. That makes 0.15 + 0.06 = 0.21. It comes from how houses are handed out before
 anybody has lived in one, and no death or illness was looked at to set it. That is why it is not tuning. A test fails if the first day changes.
 Later on homes can get better or worse than that, and then people are safer or less safe. That is the point of the rule. On the first day nobody lives in a crowded home, so there is nothing to set there.
 

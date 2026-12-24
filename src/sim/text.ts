@@ -69,10 +69,11 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'wake': return 'Woke up.';
     case 'work': return `Started work at ${b}.`;
     case 'school': return `Went to lessons at ${b}.`;
-    case 'eat_home': return 'Ate a meal at home.';
+    case 'eat_home': return e.n ? 'Shared what little there was at home.' : 'Ate a meal at home.';
     case 'eat_tavern': return `Ate at ${b} for ${coins(e.m)}.`;
     case 'eat_pack': return 'Ate from their own bag.';
-    case 'lunch': return 'Ate a packed lunch at work.';
+    case 'took_home': return `Took food home from ${b} for the children, for ${coins(e.m)}.`;
+    case 'lunch': return e.n ? 'Ate what little there was to pack for work.' : 'Ate a packed lunch at work.';
     case 'lunch_bought': return `Sent out for lunch (${coins(e.m)}).`;
     case 'snack': return 'Ate some of it on the spot.';
     case 'no_food': return 'Looked for something to eat and found nothing.';

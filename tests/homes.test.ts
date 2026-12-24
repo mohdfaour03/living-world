@@ -9,7 +9,7 @@ import type { Person } from '../src/sim/types.ts';
 import { HOME, HOME_PAR, crowded, draught, firstIll, shelter } from '../src/sim/home.ts';
 import { WORKS } from '../src/sim/works.ts';
 import { TOOLS } from '../src/sim/tools.ts';
-import { CARE } from '../src/sim/care.ts';
+import { CARE, feed, lacking, portion } from '../src/sim/care.ts';
 
 const DAY = 144, YEAR = 48, RULES: Record<string, unknown>[] = [HOME, WORKS, TOOLS, CARE], first = RULES.map((r) => ({ ...r }));
 afterEach(() => RULES.forEach((r, i) => Object.assign(r, first[i])));
@@ -131,4 +131,36 @@ test('an outbreak nobody started by hand asks who is crowded', { skip: hooked ? 
     for (const p of T.living) if (p.sick) { sick++; if (full.has(p)) inside++; }
   }
   assert.ok(sick >= 20 && inside / sick > 0.9, `${inside} of ${sick}, where chance alone gives ${(10 / n).toFixed(2)}`);
+});
+
+test('one table: what is in the house is shared by those who are hungry, and nobody takes a whole meal from a cupboard with less', () => {
+  const R = make('linden'); days(R, 2);
+  const T = R.towns[0], home = T.world.byType.house.find((h) => h.residents.length >= 3 && h.residents.every((i) => !T.people[i].away))!, P = home.residents.map((i) => T.people[i]), [a, b, c] = P;
+  for (const p of P) { p.hunger = 0.9; p.birthDay = T.day - 30 * YEAR; }
+  a.hunger = b.hunger = c.hunger = 0.2; c.birthDay = T.day - 4.9 * YEAR; // and 0.55 of a meal for the smallest
+  home.food = 1.25;
+  const share = portion(T, a, home);
+  assert.ok(Math.abs(share - 1.25 / 2.55) < 1e-9, `${share}`);
+  assert.ok(Math.abs(lacking(T, home)) < 1e-9, 'there is enough here for the child alone');
+  home.food = 0;
+  assert.equal(portion(T, a, home), 0);
+  assert.ok(lacking(T, home) > 0.5, 'and now there is not');
+  home.food = 50;
+  assert.equal(portion(T, a, home), 1);
+  CARE.table = false; home.food = 0.9;
+  assert.equal(portion(T, a, home), 0, 'the old rule: a whole meal or none');
+});
+
+test('with little in the house the small child is fed too', () => {
+  const eaten = (table: boolean) => {
+    CARE.table = table;
+    const R = make('linden'); days(R, 2);
+    const T = R.towns[0], home = T.world.byType.house.find((h) => h.residents.length >= 3)!, c = T.people[home.residents[0]];
+    c.birthDay = T.day - 4 * YEAR; c.hunger = 0.1; home.food = 0.4; // less than the half meal it needs
+    home.occupants = [...home.residents];
+    feed(T, c, home, 4);
+    return c.hunger - 0.1;
+  };
+  assert.equal(eaten(false), 0);
+  assert.ok(eaten(true) > 0.02);
 });

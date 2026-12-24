@@ -1,7 +1,7 @@
 import type { Simulation } from './sim.ts';
 import { TILE_COST } from './world.ts';
 import { DAYS_PER_YEAR, TICKS_PER_DAY, type ActKind, type BType, type Building, type Person } from './types.ts';
-import { CARE, feed } from './care.ts';
+import { CARE, feed, lacking, portion } from './care.ts';
 import { clamp, hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
 import { maybeInteract } from './social.ts';
@@ -294,13 +294,27 @@ function eatHere(sim: Simulation, p: Person, b: Building) {
       p.hunger = Math.min(1, p.hunger + 0.6);
       p.fun = Math.min(1, p.fun + 0.05);
       sim.log(p, 'eat_tavern', { b: b.id, m: price });
+      const home = CARE.table && sim.age(p) >= 16 ? sim.home(p) : null;
+      const q = home ? Math.min(lacking(sim, home), b.stockFood, p.money / price) : 0;
+      if (q > 0) { // something for the children
+        b.stockFood -= q;
+        p.money -= q * price;
+        b.cash += q * price * 0.6;
+        sim.farmFund += q * price * 0.3;
+        sim.treasury += q * price * SALES_TAX;
+        home!.food += q;
+        sim.log(p, 'took_home', { b: b.id, m: q * price });
+      }
       return;
     }
-  } else if (b.id === p.homeId && b.food >= 1) {
-    b.food -= 1;
-    p.hunger = Math.min(1, p.hunger + 0.55);
-    sim.log(p, 'eat_home');
-    return;
+  } else if (b.id === p.homeId) {
+    const part = portion(sim, p, b);
+    if (part) {
+      b.food -= part;
+      p.hunger = Math.min(1, p.hunger + 0.55 * part);
+      sim.log(p, 'eat_home', part < 1 ? { n: part } : undefined);
+      return;
+    }
   }
   const bag = bagOf(sim, p);
   if (bag.pack >= 1) {
@@ -330,10 +344,11 @@ function shopAt(sim: Simulation, p: Person, b: Building) {
     else p.pack += q;
     sim.log(p, 'bought', { n: q, m: cost, b: b.id });
     if (p.hunger < 0.4) {
-      if (home) home.food -= 1;
+      const part = home ? portion(sim, p, home) : 1;
+      if (home) home.food -= part;
       else p.pack -= 1;
-      p.hunger = Math.min(1, p.hunger + 0.55);
-      sim.log(p, 'snack');
+      p.hunger = Math.min(1, p.hunger + 0.55 * part);
+      sim.log(p, 'snack', part < 1 ? { n: part } : undefined);
     }
   }
   const gp = b.priceGoods;
@@ -388,11 +403,11 @@ function during(sim: Simulation, p: Person) {
       }
       if (p.skill < 1) p.skill += 0.00004 * p.mods.learning * (p.goal === 'craft' ? 1.6 : 1) * (0.7 + p.edu * 0.6);
       if (p.hunger < 0.3) {
-        const home = sim.home(p);
-        if (home && home.food >= 1) {
-          home.food -= 1;
-          p.hunger += 0.55;
-          sim.log(p, 'lunch');
+        const home = sim.home(p), part = home ? portion(sim, p, home) : 0;
+        if (home && part) {
+          home.food -= part;
+          p.hunger += 0.55 * part;
+          sim.log(p, 'lunch', part < 1 ? { n: part } : undefined);
         } else if (p.pack >= 1) {
           p.pack -= 1;
           p.hunger += 0.55;
@@ -643,14 +658,14 @@ export function decide(sim: Simulation, p: Person) {
   const marketOpen = !!market && hour >= 7 && hour < 19;
   const tavernOpen = !!tavern && hour >= 15;
   const kitchenOpen = !!tavern && hour >= 6; // meals are served all day, the evening crowd comes later
-  const pantry = home ? home.food : bagOf(sim, p).pack;
+  const pantry = home ? 0 : bagOf(sim, p).pack;
   // the nerve for it comes in the teens and leaves as judgement catches up with appetite (Steinberg 2008)
   const nerve = !sim.links.given ? 0 : age < 25 ? 0.3 * clamp((age - 11) / 5, 0, 1) * clamp((27 - age) / 8, 0, 1) : -clamp((age - 30) * 0.008, 0, 0.3);
   const dark = ((1 - p.t.agree) * 0.6 + (1 - p.t.consc) * 0.4 + (holds(p, 'unfair') ? 0.2 : 0) + p.h[4] * 0.2 + p.v[FORCE] * 0.08 + nerve) * sim.params.aggression * p.mods.aggression;
   let eatOut = false;
   if (p.hunger < 0.72) {
     const urge = (1 - p.hunger) * 1.35 + (p.hunger < 0.25 ? 0.9 : 0);
-    if (pantry >= 1) consider('eat', urge);
+    if (home ? portion(sim, p, home) : pantry >= 1) consider('eat', urge);
     else if (kitchenOpen && age >= 12 && tavern!.stockFood >= 1 && p.money >= tavern!.priceFood) {
       eatOut = true;
       consider('eat', urge);

@@ -31,7 +31,7 @@ const wares = (R: Realm) => sum(R.towns, (T) => sum(T.world.buildings, (b) => b.
 /** Sets of tools and carts, by how much use is left in them. */
 const gear = (R: Realm) => [sum(R.towns, (T) => sum(T.world.buildings, (b) => b.tools ?? 0)), sum(R.towns, (T) => sum(T.world.buildings, (b) => b.carts ?? 0)) + sum(R.parties, (p) => p.cart?.life ?? 0)];
 
-const ATE = new Set(['eat_home', 'eat_pack', 'eat_tavern', 'snack', 'lunch', 'lunch_bought']); // one meal each
+const ATE = new Set(['eat_home', 'eat_pack', 'eat_tavern', 'snack', 'lunch', 'lunch_bought']); // one meal each, or the part of one it says
 /**
  * Every step of a world, with the books closed after each. Coins, meals and goods may only move, but for what is listed here:
  * the harvest and the workbench make things, mouths, purses, sites and damp use them up, and strangers and the river bring and take.
@@ -58,7 +58,7 @@ function ledger(R: Realm, tools = true) {
     for (const T of R.towns) if (!heard.has(T)) {
       heard.add(T);
       const log = T.log.bind(T), note = T.note.bind(T), river = inTown(T).wholesale.bind(T);
-      T.log = (p, k, e) => { if (ATE.has(k)) ate++; else if (k === 'goods') bought++; else if (k === 'debt_cleared') rounding += 0.5; return log(p, k, e); };
+      T.log = (p, k, e) => { if (ATE.has(k)) ate += e?.n ?? 1; else if (k === 'goods') bought++; else if (k === 'debt_cleared') rounding += 0.5; return log(p, k, e); };
       T.note = (k, e) => {
         if (k === 'arrival') { // from beyond the island, with their savings and five meals a head in the new cupboard
           const q = T.people.slice(-e!.n!);

@@ -13,6 +13,7 @@ const VARIANTS = {
   notools: 'nobody needs tools or carts',
   noneed: 'as before, houses are ordered when few stand empty, no lane is added, and settlers find a finished town',
   nohome: 'a draughty or crowded house harms nobody',
+  notable: 'at home whoever comes first eats a whole meal or none, as before',
   lifehalf: 'everything wears out twice as fast', lifedouble: 'and half as fast',
   dayshalf: 'building takes half the work', daysdouble: 'and twice the work',
 };
@@ -29,10 +30,11 @@ if (mode === 'run') {
   const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '40,5,150').split(',').map(Number);
   if (!VARIANTS[variant]) throw new Error(`no such variant: ${variant}`);
   const from = (f) => import(new URL(`../src/sim/${f}.ts`, import.meta.url).href);
-  const { WORKS, KINDS, price } = await from('works'), { TOOLS, cartAt, cartPrice, setPrice } = await from('tools'), { HOME } = await from('home'), { Realm } = await from('realm'), { RENT } = await from('economy');
+  const { WORKS, KINDS, price } = await from('works'), { TOOLS, cartAt, cartPrice, setPrice } = await from('tools'), { HOME } = await from('home'), { CARE } = await from('care'), { Realm } = await from('realm'), { RENT } = await from('economy');
   set(WORKS, variant);
   set(TOOLS, variant);
   set(HOME, variant);
+  if (variant === 'old' || variant === 'notable') CARE.table = false;
   const R = new Realm({ seed, towns, population }), T = new Map(), jobs = new Map(), done = [];
   const sum = (a) => a.reduce((x, y) => x + y, 0), goodsPrice = (s) => s.world.byType.market[0]?.priceGoods ?? 14;
   const fresh = () => ({ days: 0, homeless: 0, hungry: 0, goodsP: 0, foodP: 0, comfort: 0, body: 0, crowd: 0, cover: 0, why: {}, shop: 0, site: 0, own: 0, rent: 0, worth: 0, mend: 0, again: 0, new: 0, town: 0, other: 0, otherFell: 0, tried: 0, refused: 0, fell: {}, old: 0, lost: [0, 0, 0], begun: 0, built: 0, rebuilt: 0,

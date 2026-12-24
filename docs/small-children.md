@@ -14,6 +14,9 @@ without danger. With nobody needed, nobody could be missed.
   ([Sankar et al. 2015](https://bora.uib.no/bora-xmlui/handle/1956/11852)).
 - **Childbirth** kills 5 mothers in 1,000 births, more when they are weak: England 1800 to 1850 ([figures by period](https://pmc.ncbi.nlm.nih.gov/articles/PMC1633559), found by search, not read in full).
 
+- **One table.** A household shares what there is. When there is less in the house than its hungry members need, each gets the same part of what they need (`CARE.table`).
+  A parent who eats at the inn takes home what the children under twelve are short of, if there is money and food for it. See "The empty cupboard" below.
+
 No rule asks whether a child has lost its mother. That makes this a fair check, because it was not used to build the rule: in The Gambia over 25 years
 [children whose mother died were 4.66 times likelier to die](https://pubmed.ncbi.nlm.nih.gov/28225798/) (3.15 to 6.89). The danger was in the first two years; above two none could be shown.
 
@@ -92,3 +95,22 @@ the house.
 The report's arithmetic was checked from the raw worlds with separate code. The dangers, first-year deaths, childbirth, hunger, births and
 people came out the same. The report does not print a figure for all under two, so those three come from the separate code alone. The worlds
 were run before houses had to be built by hand: the two rules have not been tried together.
+
+## The empty cupboard (added later)
+**The fault.** Deaths of small children followed the price of bread far too closely. Within a town, a price 10% higher went with about 13% more deaths of children under five over that year and the next.
+In southern Sweden from 1749 to 1859 it went with about 4% more deaths between one and nine years
+([Dribe, Olsson and Svensson 2009](https://lup.lub.lu.se/search/files/6173347/1524898), Table 3: 0.15 in the same year and 0.29 in the next).
+
+**The cause.** Whoever came to the cupboard first took a whole meal, or nothing if there was less than one. The last bit, too little for anybody, stayed there for days. Small children cannot shop or go to
+the inn. So they starved in houses where the parents had eaten that day, some of them with hundreds of coins.
+
+**The rule** is "One table" above. Equal shares are the least that can be said for a family. It is thought that parents go short first so that children eat
+(McIntyre and others 2003, already used for who goes to the shop), and nothing here says that. The rule was not fitted to the Swedish figures.
+
+### Expectations, written before the run
+160 worlds of 20 years, with the rule and without it (`scripts/houses.mjs`, `new` and `notable`; `scripts/cradle.mjs`, `table` and `care`).
+1. Fewer children under five starve: by a fifth or more.
+2. Grown-ups starve a little more often, but fewer people starve in all.
+3. The link between bread and the deaths of small children gets weaker, but stays above the Swedish one. The town's whole harvest still goes to whoever is first at the market, and that is not touched.
+4. Deaths in all: between -5% and +2%.
+5. From two to five, losing the mother is no longer 2.0 times as dangerous but less.
