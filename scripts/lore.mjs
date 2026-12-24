@@ -253,13 +253,18 @@ if (mode === 'run') {
     const spans = [], miss = [];
     let file = null, lined = false, names = [];
     const close = () => {
-      if (file && !lined) for (const n of names) { const lines = read(file), at = lines && (n === 'whole' ? [1, lines.length] : named(lines, n)); if (at) spans.push([file, ...at]); else miss.push(`${file} ${n}`); }
+      if (file && !lined) for (const n of names) {
+        const lines = read(file), [name, prop] = n.split('.');
+        let at = n === 'whole' ? [1, lines.length] : named(lines, name);
+        if (at && prop) { const i = lines.slice(at[0] - 1, at[1]).findIndex((l) => new RegExp(`(?:^|[{,])\\s*${prop}\\s*:`).test(l)); at = i < 0 ? null : [at[0] + i, at[0] + i]; }
+        if (at) spans.push([file, ...at]); else miss.push(`${file} ${n}`);
+      }
       names = []; lined = false;
     };
-    for (const m of where.replace(/\([^()]+\)/g, ' ').matchAll(/([\w/-]+\.(?:ts|mjs))\b:?|(?<![\w.#])(\d+)(?:\s*-\s*(\d+))?(?![\w.%])|([A-Za-z_$][\w$]*)(\(\))?/g)) {
-      if (m[1]) { close(); file = read(m[1]) ? m[1] : null; if (!file) miss.push(m[1]); }
+    for (const m of where.replace(/\([^()]+\)/g, ' ').matchAll(/([\w/-]+\.(?:ts|mjs))\b:?|(?<![\w.#])(\d+)(?:\s*-\s*(\d+))?(?![\w.%])|([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?)(\(\))?/g)) {
+      if (m[1]) { close(); file = read(m[1]) ? m[1] : null; if (!file) miss.push(`no file ${m[1]}`); }
       else if (m[2] && file) { lined = true; spans.push([file, +m[2], +(m[3] ?? m[2])]); }
-      else if (m[4] && file && (m[5] || m[4] === 'whole' || /^[A-Z][A-Z0-9_]+$/.test(m[4]))) names.push(m[4]);
+      else if (m[4] && file && (m[5] || m[4] === 'whole' || /^[A-Z][A-Z0-9_]+(?:\.\w+)?$/.test(m[4]))) names.push(m[4]);
     }
     close();
     return { spans, miss };
@@ -278,7 +283,7 @@ if (mode === 'run') {
     console.log(`${t.all} numbers on ${t.lines} lines, ${t.dot} of them with a decimal point${miss.length ? `; not found: ${miss.join(', ')}` : ''}`);
   } else {
     // A row is a line of a table whose first cell is a letter and a number. One in round brackets says the same as another row and is not counted.
-    const text = readFileSync(page, 'utf8').split('\n'), rows = [], ids = new Set(), bad = [];
+    const text = readFileSync(page, 'utf8').split('\n'), rows = [], ids = new Set(), bad = [], later = [];
     let cols = null, part = '';
     const cells = (l) => l.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
     text.forEach((l, i) => {
@@ -290,8 +295,8 @@ if (mode === 'run') {
       if (ids.has(m[2])) bad.push(`${m[2]} stands twice`);
       ids.add(m[2]);
       const { spans, miss } = spansOf(c[cols.where]), t = tally(spans);
-      for (const x of miss) bad.push(`${m[2]}: not found: ${x}`);
-      if (cols.numbers >= 0 && c[cols.numbers] !== String(t.all)) { bad.push(`${m[2]}: the page says ${c[cols.numbers] || 'nothing'}, the code has ${t.all}`); if (rest.includes('write')) { const raw = l.split(/(?<!\\)\|/); raw[cols.numbers + 1] = ` ${t.all} `; text[i] = raw.join('|'); } }
+      for (const x of miss) (x.startsWith('no file') ? later : bad).push(`${m[2]}: not found: ${x}`);
+      if (cols.numbers >= 0 && c[cols.numbers] !== String(t.all) && !miss.some((x) => x.startsWith('no file'))) { bad.push(`${m[2]}: the page says ${c[cols.numbers] || 'nothing'}, the code has ${t.all}`); if (rest.includes('write')) { const raw = l.split(/(?<!\\)\|/); raw[cols.numbers + 1] = ` ${t.all} `; text[i] = raw.join('|'); } }
       rows.push({ id: m[2], counted: !m[1], part, spans, n: t.all });
     });
     const counted = rows.filter((r) => r.counted), total = tally(rows.flatMap((r) => r.spans)), parts = [...new Set(rows.map((r) => r.part))];
@@ -302,6 +307,7 @@ if (mode === 'run') {
     else if (!text[top].startsWith(want)) { bad.push(`the top of the page says "${text[top].slice(0, 60)}...", the count is ${counted.length} rows and ${total.all} numbers`); if (rest.includes('write')) text[top] = want + text[top].replace(/^\*\*.*?\*\*/, ''); }
     if (rest.includes('write')) { writeFileSync(page, text.join('\n')); console.log(`written, ${bad.length} places changed or wrong`); }
     for (const b of bad.slice(0, 40)) console.log(`  ${b}`);
+    if (later.length) console.log(`  ${later.length} rows name a file that is not in this tree yet; their numbers are left as written: ${[...new Set(later.map((x) => x.split('no file ')[1]))].join(', ')}`);
     if (bad.length && !rest.includes('write')) process.exitCode = 1;
   }
 } else console.log('see the top of this file');
