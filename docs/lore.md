@@ -10,7 +10,8 @@ the old rules. **Nothing large has been run.** This page says what the rules are
 ## What the rules say
 The list in a person's head is `src/sim/lore.ts`, called the head. What the towns do with it is `src/sim/deeds.ts`. This page describes the
 two as they stood on 24 December on their own branches, the head at commit 6ddaec3 and the towns at 9bcbd42, before the parts of the round
-were joined. The same head is used by the bands of the experiment with materials, which this page leaves out.
+were joined. The head changed in three places after that, each after a measurement showed a fault; they are listed at the end of
+[lore-names.md](lore-names.md), which also gives every name of the head and how it is called. The same head is used by the bands of the experiment with materials, which this page leaves out.
 
 **The head**
 - **A way.** What somebody knows how to do is a way, and a way is five things: a deed, what it is done to, with what or where or with whom,
@@ -198,4 +199,64 @@ times what it paid. If the large run shows the same, expectations 1 to 4 and 9 f
 is then the place to look first, before any number is changed.
 
 ## What it showed
-Nothing yet. No large run has been made.
+**People who choose by what they have learned do not keep their towns alive. Choosing stays off.** The large run was not made: four small worlds
+fail so plainly that 160 large ones would only measure the same failure. What follows is from small worlds, which prove no rate of death or hunger,
+and is reported as that.
+
+**What was run**, on the joined code of the round (branch `dyn`), two towns of 60 people each time.
+
+| | Old rules | Choosing |
+|---|---|---|
+| Two worlds, five years (`scripts/lore.mjs`, `smoke-a`, `smoke-b`): deaths per 1,000 people a year | 15 | 98 |
+| people starving on a day | 0.5% | 10.1% |
+| hours of work in a grown person's day | 5.8 | 4.2 |
+| hours begging in a grown person's day, with the conditions for the hungry on | 0.07 | 0.85 |
+| seconds for a simulated year | 4.7 | 9.3 |
+| `fen`, three years of watching and five of choosing: deaths in the first year of choosing | 2 | 32 |
+| `gorse`, the same | 2 | 71 |
+
+In `fen` and `gorse` a fifth to two fifths of the people died in the first year of choosing. Those who lived stayed hungry: in `fen` 16.6%, 8.6%,
+3.7%, 0.3% and 0.2% of people were starving on a day in the five years, against under 0.1% on the old rules.
+
+**Against what was expected**, as far as small worlds can say.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | Deaths 0.85 to 1.3 times the old rules | 6.2 times, in two worlds | **missed** |
+| 2 | Starving on a day under twice | 18 times | **missed** |
+| 4 | A year takes 0.9 to 1.3 times as long | 2.0 times | **missed** |
+| 6 | At least one adult in ten holds as bad a way that pays others better | 99 in 100, and 86 in 100 even where it paid the others twice as much | cannot be read: with six parts of the day some other way always looks better. The mark needs another reading |
+| 8 | Begging spreads **without** the conditions for the hungry | it spread **with** them: 12.8 times the hours | worse than expected |
+| 9 | No more than three pattern checks lost | one lost, and it is the one named: mood no longer follows the clock | cannot tell from four towns |
+| 3, 5, 7, 10 | | not run, or nothing to say from two worlds | |
+
+**What holds.** With the switches off the world is the same to the last digit (four fingerprints, and the saved content of five worlds after three
+years). With watching on it is the same once the heads are left out. Nobody who chooses was ever handed to the old scoring: 0 times in 360,000
+choices. People's heads do differ: after three years of watching 58% of the ways in a head were had from somebody else, and of 613 pairs of people
+of the same trade in the same town none had the same list. A world saved with heads in it, and with a household on the road, loads and goes on.
+
+**Why, as far as it was seen.** Each of these was read off heads and tallies in one world. None is proved as the cause.
+1. **A day's work is believed to cost more than it brings.** On the morning of the switch a farm hand holds that work brings 7 coins in 55 ticks.
+   A coin is worth 0.015 to her and a tick of her time 0.008, so the day's pay is worth 0.10 against 0.42 of time. Under the old rules 15.7% of
+   adults were at work at eleven in the morning, with choosing 6.7%. Less was grown, and then people starved.
+2. **What a tick of time is worth is set by sleep.** The head prices time by what all of a person's doings bring, and rest weighs 4.2 times as
+   much at a person's own night, a number carried over from the old scoring. One night's sleep then counts for more than all the meals of a day.
+3. **Bread is priced at what eating it stilled.** By construction a meal then brings nothing over the bread that goes into it, and less than
+   nothing once its time is counted. What bread is worth to somebody who has none plays no part. This is the old puzzle of water and diamonds, and
+   the plan had its answer only at a later stage.
+4. **What only ever comes in has no worth.** Firewood is worth nothing to any head, and a cold hearth moves no need in the code, only the chance
+   of dying in winter. Hearths were cold on 3.1% of days against 0.1%. Rent, tax and relief are moved by the morning's rules and are seen by no head.
+5. **Looking for work is believed to bring 67 times what it brought** (12.8 against 0.19 for an hour): a place at work is counted as a thing held,
+   and its worth is a reckoning that nothing checks.
+6. **Begging and leaning on friends took the place of work for many,** with the conditions for the hungry on: 7,523 times begged and 28,949 times
+   leaned on a friend in five years in `fen`.
+7. **In a third of all choices nothing the person knew could be begun** (114,429 of 359,846 in `fen`), and they stayed at home. In the heads that
+   were read these were starving people at night.
+
+**What this means.** The fault is in the kind of rule, not in a number: what an act brings at once, set against an average worth of time and an
+average worth of stuff, cannot see that work today is bread next week. No number of the head was moved to make towns live, and none will be. The
+next round finds out by trials which of the seven is the cause, and changes how worth is reckoned, with new expectations written first. The scripts
+that show the failure in two minutes are in `scripts/trials/` (`choose.mjs`, `ways.mjs`, `heads.mjs`).
+
+**The head's own tests** pass, 34 of 35. The one that does not: a million choices for a head of 120 ways take 2.6 seconds on a quiet laptop, where
+under 2 was asked.

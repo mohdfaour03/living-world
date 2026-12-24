@@ -18,7 +18,7 @@ const worth = (v: number) => out(1, 1, [N0], [0.001 * v]);
 
 test('the file imports nothing but the dice, and uses neither chance of its own nor the clock', () => {
   const src = readFileSync(new URL('../src/sim/lore.ts', import.meta.url), 'utf8');
-  const imports = src.split('\n').filter((l) => /^\s*import\b/.test(l) || /\brequire\(/.test(l));
+  const imports = src.split(/\r?\n/).filter((l) => /^\s*import\b/.test(l) || /\brequire\(/.test(l));
   assert.deepEqual(imports, ["import { RNG, hashSeed } from './rng.ts';"]);
   for (const word of ['Math.random', 'Date.now', 'new Date', 'performance.']) assert.ok(!src.includes(word), `${word} is in the file`);
 });
