@@ -9,6 +9,7 @@ import { holds, remember } from './psyche.ts';
 import { borrow } from './economy.ts';
 import { WORKS, labour, siteOf } from './works.ts';
 import { craft, grip, makeshift, skilled, takeUp } from './tools.ts';
+import { stint } from './hands.ts';
 import { spread } from './polity.ts';
 import { FORCE, SHARE } from './culture.ts';
 
@@ -64,7 +65,7 @@ function nearest(sim: Simulation, p: Person, type: BType, stocked = false): Buil
  */
 const PLEASURE: Partial<Record<ActKind, number>> = {
   date: 0.16, social: 0.13, festival: 0.14, visit: 0.12, play: 0.12, leisure: 0.09, eat: 0.05, home: 0.05,
-  shop: -0.01, school: -0.03, work: -0.05, seekjob: -0.08, clinic: -0.08, beg: -0.15, steal: -0.1, jailed: -0.2,
+  shop: -0.01, school: -0.03, work: -0.05, seekjob: -0.08, clinic: -0.08, beg: -0.15, steal: -0.1, jailed: -0.2, raise: -0.05,
 };
 
 /** Hours by which someone's body clock runs late (or early). Latest around nineteen, earlier with every decade after (Roenneberg et al. 2004; Fischer et al. 2017). */
@@ -189,6 +190,7 @@ function begin(sim: Simulation, p: Person, kind: ActKind, dest: Building, dur: n
   }
 }
 
+const DUSK = 19 * 6; // nobody builds in the dark
 const shiftEnd = (sim: Simulation, b: Building) => sim.tick - (sim.tick % TICKS_PER_DAY) + b.open[1] * 6;
 
 // ------------------------------------------------------------------ arriving
@@ -237,6 +239,10 @@ function onArrive(sim: Simulation, p: Person, b: Building) {
       break;
     case 'date':
       sim.log(p, 'date', { o: a.with, b: b.id });
+      break;
+    case 'raise':
+      a.until = Math.min(sim.tick + (p.turn?.n ?? 0), sim.tick - (sim.tick % TICKS_PER_DAY) + DUSK);
+      sim.log(p, 'raise', { b: b.id });
       break;
     case 'leisure':
     case 'play':
@@ -368,6 +374,33 @@ function shopAt(sim: Simulation, p: Person, b: Building) {
   } else if (q === 0 && p.act.kind === 'shop') sim.log(p, 'shop_fail', { b: b.id });
 }
 
+/** A bite without leaving off work: out of the pantry or the bag, or sent for from the market. */
+function lunch(sim: Simulation, p: Person) {
+  const home = sim.home(p), part = home ? portion(sim, p, home) : 0;
+  if (home && part) {
+    home.food -= part;
+    p.hunger += 0.55 * part;
+    sim.log(p, 'lunch', part < 1 ? { n: part } : undefined);
+  } else if (p.pack >= 1) {
+    p.pack -= 1;
+    p.hunger += 0.55;
+    sim.log(p, 'lunch');
+  } else {
+    // nothing packed: send out for something from the market
+    const m = nearest(sim, p, 'market', true);
+    if (m && m.stockFood >= 1 && p.money >= m.priceFood) {
+      m.stockFood -= 1;
+      p.money -= m.priceFood;
+      m.cash += m.priceFood * 0.25;
+      sim.farmFund += m.priceFood * 0.65;
+      sim.treasury += m.priceFood * SALES_TAX;
+      p.hunger += 0.55;
+      sim.log(p, 'lunch_bought', { m: m.priceFood });
+      forTheChildren(sim, p, m, 0.25);
+    }
+  }
+}
+
 // ------------------------------------------------------------------ while doing
 function during(sim: Simulation, p: Person) {
   const a = p.act;
@@ -387,6 +420,7 @@ function during(sim: Simulation, p: Person) {
       if (p.energy < 0.5) p.energy = 0.5;
       return;
     case 'work': {
+      if (WORKS.seen && sim.tick > a.until) break; // the door was shut before they got there
       p.workTicks++;
       const cover = takeUp(sim, p, p.jobId >= 0 ? sim.world.buildings[p.jobId] : b); // builders on a site use the tools of their shop
       const out = (0.6 + p.skill * 0.8) * p.mods.productivity * (1 + p.h[1] * 0.14) * (p.sick ? 0.5 : 1) * (0.7 + p.energy * 0.3) * (p.drinker ? 1 - 0.3 * p.drink : 1) * grip(cover);
@@ -406,35 +440,16 @@ function during(sim: Simulation, p: Person) {
         if (!craft(b, out)) b.stockGoods += made; // what has been ordered comes first
       }
       if (p.skill < 1) p.skill += 0.00004 * p.mods.learning * (p.goal === 'craft' ? 1.6 : 1) * (0.7 + p.edu * 0.6);
-      if (p.hunger < 0.3) {
-        const home = sim.home(p), part = home ? portion(sim, p, home) : 0;
-        if (home && part) {
-          home.food -= part;
-          p.hunger += 0.55 * part;
-          sim.log(p, 'lunch', part < 1 ? { n: part } : undefined);
-        } else if (p.pack >= 1) {
-          p.pack -= 1;
-          p.hunger += 0.55;
-          sim.log(p, 'lunch');
-        } else {
-          // nothing packed: send out for something from the market
-          const m = nearest(sim, p, 'market', true);
-          if (m && m.stockFood >= 1 && p.money >= m.priceFood) {
-            m.stockFood -= 1;
-            p.money -= m.priceFood;
-            m.cash += m.priceFood * 0.25;
-            sim.farmFund += m.priceFood * 0.65;
-            sim.treasury += m.priceFood * SALES_TAX;
-            p.hunger += 0.55;
-            sim.log(p, 'lunch_bought', { m: m.priceFood });
-            forTheChildren(sim, p, m, 0.25);
-          }
-        }
-      }
+      if (p.hunger < 0.3) lunch(sim, p);
       p.fun = Math.max(0, p.fun - p.h[1] * 0.0014); // long hours are paid for somewhere
       maybeInteract(sim, p, b, 0.015);
       break;
     }
+    case 'raise':
+      if (!stint(sim, p, b)) a.until = sim.tick;
+      if (p.hunger < 0.3) lunch(sim, p);
+      maybeInteract(sim, p, b, 0.015); // as among people at work
+      break;
     case 'school':
       if (p.edu < 1) {
         // a child learns faster in a schooled household
@@ -654,7 +669,8 @@ export function decide(sim: Simulation, p: Person) {
 
   const job = p.jobId >= 0 ? W.buildings[p.jobId] : null;
   // places that never close still give each worker one day off in six
-  const onShift = !!job && day % 6 !== (job.restDay >= 0 ? job.restDay : p.id % 6) && hour >= job.open[0] - 1.25 && hour < job.open[1] - 1;
+  // whoever has said they will build today does that first, and goes to work after it only if there is enough left of the day
+  const onShift = !!job && (!p.turn || p.turn.for !== undefined || (p.turn.n <= 0 ? hour < job.open[1] - 3 : hour >= 18.5)) && day % 6 !== (job.restDay >= 0 ? job.restDay : p.id % 6) && hour >= job.open[0] - 1.25 && hour < job.open[1] - 1;
   consider('sleep', (1 - p.energy) * (night ? 1.1 : hour > 12 && hour < 16 ? 0.4 : 0.26) + (night && !onShift && p.energy < 0.85 ? 0.7 : 0) + (p.energy < (night ? 0.12 : 0.05) ? 1 : 0));
 
   // food
@@ -701,6 +717,7 @@ export function decide(sim: Simulation, p: Person) {
     if (r.chance(clamp((dark - 0.75) * 1.5 + 0.1 * Math.min(4, bad), 0, 0.8))) consider('steal', 2);
   }
 
+  if (p.turn && p.turn.n > 0 && hour >= 6.5 && hour < 18.5) consider('raise', 1.25); // as good as a day at work, and hunger still comes first
   if (onShift) {
     const drive = p.goal === 'wealth' ? 0.15 : p.goal === 'craft' ? 0.1 : 0;
     consider('work', 1.05 + p.t.consc * 0.3 + p.h[1] * 0.12 + drive - (p.sick ? p.sick.sev * 0.9 : 0) - (holds(p, 'unfair') ? 0.25 : 0));
@@ -745,6 +762,8 @@ export function decide(sim: Simulation, p: Person) {
       return begin(sim, p, 'shop', market!, 3);
     case 'work':
       return begin(sim, p, 'work', siteOf(sim, p, job!), 1);
+    case 'raise':
+      return begin(sim, p, 'raise', W.buildings[p.turn!.b], 1);
     case 'school':
       return begin(sim, p, 'school', school!, 1);
     case 'social': {
