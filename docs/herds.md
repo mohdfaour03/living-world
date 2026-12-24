@@ -44,7 +44,7 @@ much is lost when carts are away, and how long a town needs to get over a murrai
 - *Bulls.* One is taken for granted.
 - *The season.* Digging loses the same share all year. In truth there are a few weeks to sow in, and a man digs about a hectare in that time. That would make a farm without oxen worse off than here.
 - *Rights.* Anybody's cow may graze. In England most labourers had no right to the common (Shaw-Taylor), and it was the lord who had the meadow.
-- *Beasts stolen, or strayed into the corn.*
+- *Beasts stolen, or strayed into the corn.* Whoever leaves the island takes theirs along.
 - Calves are not sold, nobody sets out only to buy cattle, and what a merchant has bought counts as standing at his home while he is still on the way.
 
 **What children get.** Before this, no child here had milk from an animal: what `care.ts` called milk is the mother's, or another nursing woman's. That stays as it was. Cow's milk comes on top, for bread. No source
@@ -87,18 +87,21 @@ was found on how much better children do in a home with a cow, so no such effect
 ## Expectations, written before the run
 Planned: worlds of 40 years with five towns of about 150 people, with animals and without, and with `dig` at 0.5 and 2.
 
-**Not blind.** About a dozen runs of two to five years had been seen, of five small worlds with three or four towns each, some of them while the rule was still changing. Two rules were changed after looking, because they did what no family would:
+**Not blind.** About a dozen runs of two to five years had been seen, of five small worlds with three or four towns each, some of them while the rule was still changing. The ranges below were written after those, and before six pairs of two years with and without animals, the last thing seen (`ash`, `elm`, `fir`, `bay`, `oak`, `yew`, four towns each).
+Two rules were changed after looking, because they did what no family would:
 households with bread money killed their calves on the first hungry day, and old couples lost their cow every autumn because nobody could mow for them.
 The ranges come from the sources named or are marked as mine.
 
-1. **Oxen.** 12 to 30 for a hundred people after 40 years. The first day has about 20. Small worlds: 8 to 25. Below that breeding does not keep up with what dies, and then the cows are the reason.
+1. **Oxen.** 12 to 30 for a hundred people after 40 years. The first day has about 20. Small worlds: 8 to 25, and 17 to 20 in the six pairs. Below that breeding does not keep up with what dies, and then the cows are the reason.
 2. **Homes with a cow.** 10 to 40% of all homes. The first day has about 20%. Small worlds: 6 to 37%, and it drifts apart between towns. The middle of the homes with a cow has more money than the middle of those without, by
    at least half. For England before 1350 I would guess 45%, but I found no count.
-3. **Milk.** 2 to 6% of all that is eaten. The rule gives 4.4% at 11 cows for a hundred people.
-4. **Work on the land.** 85 to 97% of what it would be with full teams, over all farms and years. Small worlds: 80 to 100%. New farms start without an ox and are the reason for most of it. The range is mine.
+3. **Milk.** 2 to 6% of all that is eaten. The rule gives 4.4% at 11 cows for a hundred people. Milk and meat together were 5.6 and 5.9% in two small worlds.
+   Four homes in five with small children had milk of a morning, and the poorest third hardly less than the richest (0.78 against 0.84 and 0.90): what a child drinks costs little, and the cows give enough for all of them.
+4. **Work on the land.** 85 to 97% of what it would be with full teams, over all farms and years. Small worlds: 80 to 100%, and 86 to 92% in the six pairs, where between a tenth and a quarter of all farms had no ox of their own to pull. New farms start without an ox and are the reason for most of it. The range is mine.
 5. **Oxen get dearer.** The price of an ox is between 1 and 3 times what it was on the first day, against the price of bread. More farms want more teams, and cows breed slowly. Mine. Small worlds: up to 3 times, before bread is taken out.
-6. **Bread is dearer.** By 0 to 20% against no animals. The land yields less where teams are short, and milk and meat make up for only part of it. Mine.
-7. **Hunger.** More days gone hungry than without animals, by 0 to 50%. This is the one to watch: two of the small worlds had it once up and once down, which says nothing.
+6. **Bread is dearer.** By 0 to 20% against no animals. The land yields less where teams are short, and milk and meat make up for only part of it. Mine. In the six pairs it was dearer in five,
+   2.18 against 1.92 coins on average, which is 13%.
+7. **Hunger.** More days gone hungry than without animals, by 0 to 50%. This is the one to watch. In the six pairs three went up and three down, but one went from 0.9% to 5.3% of all days, and the mean from 1.0 to 1.6%. Six say little.
 8. **Deaths.** The change has a 95% range that includes none, and its upper end is below +15%.
 9. **After a murrain** a town has its oxen back in 8 to 20 years. England took 10 to 15 (Slavin, weakly). A run of 40 years with five towns sees one, on average, so this needs more than one world.
 
