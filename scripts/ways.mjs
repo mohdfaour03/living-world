@@ -54,7 +54,7 @@ if (mode === 'run') {
       S.seasons.push({ d: R.day, s: Math.floor((R.day % YEAR) / 12), j, any, made, own: P.reduce((s, [a, b]) => s + Math.max(0, G.route(a, b).path.length - 2), 0), used: tiles(G.routes, P).size, busy: busy.length, over: busy.filter((f) => now.has(f.i)).length, fords: G.fords.length, bridges: now.size });
       routes = new Map(G.routes);
     }
-    if (R.day % YEAR === 0) S.census.push(R.towns.map((T, w) => [R.ruined[w] ? 0 : T.living.length, (G.paved ?? []).filter((p) => p.since !== undefined && p.by === R.site[w]).length]));
+    if (R.day % YEAR === 6) S.census.push(R.towns.map((T, w) => [R.ruined[w] ? 0 : T.living.length, (G.paved ?? []).filter((p) => p.since !== undefined && p.by === R.site[w]).length]));
   };
   look();
   for (let d = 0; d < years * YEAR; d++) { for (let i = 0; i < DAY; i++) R.step(); look(); }
