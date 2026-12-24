@@ -308,7 +308,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (kind === 'report') console.log(report(rest.map((f) => JSON.parse(readFileSync(f, 'utf8')) as File)));
   else if (!KINDS[kind] || !plainArgs[0]) { console.error(`node scripts/bands.ts <${Object.keys(KINDS).join(' | ')}> <out.json> [bands] [years] [name] [from] [key=value ...]`); process.exitCode = 2; } else {
     const bands = Number(plainArgs[1] ?? 40), years = Number(plainArgs[2] ?? 1000), from = Number(plainArgs[4] ?? 0), how: How = { ...BASE, ...KINDS[kind] }, sets: string[] = [];
-    const L = (await import(pathToFileURL(resolve(set.lore ?? 'src/sim/lore.ts')).href)) as Lore, H = L.HEAD as Record<string, number>, own = how as unknown as Record<string, unknown>;
+    const L = how.on === 'plain' ? null : ((await import(pathToFileURL(resolve(set.lore ?? 'src/sim/lore.ts')).href)) as Lore), H = (L?.HEAD ?? {}) as Record<string, number>, own = how as unknown as Record<string, unknown>;
     for (const [k, v] of Object.entries(set)) {
       if (k === 'lore') continue;
       if (k in H) H[k] = Number(v); // a strength of the head, set before the run
@@ -316,7 +316,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       else throw new Error(`no switch called ${k}`);
       sets.push(`${k}=${v}`);
     }
-    const ready = how.on === 'plain' || built(L), all = Array.from({ length: bands }, (_, i) => band(L, `${plainArgs[3] ?? 'band'}-${i + from}`, how, years)), on = all[0]?.on ?? how.on;
+    const ready = !L || built(L), all = Array.from({ length: bands }, (_, i) => band(L, `${plainArgs[3] ?? 'band'}-${i + from}`, how, years)), on = all[0]?.on ?? how.on;
     if (!ready) console.error(`THE HEAD HAS NO BODIES YET (${set.lore ?? 'src/sim/lore.ts'} is as published): these bands ran as plain, the old band as it was.`);
     writeFileSync(plainArgs[0], JSON.stringify({ kind: [kind, ...sets].join(' '), years, on, how, guesses: on === 'plain' ? null : { ...H }, bands: all.map(({ on: _on, ...b }) => b) }));
   }
