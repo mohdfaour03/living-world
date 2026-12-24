@@ -50,7 +50,8 @@ function seat(R: Realm, p: Pit): [number, number] {
   seats.set(p, at);
   return at;
 }
-/** Every place where ore is dug: the picture, then what glows and smokes on it while the town that works it stands. */
+/** Every place where ore is dug: the picture, then what glows and smokes on it while the town that works it stands.
+ * It smokes for 12 days after the last bloom and has fallen in after 48 idle ones: both a GUESS, only for the eye. */
 export function diggings(R: Realm, g: CanvasRenderingContext2D, ox: number, oy: number, z: number, k: number, season: number, dark: number) {
   const G = R.region, now = performance.now();
   for (const p of pits(G) ?? []) {

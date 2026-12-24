@@ -17,7 +17,8 @@ const step = (t: number): Pose => (Math.floor(t * 4) % 2 ? 'stand' : Math.floor(
 
 /** The working people of a farm who are out in its field now. */
 const afield = (sim: Simulation, b: Building) => b.occupants.filter((id) => sim.people[id]?.act.kind === 'work');
-/** Oxen in front of a plough: to and fro along the ridges in spring, one furrow after another. Null where there is nothing to pull it, no plough, or nobody to drive. */
+/** Oxen in front of a plough: to and fro along the ridges in spring, one furrow after another. Null where there is nothing to pull it, no plough, or nobody to drive.
+ * The rules do not say which day a field is ploughed: that it is spring, and two or four oxen by the width of the field, is a GUESS. */
 export function ploughing(sim: Simulation, b: Building, clock: number): Team | null {
   const f = b.field, ox = yoked(b), kit = kitOfPlace(b);
   if (!f || sim.season || ox < 1 || b.closed || b.ruin || (kit && kit.plough < 0.05) || !afield(sim, b).length) return null;
@@ -69,7 +70,7 @@ export function grazing(sim: Simulation, b: Building, pen: Pen, time: number, ou
   const h = herd(b), all: Grazer[] = [];
   if (!h || !pen.spots.length) return all;
   const night = sim.hour < 5.5 || sim.hour > 20.5, cold = sim.season === 3;
-  if ((night && (cold || !pen.fence)) || (cold && (sim.hour < 8 || sim.hour > 16))) return all; // under the roof
+  if ((night && (cold || !pen.fence)) || (cold && (sim.hour < 8 || sim.hour > 16))) return all; // under the roof; the hours are a GUESS
   const list = show({ ...h, draught: Math.max(0, h.draught - out) }, pen.fence ? pen.spots.length : pen.spots.length * 2);
   let place = 0;
   list.forEach((what: Beast, k) => {

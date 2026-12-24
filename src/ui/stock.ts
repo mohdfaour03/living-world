@@ -59,7 +59,7 @@ export function stockHTML(sim: Simulation, b: Building): string {
   if (heads(h) && lean(b) > 0.35) facts.push(bad(lean(b) > 0.8 ? 'the animals are starving' : 'the animals are thin'));
   const fed = feed(b), meal = b.type === 'house' && b.residents.length && flour(b) !== undefined ? (flour(b)! * 3) / b.residents.length : undefined; // it is counted in days of a home of three (mills.ts)
   if (fed !== undefined && (heads(h) || fed > 0.3)) bars += bar('Hay', fed / WINTER, fed < 0.3 ? 'none' : daysOf(fed)); // full: enough for a whole winter
-  if (meal !== undefined) bars += bar('Flour', meal / 4, meal < 0.3 ? 'none' : daysOf(meal));
+  if (meal !== undefined) bars += bar('Flour', meal / 4, meal < 0.3 ? 'none' : daysOf(meal)); // full at four days, a GUESS
   const out = `${facts.length ? `<div class="facts">${facts.join(' · ')}</div>` : ''}${bars ? `<div class="bars">${bars}</div>` : ''}`;
   if (!out) return '';
   const hungry = h && heads(h) && sim.season === 3 && (fed ?? 1) < 0.3 ? `<div class="facts">${bad('Nothing left to feed the animals.')}</div>` : '';

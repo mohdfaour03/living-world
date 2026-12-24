@@ -94,7 +94,7 @@ export const smithy = (b: Building) => (b as More).craft === 'smith';
 export const millOf = (b: Building): '' | 'wind' | 'water' => ((b as More).craft !== 'mill' ? '' : (b as More).power === 'water' ? 'water' : 'wind');
 /** Kilos of bar iron lying here, or undefined where nobody counts it. */
 export const iron = (b: Building) => (b as More).iron;
-/** How big the pile of bars looks, 0 to 4. */
+/** How big the pile of bars looks, 0 to 4. The steps at 1, 10, 30 and 80 kg are a GUESS, only for the eye. */
 export const bars = (b: Building) => { const n = iron(b) ?? 0; return n < 1 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 80 ? 3 : 4; };
 export const kitOfPlace = (b: Building) => (b as More).kit;
 export const flour = (b: Building) => (b as More).flour;
@@ -109,7 +109,7 @@ export const hay = (b: Building) => (b as More).hay;
 export const WINTER = 24;
 /** For how many days there is feed. The rules count hay in days of one grown animal, and a young one eats half. */
 export const feed = (b: Building) => { const n = hay(b), h = herd(b); return n === undefined ? undefined : n / Math.max(1, h ? h.draught + h.cows + h.sheep / 8 + h.young / 2 : 1); };
-/** How big the haystack looks, 0 to 5: a full one lasts all winter. */
+/** How big the haystack looks, 0 to 5: a full one lasts all winter. Five steps are a GUESS, only for the eye. */
 export const rick = (b: Building) => { const n = feed(b) ?? 0; return n < 0.3 ? 0 : Math.min(5, 1 + Math.floor((n * 5) / WINTER)); };
 /** How thin the animals are, 0 to 1. */
 export const lean = (b: Building) => (b as More).lean ?? 0;
