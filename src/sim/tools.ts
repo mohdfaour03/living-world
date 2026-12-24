@@ -11,6 +11,7 @@ import { hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
 import { BOATS } from './boats.ts';
 import { whittle } from './woods.ts';
+import { unhorsed } from './herds.ts';
 
 /** Switches, as in works.ts. With both off the world is the one it was before this file. `life` stretches how long things last. */
 export const TOOLS = { tools: true, carts: true, life: 1 };
@@ -285,6 +286,7 @@ function equip(sim: Simulation, b: Building, coming: number) {
 /** The best cart or boat standing in town today, by the place that owns it. */
 export function cartAt(sim: Simulation, is: Craft = 'cart'): Building | null {
   const k = YARD[is];
+  if (is === 'cart' && unhorsed(sim)) return null;
   let best: Building | null = null;
   for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) if ((b[k] ?? 0) > 0.05 && Math.min(1, b[k]!) > Math.min(1, best?.[k] ?? 0)) best = b;
   return best;
@@ -302,6 +304,7 @@ export const hire = (sim: Simulation, days: number) => roadWear(days) * cartPric
 
 /** A merchant had more to sell than one back can carry and found no cart, or lost by having no boat (boats.ts), and asks whoever could best afford to have one made. */
 export function askCart(sim: Simulation, is: Craft = 'cart'): boolean {
+  if (is === 'cart' && unhorsed(sim)) return false; // it is not a cart they are short of
   const need = costOf[is](sim);
   let best: Building | null = null;
   for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) {

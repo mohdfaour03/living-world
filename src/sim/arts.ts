@@ -3,6 +3,7 @@
 // No rule says big or well-connected towns should know more (Kline & Boyd 2010; Henrich 2004); that has to come out of it.
 import type { Simulation } from './sim.ts';
 import type { Person } from './types.ts';
+import { straw } from './herds.ts';
 
 export interface Art { name: string; at: 'farm' | 'workshop'; needs: number }
 export const ARTS: Art[] = [
@@ -52,8 +53,9 @@ export function pickUp(sim: Simulation, p: Person, from: Person, chance: number)
 export function tillage(sim: Simulation) {
   let care = 0;
   let hands = 0;
+  const dung = straw(sim); // knowing about manure is no use without animals
   for (const b of sim.world.byType.farm) for (const id of b.employees) {
-    care += bits(sim.people[id].arts & 0b1011);
+    care += bits(sim.people[id].arts & 0b1001) + ((sim.people[id].arts >> 1) & 1) * dung;
     hands++;
   }
   const wear = 0.16 * (sim.reaped / 170) * (1.25 - 0.12 * (hands ? care / hands : 0));

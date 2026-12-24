@@ -8,6 +8,7 @@
 import type { Simulation } from './sim.ts';
 import { Realm } from './realm.ts';
 import type { Building, Person, Rel } from './types.ts';
+import { oldHerds } from './herds.ts';
 import { oldWoods, survey } from './woods.ts';
 import { oldHouses, standing } from './works.ts';
 
@@ -34,6 +35,7 @@ function packTown(sim: Simulation) {
     known: sim.known,
     soil: sim.soil,
     reaped: sim.reaped,
+    beast: sim.beast,
     usualBread: sim.usualBread,
     tilt: sim.tilt,
     meanValues: sim.meanValues,
@@ -217,4 +219,6 @@ function unpackTown(sim: Simulation, d: any) {
   w.felled = new Map(d.world.felled);
   if (d.world.felled) Object.assign(w, { piece: d.world.piece, standing: d.world.standing, far: d.world.far, taken: d.world.taken });
   else oldWoods(sim, false); // and before anybody felled a tree: the woods of a town that always had
+  sim.beast = d.beast;
+  if (!sim.beast) oldHerds(sim, false); // and before there were animals: the herd of an old village
 }

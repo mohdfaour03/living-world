@@ -19,6 +19,7 @@ import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { together } from './hands.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 import { recall, stepWays, tread } from './ways.ts';
+import { arrived, harness, shareOut } from './herds.ts';
 import { afloat, back, castOff, dailyBoats, embark, fare, moor, passage, sail, venture, waterway, type Venture } from './boats.ts';
 
 export interface Party {
@@ -36,7 +37,7 @@ export interface Party {
   goods: number;
   coin: number;
   war: number;
-  cart?: { b: number; life: number }; // whose cart it is, and what will be left of it when it is home again
+  cart?: { b: number; life: number; team?: number; of?: number }; // whose cart it is, and what will be left of it when it is home again; the animals before it, and whose they are
   tools?: number; // sets of tools that settlers have with them, and the share of them with hardened edges
   keen?: number;
   boat?: { b: number; life: number }; // whose boat they are in, by its owner's place (-1 for nobody's in particular), and what is left of it
@@ -234,7 +235,7 @@ export class Realm {
     if (due) {
       const now = this.parties.filter((p) => p.end <= t);
       this.parties = this.parties.filter((p) => p.end > t);
-      for (const p of now) this.arrive(p);
+      for (const p of now) { const cart = p.cart; this.arrive(p); arrived(this, p, cart); }
     }
     if (t % TICKS_PER_DAY === 48) this.daily();
     stepWays(this);
@@ -333,6 +334,7 @@ export class Realm {
     for (const e of party.people) this.towns[e.w].sendAway(this.towns[e.w].people[e.id], party.id);
     if (this.stats[p.from]) party.news = { f: this.stats[p.from].price, g: this.stats[p.from].goods, day: this.day };
     this.parties.push(party);
+    harness(this, party);
     tread(this, party);
     return party;
   }
@@ -676,6 +678,7 @@ export class Realm {
       };
       p.money = 0;
       if (WORKS.land) p.pack = 0;
+      p.beasts = undefined; // they are driven along
       out.push(c);
     }
     return out;
@@ -932,6 +935,7 @@ export class Realm {
         for (const b of sim.businesses) { pot += b.cash; b.cash = 0; }
         for (const p of heads) p.money += pot / heads.length;
       }
+      shareOut(sim, heads);
     }
     for (const p of sim.living.slice()) {
       if (!p.alive || p.away || sim.age(p) < 18) continue;

@@ -84,6 +84,11 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'no_food': return 'Looked for something to eat and found nothing.';
     case 'bought': return `Bought ${e.n} food at ${b} for ${coins(e.m)}.`;
     case 'wood': return `Brought in firewood for ${b}.`;
+    case 'hay': return `Made hay for the animals at ${b}.`;
+    case 'beast_bought': return `Bought ${beast(s)} for ${coins(e.m)}.`;
+    case 'beast_sold': return `Sold ${beast(s)} for ${coins(e.m)}.`;
+    case 'beast_died': return `Lost ${beast(s)}: it fell ill and died.`;
+    case 'slaughtered': return `Killed ${beast(s)} for the meat.`;
     case 'wood_sold': return `Cut firewood for ${b} and was paid ${coins(e.m)}.`;
     case 'wood_bought': return `Paid ${o} ${coins(e.m)} for firewood.`;
     case 'goods': return `Bought something nice at ${b} for ${coins(e.m)}.`;
@@ -275,6 +280,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'new_business': return `${o} founded ${b}.`;
     case 'outbreak': return e.n ? `An unseen hand loosed ${s} on the town.` : `Cases of ${s} have appeared.`;
     case 'brought': return `${o} brought a new way of working to town: ${s}.`;
+    case 'murrain': return 'A murrain is among the cattle.';
     case 'worn_soil': return 'The fields are giving out. They have been worked too hard for too long.';
     case 'forgotten': return `Nobody left in town knows the way of ${s}.`;
     case 'outbreak_end': return `The ${s} has passed: ${e.n} fell ill.`;
@@ -339,6 +345,8 @@ export function memoryText(sim: Simulation, m: Memory): string {
   }
 }
 
+const beast = (s: string) => (s === 'cows' ? 'a cow' : s === 'draught' ? 'an ox' : 'a calf');
+
 const ACT_LABEL: Record<string, [string, string]> = {
   home: ['At home', 'Heading home'],
   sleep: ['Sleeping', 'Heading to bed'],
@@ -376,6 +384,7 @@ export function activity(sim: Simulation, p: Person): string {
   }
   if (!b) return l[0];
   const where = b.id === p.homeId ? 'home' : b.name;
+  if (a.kind === 'raise' && p.turn?.hay) return a.arrived ? 'Making hay' : 'Going to make hay';
   if (a.kind === 'wood') return a.arrived ? l[0] : a.load ? `Bringing wood to ${where}` : 'Going out for wood';
   if (!a.arrived) return `${l[1]} (${where})`;
   if (a.kind === 'home') return 'At home';
@@ -426,7 +435,7 @@ export function thought(sim: Simulation, p: Person): string {
       return p.t.consc > 0.6
         ? pick(['A job worth doing is worth doing properly.', 'Head down, get it done.', 'I am getting better at this.'])
         : pick(['Is it closing time yet?', 'Another day, another few coins.', 'My mind is anywhere but here.']);
-    case 'raise': return p.turn?.for !== undefined ? pick([`${name(p.turn.for)} would do the same for me.`, 'Many hands. It will be up by evening.']) : pick(['A roof before the frost.', 'Another row of thatch.', 'Straw, clay, water. Again.']);
+    case 'raise': return p.turn?.hay ? pick(['Dry by evening, if the weather holds.', 'She will want all of this by spring.']) : p.turn?.for !== undefined ? pick([`${name(p.turn.for)} would do the same for me.`, 'Many hands. It will be up by evening.']) : pick(['A roof before the frost.', 'Another row of thatch.', 'Straw, clay, water. Again.']);
     case 'school': return pick(['When is the break?', 'I think I actually understand this.', 'I hope nobody asks me the answer.']);
     case 'shop': return p.money < 15 ? pick(['Prices again. I have to count every coin.', 'What can I afford today?']) : pick(['The pantry is running low.', 'Bread, and maybe something nice.']);
     case 'social': return p.t.extra > 0.6 ? pick(['Who is about tonight?', 'I need people around me.', 'There is always a story going round.']) : pick(['A quiet corner will do.', 'I should show my face, I suppose.']);
