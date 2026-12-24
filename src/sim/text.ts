@@ -159,7 +159,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'caravan': return `Set out for ${s} with a cargo.`;
     case 'on_foot': return `Set out for ${s} with a load on their back. There was no cart to be had.`;
     case 'sailed': return `Set sail for ${s} with a cargo.`;
-    case 'crewed': return `Went to ${s} as a hand on the boat of ${o}.`;
+    case 'crewed': return `Sailed to ${s} as a paid hand for ${o}.`;
     case 'robbed': return `Was robbed of a whole cargo on the road to ${s}.`;
     case 'seized': return `Had a cargo seized in ${s} because of the war.`;
     case 'marched': return `Marched to war against ${s}.`;

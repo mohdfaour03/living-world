@@ -52,7 +52,7 @@ export function realmText(R: Realm, e: RealmEvent): string {
     case 'exile': return `${whoLink(R, e)}${e.n && e.n > 1 ? ' and family were' : ' was'} driven out of ${a} by law and went to ${b}.`;
     case 'robbed': return `Bandits took ${e.n} ${s} from ${whoLink(R, e)} on the road from ${a} to ${b}.`;
     case 'seized': return `${b} seized a cargo of ${e.n} ${s} belonging to ${whoLink(R, e)} of ${a}.`;
-    case 'wreck': return `A boat from ${a}${b && ` to ${b}`} went down${s && ` with its load of ${s}`}. ${e.n === 1 ? 'The one person' : `All ${e.n}`} aboard drowned.`;
+    case 'wreck': return `A boat from ${a}${b && ` to ${b}`} went down${s && ` with its load of ${s}`}. ${e.n === 1 ? 'The one person' : e.n === 2 ? 'Both' : `All ${e.n}`} aboard drowned.`;
     case 'hand': return `An unseen hand ${s}.`;
     default: return esc(e.c);
   }
