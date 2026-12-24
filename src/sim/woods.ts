@@ -6,85 +6,69 @@
 // wood is, how bare the land round it gets, how much of people's time it takes, who buys and who carries, and who sits in the cold.
 import type { Simulation } from './sim.ts';
 import type { Building, Person } from './types.ts';
-import type { World } from './world.ts';
 import { HOME_PAR, draught } from './home.ts';
 import { LAND } from './region.ts';
 import { enterBuilding, leaveBuilding } from './mind.ts';
 import { borrow, cartAt, grip } from './tools.ts';
 import { hash2 } from './rng.ts';
-import { TILE, TILE_COST } from './world.ts';
+import { TILE, TILE_COST, type World } from './world.ts';
 import { WORKS, type Work } from './works.ts';
 
-/**
- * Switches. fire: homes burn wood and people fetch it. sell: whoever has no work fetches it for those who pay. timber: buildings, tools and
- * carts take trees, and time by how far those are. All of it needs WORKS.build. `need` and `grow` stretch what is burnt and what grows.
- */
+// Switches. fire: homes burn wood and people fetch it. sell: whoever has no work fetches it for those who pay. timber: buildings, tools and
+// carts take trees, and time by how far those are. All of it needs WORKS.build. `need` and `grow` stretch what is burnt and what grows.
 export const WOODS = { fire: true, sell: true, timber: true, need: 1, grow: 1 };
-const on = (k: 'fire' | 'sell' | 'timber') => WOODS[k] && WORKS.build;
+const on = (k: 'fire' | 'sell' | 'timber') => WOODS[k] && WORKS.build, any = () => on('fire') || on('timber');
 
-const YEAR = 48;
-const SHIFT = 48; // ticks of work in a day, as in tools.ts
-/**
- * What an ordinary home of five burns in a day, in tonnes: 3 a year. England could supply about 1 cubic metre a head in 1550 (Warde,
- * Energy Consumption in England and Wales, 2.3), at 0.65 tonnes a cubic metre. That is what there was to be had, not what was
- * measured; Swedish homes burnt two to four times as much. All stacks are counted in days of this fire.
- */
-const DAY = 3 / YEAR;
-const DENSE = 0.65;
+const YEAR = 48, SHIFT = 48; // days in a year, and ticks of work in a day
+// What an ordinary home of five burns in a day, in tonnes: 3 a year. England could supply about 1 cubic metre a head in 1550 (Warde,
+// Energy Consumption in England and Wales, 2.3), at 0.65 tonnes a cubic metre. That is what there was to be had, not what was
+// measured; Swedish homes burnt two to four times as much. All stacks are counted in days of this fire.
+const DAY = 3 / YEAR, DENSE = 0.65;
 /** Fire goes with the home more than with the head: Nepal gives powers of 0.03 to 0.7 (Baland et al.), Sweden about 1. A half is a GUESS. */
 const heads = (n: number) => Math.sqrt(n / 5);
 /** Two fifths of it cooks, all the year (GUESS); the rest warms, shared out over the seasons by how cold an English one is (from memory). */
-const COOK = 0.4;
-const WARM = [0.65, 0.12, 0.53, 1.1];
+const COOK = 0.4, WARM = [0.65, 0.12, 0.53, 1.1];
 /** What a home burns in a day of this season. That one no longer fit to live in takes twice the wood to warm is a GUESS. */
 export const burns = (h: Building, season: number) => WOODS.need * heads(h.residents.length) * (COOK + WARM[season] * (1 + draught(h) - HOME_PAR));
 
-/**
- * What a tile of wood on the town's map stands for: one hectare. Two things on that map say so: people cross a tile of road in the
- * time 110 metres take on foot, and 35 tiles of field feed 45 people, who needed about a hectare each. Old forest holds some 200
- * cubic metres on it (from memory, 100 to 350), and what grows back adds 3.3 a year (Warde; 2.25 to 7 in others).
- */
-const OLD = 200;
-const GROWS = 3.3;
-const SPROUT = 3; // years until stumps are a thicket (GUESS)
-const POLES = 12; // years until it is worth cutting again: coppice was cut every 7 to 30
-/** An island tile is a kilometre across, for a party covers 24 in a day: ten by ten tiles of a town's map. */
-const BLOCK = 10;
+// What a tile of wood on the town's map stands for: one hectare. Two things on that map say so: people cross a tile of road in the
+// time 110 metres take on foot, and 35 tiles of field feed 45 people, who needed about a hectare each. Old forest holds some 200
+// cubic metres on it (from memory, 100 to 350), and what grows back adds 3.3 a year (Warde; 2.25 to 7 in others).
+const OLD = 200, GROWS = 3.3;
+const SPROUT = 3, POLES = 12; // years until stumps are a thicket (GUESS), and until it is worth cutting again: coppice was cut every 7 to 30
+const BLOCK = 10; // an island tile is a kilometre across, for a party covers 24 in a day: ten by ten tiles of a town's map
 
-/** Cutting, splitting and tying up: 1.1 tonnes in a day of ten hours (Warde, p. 85), in ticks a tonne. */
-const CUT = 54;
+const CUT = 54; // ticks to cut, split and tie up a tonne: 1.1 tonnes in a day of ten hours (Warde, p. 85)
 /** One way there and back stands for six, as a day here stands for six, so it brings home six loads: 28 kilos on a back, half a tonne on a cart (both GUESSES). */
-const BACK = (6 * 0.028) / DAY;
-const CART = (6 * 0.5) / DAY;
+const BACK = (6 * 0.028) / DAY, CART = (6 * 0.5) / DAY;
 const YOKE = 4.5; // ticks to load and unload a cart (GUESS)
-/** What cart and horses cost for a day of use, in days of a craftsman's pay. GUESS: about 1400 they came to some 8d without the man, who had 4d (from memory). */
-const HORSES = 2;
-/** The hours there is light to work by: sunrise and sunset in the middle of each season in England, rounded (from memory). */
-const LIGHT = [[6, 19], [5, 21], [7, 18], [8, 16.5]];
+const HORSES = 2; // what cart and horses cost a day, in days of a craftsman's pay. GUESS: about 1400 some 8d without the man, who had 4d (from memory)
+const LIGHT = [[6, 19], [5, 21], [7, 18], [8, 16.5]]; // sunrise and sunset in the middle of each season in England, rounded (from memory)
 const AHEAD = 12; // days of fire people like to have by them: a season (GUESS)
 
 /** Cubic metres of standing trees in one "good" built into a hut, a frame or a brick house: 8, 40 and 60 a house, for brick mostly to fire it (all GUESSES). */
 const TREES = [4, 3.3, 2.2];
-/**
- * The hours' walk to the trees that the days in KINDS of works.ts stand for: that of an ordinary town on its first day, counted over 15
- * towns. Dyer's prices are from villages that had been felling for centuries, and that is how a town here begins (oldWoods).
- */
+// The hours' walk to the trees that the days in KINDS of works.ts stand for: that of an ordinary town on its first day, counted over 15
+// towns. Dyer's prices are from villages that had been felling for centuries, and that is how a town here begins (oldWoods).
 export const WOOD_PAR = 1;
 
 /** What stands on this tile. */
 const stock = (W: World, i: number, day: number) => { const cut = W.felled.get(i); return cut === undefined ? OLD : Math.min(OLD, (GROWS * WOODS.grow * (day - cut)) / YEAR); };
 
-/** The next piece of wood to be cut is the nearest to the middle of town that is worth it, and everybody goes there: a common wood was cut piece by piece. */
-function nextPiece(sim: Simulation) {
-  const W = sim.world, f = W.flood(W.cx, W.cy);
-  let best = -1;
-  for (let i = 0; i < f.length; i++) if (W.tiles[i] === TILE.FOREST && f[i] < 65535 && (best < 0 || f[i] < f[best])) best = i;
-  W.piece = best;
-  W.woodField = null;
-  if (best < 0) return void (W.standing = 0);
-  W.standing += stock(W, best, sim.day);
-  W.far = f[best] / 72; // twelve points a tick, six ticks an hour
+/** The trees of a town, nearest to the middle of it first, and how far every tile is. */
+function trees(W: World) {
+  const f = W.flood(W.cx, W.cy);
+  return { f, near: [...W.tiles.keys()].filter((i) => W.tiles[i] === TILE.FOREST && f[i] < 65535).sort((a, b) => f[a] - f[b] || a - b) };
 }
+/** The next piece to be cut is the nearest that is worth it, and everybody goes there: a common wood was cut piece by piece. */
+function nextPiece(sim: Simulation) {
+  const W = sim.world, { f, near } = trees(W);
+  W.piece = near[0] ?? -1;
+  W.woodField = null;
+  W.standing = near.length ? W.standing + stock(W, near[0], sim.day) : 0;
+  W.far = near.length ? f[near[0]] / 72 : 0; // twelve points a tick, six ticks an hour
+}
+const toWood = (W: World) => (W.woodField ??= W.flood(W.piece % W.w, (W.piece / W.w) | 0));
 /** So much wood is felled, for the fire or for something that is made. */
 export function fell(sim: Simulation, m3: number, fire = false) {
   const W = sim.world;
@@ -92,82 +76,68 @@ export function fell(sim: Simulation, m3: number, fire = false) {
   if (W.piece >= 0) W.standing -= m3;
   while (W.piece >= 0 && W.standing <= 0) {
     W.tiles[W.piece] = TILE.STUMPS;
-    W.felled.set(W.piece, sim.day);
-    W.version++;
+    W.felled.set(W.piece, sim.day); W.version++;
     nextPiece(sim);
   }
 }
 /** What was made in a workshop took this much of a tree. The walk for so little is lost in the rounding. */
 export const whittle = (sim: Simulation, m3: number) => { if (on('timber')) fell(sim, m3); };
-/**
- * The timber for a building is felled and hauled before anything else: more days of work where the trees are further than usual, fewer
- * where they are near. A tonne is two loads on a cart, four times the way, and a cubic metre of green oak is a tonne.
- */
+// The timber for a building is felled and hauled before anything else: more days of work where the trees are further than usual, fewer
+// where they are near. A tonne is two loads on a cart, four times the way, and a cubic metre of green oak is a tonne.
 export function hew(sim: Simulation, w: Work) {
   if (!on('timber') || w.hewn || w.left < w.all) return; // what was begun as something better has its timber already
   w.hewn = true;
   const m3 = w.goods * TREES[w.to], more = (m3 * 4 * (sim.world.far - WOOD_PAR)) / 60; // sixty hours to a day here
   fell(sim, m3);
-  w.left = Math.max(0, w.left + more);
-  w.all += more;
+  w.left = Math.max(0, w.left + more); w.all += more;
 }
 
-/**
- * The land as it is when the record begins. An old town has been cutting all along, so round it lies as much young growth of every
- * age as keeps it in wood, and every home has something of a stack. Settlers come to a wood nobody has touched.
- */
+// The land as it is when the record begins. An old town has been cutting all along, so round it lies as much young growth of every
+// age as keeps it in wood, and every home has something of a stack. Settlers come to a wood nobody has touched.
 export function oldWoods(sim: Simulation, fresh: boolean) {
-  if (!on('fire') && !on('timber')) return;
-  const W = sim.world, homes = W.buildings.filter((h) => h.type === 'house' && h.residents.length), day = sim.day;
+  const W = sim.world;
+  if (!any()) return;
   if (!fresh) {
     let use = 0;
-    for (const h of homes) {
+    for (const h of W.buildings) if (h.type === 'house' && h.residents.length) {
       use += (heads(h.residents.length) * DAY * YEAR) / DENSE;
       if (on('fire')) h.logs = AHEAD * burns(h, sim.season) * (0.3 + 0.7 * hash2(h.id + 1, 41));
     }
-    const f = W.flood(W.cx, W.cy), near: number[] = [];
-    for (let i = 0; i < f.length; i++) if (W.tiles[i] === TILE.FOREST && f[i] < 65535) near.push(i);
-    near.sort((a, b) => f[a] - f[b] || a - b);
     // nine tenths of the wood that was cut went into the fire (Warde), and each hectare gives what grows on it
-    for (const i of near.slice(0, Math.round(use / 0.9 / GROWS))) W.felled.set(i, day - Math.floor(hash2(i, 43) * POLES * YEAR));
+    for (const i of trees(W).near.slice(0, Math.round(use / 0.9 / GROWS))) W.felled.set(i, sim.day - Math.floor(hash2(i, 43) * POLES * YEAR));
     regrow(sim);
   }
   nextPiece(sim);
 }
 function regrow(sim: Simulation) {
   const W = sim.world;
-  let seen = false;
   for (const [i, cut] of W.felled) {
     const t = W.tiles[i], years = (sim.day - cut) / YEAR;
     if (t !== TILE.FOREST && t !== TILE.STUMPS && t !== TILE.SAPLINGS) { W.felled.delete(i); continue; } // a house or a field by now
     const to = years < SPROUT ? TILE.STUMPS : years < POLES ? TILE.SAPLINGS : TILE.FOREST;
-    if (to !== t) { W.tiles[i] = to; seen = true; }
+    if (to !== t) { W.tiles[i] = to; W.version++; }
     if (stock(W, i, sim.day) >= OLD) W.felled.delete(i);
   }
-  if (seen) W.version++;
 }
 /** What the island's map shows of it: a square kilometre counts as felled, or as growing back, when most of the wood on it is. */
 export function survey(sim: Simulation) {
-  const L = sim.realm?.region;
-  if (!L || !(on('fire') || on('timber'))) return;
-  const W = sim.world, at = L.sites[sim.realm!.site[sim.idx]];
-  L.cleared ??= new Uint8Array(L.tiles.length);
-  const n = new Map<number, number[]>();
-  for (let i = 0; i < W.tiles.length; i++) {
-    const k = [TILE.FOREST, TILE.STUMPS, TILE.SAPLINGS].indexOf(W.tiles[i] as 2);
-    const x = at.x + Math.round(((i % W.w) - W.cx) / BLOCK), y = at.y + Math.round((((i / W.w) | 0) - W.cy) / BLOCK);
-    if (k < 0 || x < 0 || y < 0 || x >= L.w || y >= L.h) continue;
-    const j = y * L.w + x, c = n.get(j) ?? [0, 0, 0];
-    c[k]++;
-    n.set(j, c);
-  }
-  for (const [j, [old, cut, young]] of n) if (L.tiles[j] === LAND.FOREST) L.cleared[j] = cut + young <= old ? 0 : cut >= young ? 1 : 2;
+  const L = sim.realm?.region, W = sim.world;
+  if (!L || !any()) return;
+  const at = L.sites[sim.realm!.site[sim.idx]];
+  const cleared = (L.cleared ??= new Uint8Array(L.tiles.length)), n = new Map<number, number[]>();
+  W.tiles.forEach((t, i) => {
+    const x = at.x + Math.round(((i % W.w) - W.cx) / BLOCK), y = at.y + Math.round((((i / W.w) | 0) - W.cy) / BLOCK), j = y * L.w + x;
+    if ((t !== TILE.FOREST && t < TILE.STUMPS) || x < 0 || y < 0 || x >= L.w || y >= L.h || L.tiles[j] !== LAND.FOREST) return;
+    if (!n.has(j)) n.set(j, [0, 0, 0]);
+    n.get(j)![t === TILE.FOREST ? 0 : t - TILE.STUMPS + 1]++;
+  });
+  for (const [j, [old, cut, young]] of n) cleared[j] = cut + young <= old ? 0 : cut >= young ? 1 : 2;
 }
 
 /** Each morning: what every home burns, and what has grown. */
 export function dailyWoods(sim: Simulation) {
   const W = sim.world;
-  if (!on('fire') && !on('timber')) return;
+  if (!any()) return;
   if (W.piece < 0 || W.tiles[W.piece] !== TILE.FOREST) { W.standing = 0; nextPiece(sim); } // built over, or it has only now grown back
   if (on('fire')) for (const h of W.buildings) if (h.type === 'house' && h.residents.length) {
     const want = burns(h, sim.season), had = h.logs ?? 0;
@@ -186,29 +156,24 @@ const short = (h: Building) => (h.keep ? 1 - (h.logs ?? 0) / h.keep : 0);
 
 /** Whether this person might go for wood now, for whom, and how. */
 export function errand(sim: Simulation, p: Person, age: number, hour: number): Errand | null {
-  const W = sim.world, B = W.buildings;
-  if (!on('fire') || W.piece < 0 || age < 10 || age > 75 || p.sick) return null;
-  const [dawn, dusk] = LIGHT[sim.season];
-  if (hour < dawn || hour > dusk) return null;
-  // Paying somebody costs what their time is worth and the horses besides, about twice what one's own time is worth. For the middle
-  // adult a day's pay is worth a day's work, so with twice their savings the coins weigh less than the hours. The reckoning is a GUESS.
-  const enough = 2 * sim.median;
+  const W = sim.world, B = W.buildings, light = LIGHT[sim.season];
+  if (!on('fire') || W.piece < 0 || age < 10 || age > 75 || p.sick || hour < light[0] || hour > light[1]) return null;
+  // Paying costs about twice what one's own time is worth, so with twice the middle adult's savings the coins weigh less than the hours (GUESS).
+  const enough = 2 * sim.median, rich = (h: Building) => wealth(sim, h)?.money ?? 0;
   const out = (h: Building) => sim.living.some((q) => q.act.kind === 'wood' && q.act.dest === h.id);
   let h: Building | null = null, urge = 0, pays: Person | null = null;
   const own = p.homeId >= 0 ? B[p.homeId] : null, s = own ? short(own) : 0;
   // those who can pay wait for somebody to bring it until they are nearly out
-  if (own && s > 0 && (s > 0.75 || !on('sell') || (wealth(sim, own)?.money ?? 0) <= enough) && !out(own)) { h = own; urge = 0.3 + 0.7 * s + (own.cold ? 0.3 : 0); }
+  if (own && s > 0 && (s > 0.75 || !on('sell') || rich(own) <= enough) && !out(own)) { h = own; urge = 0.3 + 0.7 * s + (own.cold ? 0.3 : 0); }
   else if (age >= 16) {
-    for (const id of p.parents) { // old people are looked after by their children
-      const q = sim.people[id];
+    for (const q of p.parents.map((id) => sim.people[id])) // old people are looked after by their children
       if (!h && q.alive && q.homeId >= 0 && q.homeId !== p.homeId && short(B[q.homeId]) > 0.5 && sim.age(q) > 60 && !out(B[q.homeId])) { h = B[q.homeId]; urge = 0.7; }
-    }
     if (!h && on('sell') && p.jobId < 0 && age < 65) {
       let most = 0.25;
       for (const b of B) if (b.type === 'house' && b.residents.length && b !== own) {
         const lack = short(b);
         // once they are nearly out even the poor find a few coins for a bundle: a load on the back comes to two or three
-        if (lack > most && (wealth(sim, b)?.money ?? 0) > (lack > 0.75 ? 4 * sim.wageLevel : enough) && !out(b)) { most = lack; h = b; }
+        if (lack > most && rich(b) > (lack > 0.75 ? 4 * sim.wageLevel : enough) && !out(b)) { most = lack; h = b; }
       }
       if (h) { pays = wealth(sim, h); urge = 0.4 + 0.3 * most; }
     }
@@ -217,9 +182,8 @@ export function errand(sim: Simulation, p: Person, age: number, hour: number): E
   // back before dark, and before the day's work or lessons begin
   const job = p.jobId >= 0 ? B[p.jobId] : null, day = sim.day;
   const from = job ? (day % 6 === (job.restDay >= 0 ? job.restDay : p.id % 6) ? 99 : job.open[0]) : age < 16 && day % 6 !== 5 ? 8 : 99;
-  const time = ((hour < from && from < 99 ? from : dusk) - hour) * 6;
-  W.woodField ??= W.flood(W.piece % W.w, (W.piece / W.w) | 0);
-  const way = (W.woodField[p.y * W.w + p.x] + W.woodField[h.doorY * W.w + h.doorX]) / 12;
+  const time = ((hour < from && from < 99 ? from : light[1]) - hour) * 6;
+  const f = toWood(W), way = (f[p.y * W.w + p.x] + f[h.doorY * W.w + h.doorX]) / 12;
   // On the back or on a cart: whichever costs less for a day's fire, their own time counted at what the town pays for it.
   const pay = 9 * sim.wageLevel, value = pay / SHIFT, load = BACK * (age < 16 || age > 65 ? 0.5 : 1), cut = CUT * load * DAY / 6;
   const haul = way + YOKE, chop = CUT * 0.5, fee = (HORSES * pay * haul) / 60, yard = age >= 16 && age <= 65 && p.money >= fee ? cartAt(sim) : null;
@@ -231,37 +195,29 @@ export function errand(sim: Simulation, p: Person, age: number, hour: number): E
 
 /** Off they go. The horses are paid for now, and what the axe wears is taken off it. */
 export function setOut(sim: Simulation, p: Person, e: Errand) {
-  if (e.cart) {
-    p.money -= e.fee;
-    e.cart.cash += e.fee;
-    e.cart.carts = Math.max(0, e.cart.carts! - e.haul / 60 / 96); // 96 days on the road wear one out, as in tools.ts
-  }
+  p.money -= e.fee;
+  if (e.cart) Object.assign(e.cart, { cash: e.cart.cash + e.fee, carts: Math.max(0, e.cart.carts! - e.haul / 60 / 96) }); // 96 days on the road wear one out, as in tools.ts
   const dur = Math.max(1, Math.round(e.cut / grip(borrow(sim, p, e.cut / SHIFT))) + (e.cart ? Math.round(YOKE) : 0));
   leaveBuilding(sim, p);
   p.act = { kind: 'wood', dest: e.h.id, arrived: false, start: sim.tick, until: Infinity, dur, with: -1, bring: e.load, due: e.due, cart: !!e.cart };
 }
 
-/** One step along a map of distances, at the pace everybody walks. True once they are there. */
+/** One step along a map of distances, at the pace everybody walks. True once they are there, or cut off by water, as in mind.ts. */
 function walk(W: World, p: Person, f: Uint16Array, stale: () => void): boolean {
-  let at = p.y * W.w + p.x;
-  for (p.movePts += 12; f[at] > 0; ) {
+  let at = p.y * W.w + p.x, there = false;
+  for (p.movePts += 12; ; ) {
     let to = -1, d = f[at];
     const x = at % W.w;
     for (const j of [x > 0 ? at - 1 : -1, x < W.w - 1 ? at + 1 : -1, at - W.w, at + W.w]) if (j >= 0 && j < f.length && f[j] < d) { d = f[j]; to = j; }
-    if (to < 0) break; // cut off by water: they find a way round, as in mind.ts
+    if (to < 0) { there = true; break; }
     const cost = TILE_COST[W.tiles[to]];
-    if (!cost) { stale(); return false; } // something was built across the way
-    if (p.movePts < cost) {
-      p.x = at % W.w; p.y = (at / W.w) | 0;
-      p.rx = p.x + 0.5; p.ry = p.y + 0.5;
-      return false;
-    }
-    p.movePts -= cost;
-    at = to;
+    if (!cost) stale(); // something was built across the way
+    if (!cost || p.movePts < cost) break;
+    p.movePts -= cost; at = to;
   }
-  p.movePts = 0;
-  p.x = at % W.w; p.y = (at / W.w) | 0;
-  return true;
+  if (there) p.movePts = 0;
+  p.x = at % W.w; p.y = (at / W.w) | 0; p.rx = p.x + 0.5; p.ry = p.y + 0.5;
+  return there;
 }
 
 /** Ten minutes of it: out to the trees, felling, and home with the load. True when the wood is on the stack. */
@@ -269,29 +225,23 @@ export function chop(sim: Simulation, p: Person): boolean {
   const W = sim.world, a = p.act, h = W.buildings[a.dest];
   if (a.load === undefined) {
     if (!a.arrived) {
-      if (W.piece < 0) { a.load = 0; return false; }
-      W.woodField ??= W.flood(W.piece % W.w, (W.piece / W.w) | 0);
-      if (!walk(W, p, W.woodField, () => (W.woodField = null))) return false;
-      a.arrived = true;
-      a.until = sim.tick + a.dur;
-      p.rx = p.x + 0.2 + 0.6 * hash2(p.id, a.start);
-      p.ry = p.y + 0.2 + 0.6 * hash2(p.id, a.start + 1);
+      if (W.piece < 0) { a.load = a.due = 0; return false; } // the last tree is gone
+      if (!walk(W, p, toWood(W), () => (W.woodField = null))) return false;
+      a.arrived = true; a.until = sim.tick + a.dur;
+      p.rx = p.x + 0.2 + 0.6 * hash2(p.id, a.start); p.ry = p.y + 0.2 + 0.6 * hash2(p.id, a.start + 1);
     }
     if (sim.tick < a.until) return false;
-    a.load = a.bring!;
-    fell(sim, (a.load * DAY) / DENSE, true);
-    a.arrived = false;
-    return false;
+    fell(sim, (a.bring! * DAY) / DENSE, true);
+    a.load = a.bring;
+    return (a.arrived = false);
   }
   if (!walk(W, p, W.fieldTo(h.id), () => W.dropField(h.id))) return false;
   enterBuilding(sim, p, h);
-  h.logs = (h.logs ?? 0) + a.load;
+  h.logs = (h.logs ?? 0) + a.load!;
   const pays = a.due ? wealth(sim, h) : null, sum = pays ? Math.min(a.due!, pays.money) : 0;
   if (pays) {
     pays.money -= sum;
-    p.money += sum;
-    p.earned += sum;
-    p.incomeYear += sum;
+    for (const k of ['money', 'earned', 'incomeYear'] as const) p[k] += sum;
     sim.log(pays, 'wood_bought', { o: p.id, m: sum });
   }
   sim.log(p, pays ? 'wood_sold' : 'wood', { b: h.id, m: sum });
