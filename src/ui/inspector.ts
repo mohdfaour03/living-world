@@ -248,7 +248,7 @@ function siteHTML(sim: Simulation, b: Building): string {
     if (!w.go) h += `<div class="facts"><span class="bad">Nothing is happening today:</span> ${idleFor(b)}${still}`;
   }
   const come = helpers(sim, b).length;
-  if (come) h += `<div class="facts"><b>${come === 1 ? 'A neighbour has' : `${come} neighbours have`} come to help today:</b> ${comers(sim, b, (id) => plink(sim, id), 12)}. They are not paid for it.</div>`;
+  if (come) h += `<div class="facts"><b>${come === 1 ? 'A neighbour lends' : `${come} neighbours lend`} a hand today:</b> ${comers(sim, b, (id) => plink(sim, id), 12)}. They are not paid for it.</div>`;
   return h;
 }
 

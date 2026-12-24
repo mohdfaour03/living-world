@@ -36,7 +36,7 @@ const differ = (a: Uint32Array, b: Uint32Array) => { let n = 0; for (let i = 0; 
 /** Some of everything the four rules leave behind. */
 function dress(R: Realm) {
   const G = R.region as any, s = R.towns[0], W = s.world;
-  W.byType.house.forEach((h: any, k) => { h.logs = [0, 2, 6, 10, 15, 30][k % 6]; h.cold = h.logs === 0 || undefined; });
+  W.byType.house.forEach((h: any, k) => { h.logs = [0, 2, 9, 16, 25, 40][k % 6]; h.cold = h.logs === 0 || undefined; });
   W.byType.workshop.forEach((b: any, k) => { b.boats = 0.7; (b.making ??= []).push({ is: 'boat', for: b.id, left: 10 - k * 3, goods: 0 }); });
   let k = 0;
   for (let i = 0; i < W.tiles.length; i++) if (W.tiles[i] === TILE.FOREST && i % 3) W.tiles[i] = k++ % 2 ? 9 : 10;
@@ -104,7 +104,7 @@ test('who came to help is on the site, and named', () => {
   assert.deepEqual(helpers(s, b), who.map((p) => p.id));
   assert.equal(comers(s, b, (id) => s.people[id].first), `${who.slice(0, 3).map((p) => p.first).join(', ')} and 3 more`);
   assert.ok(tipHTML(s, b).includes(who[0].last));
-  assert.ok(buildingHTML(s, b).includes('6 neighbours have come to help today'));
+  assert.ok(buildingHTML(s, b).includes('6 neighbours lend a hand today'));
 });
 
 test('a house with nothing to burn is pointed out, and one with wood says for how long', () => {
@@ -114,7 +114,7 @@ test('a house with nothing to burn is pointed out, and one with wood says for ho
   assert.deepEqual(sights(s).cold, [a]);
   assert.ok(tipHTML(s, a).includes('nothing to burn'));
   assert.ok(tipHTML(s, b).includes('7 days of firewood'));
-  assert.deepEqual([0, 1, 5, 9, 13, 40].map((n) => { a.logs = n; return stack(a); }), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual([0, 1, 9, 16, 25, 40].map((n) => { a.logs = n; return stack(a); }), [0, 1, 2, 3, 4, 5]);
 });
 
 test('a road fades as the ground grows over, and a made one as it wears', () => {

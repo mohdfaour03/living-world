@@ -316,18 +316,25 @@ export function rising(g: Pix, whole: Pix, holes: Hole[], flue: [number, number]
   const load = F === 'stone' && k < 5 ? 'hod' : k === 5 && F !== 'stone' ? 'bucket' : 'plank';
   spots.push({ x: right - 3, y: s.foot + 10, dir: 2, job: 'haul', to: [s.x0 + 8, s.foot + 6], load });
   spots.push({ x: s.x1 - 9, y: k >= 4 ? s.eave + 3 : s.foot + 3, dir: 1, job: F === 'stone' && k < 5 ? 'lay' : 'nail' });
-  // a crowd: some inside the open frame heaving it up with poles or digging, some before the wall, others fetching and
-  // hewing. Where the next house stands right in front they keep to the plot itself
-  const open = k < 5, up = open && F !== 'stone' && k > 0, far = room.front === false ? 0 : 1;
+  crowd(spots, s, room, k >= 5 ? null : k === 0 ? 'dig' : F === 'stone' ? 'lay' : 'lift', load);
+  return spots;
+}
+
+/**
+ * More to do for when more hands come than a crew has. `within`: what they do inside the open frame, or null where a wall is up already and
+ * they stand before it. The others fetch and hew. Where the next house stands right in front they keep to the plot itself.
+ */
+function crowd(spots: Spot[], s: Shape, room: Room, within: Job | null, load: Spot['load']) {
+  const right = s.X + s.W - 15, far = room.front === false ? 0 : 1;
   const more: Spot[] = [
-    open ? { x: s.x0 + 8, y: s.back + 12, dir: 1, job: up ? 'lift' : k ? 'lay' : 'dig' } : { x: s.x0 + 6, y: s.foot + 4, dir: 1, job: 'lay' },
-    { x: s.mid + 2, y: s.foot + 4, dir: 1, job: up ? 'lift' : k ? 'lay' : 'dig' },
+    within ? { x: s.x0 + 8, y: s.back + 12, dir: 1, job: within } : { x: s.x0 + 6, y: s.foot + 4, dir: 1, job: 'lay' },
+    { x: s.mid + 2, y: s.foot + 4, dir: 1, job: within ?? 'nail' },
     { x: right + 2, y: s.foot + 5 + far * 9, dir: 2, job: 'haul', to: [s.x0 + 2, s.foot + 5 + far * 8], load },
-    open ? { x: s.x1 - 7, y: s.back + 14, dir: 1, job: up ? 'lift' : k ? 'lay' : 'dig' } : { x: s.x1 - 3, y: s.foot + 4, dir: 1, job: 'nail' },
+    within ? { x: s.x1 - 7, y: s.back + 14, dir: 1, job: within } : { x: s.x1 - 3, y: s.foot + 4, dir: 1, job: 'lay' },
   ];
   if (room.left) more.push({ x: s.X - 7, y: s.foot - 4 + far * 13, dir: 3, job: 'hew' }, { x: s.X - 10, y: s.foot + 2 + far * 14, dir: 3, job: 'haul', to: [s.mid, s.foot + 4 + far * 11], load: 'bucket' });
+  if (room.right) more.push({ x: s.X + s.W + 5, y: s.foot + 1, dir: 2, job: 'hew' });
   for (const m of more) spots.push({ ...m, many: true });
-  return spots;
 }
 
 /**
@@ -357,6 +364,7 @@ export function mending(g: Pix, was: Pix, done: Pix, b: Building, season: number
   if (room.left && again) { trestle(g, s.X - 14, s.foot + 1); spots.push({ x: s.X - 8, y: s.foot - 5, dir: 0, job: 'saw' }); }
   spots.push({ x: s.X + s.W - 18, y: s.foot + 10, dir: 2, job: 'haul', to: [up + 3, s.foot + 6], load: L.tex === 'straw' || !again ? 'bucket' : 'plank' });
   spots.push({ x: Math.min(s.x1 - 4, at + 13), y: s.eave + 3, dir: 1, job: 'nail' });
+  if (again) crowd(spots, s, room, null, 'plank');
   return spots;
 }
 
