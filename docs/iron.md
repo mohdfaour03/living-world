@@ -84,13 +84,14 @@ Planned: worlds of 40 years with five towns of about 150 people, `new` against `
 **Not blind.** Small worlds had been seen: about a dozen of half a year to three years with two to four towns, and 40 of 24 days with three towns of 80. What they showed is
 noted where it bears on a number. How much ore there is was set by counting islands, before looking at any town. Nothing else was changed to move a result.
 
-1. **How much is used.** 0.4 to 1.2 kilos of new iron a head and year. For England the sources give 0.2 to 0.6, and say it may be two or three times that. Two small worlds: 0.7 and 1.2, above
+1. **How much is used.** 0.4 to 1.2 kilos of new iron a head and year. For England the sources give 0.2 to 0.6, and say it may be two or three times that. Three small worlds: 0.8, 0.9 and 1.0, above
    what I had reckoned by hand (0.45 to 0.57).
-2. **Few smiths.** One full year of a smith's work for every 150 to 400 people. One to about 250 is what villages had. Small worlds: about 210.
+2. **Few smiths.** One full year of a smith's work for every 150 to 400 people. One to about 250 is what villages had. Small worlds: 200, 206 and 215.
 3. **Ore makes the difference.** Towns with ore within 5 kilometres smelt in 60 to 100% of years, those with 10 to 16 in fewer than 60%. Of the towns that smelted in the first three years
    50 to 95% still do at the end. The rest have lost the people who knew how, and it does not come back by itself.
-4. **Iron is dearer without ore.** A kilo costs 1.1 to 2 times as much where nobody smelts. Small worlds: 1.0 to 2.3.
-5. **Some of it travels.** 5 to 30% of all iron is carried by a merchant from one town to another. Small worlds: 14 to 21%. The range is mine.
+4. **Iron is dearer without ore.** A kilo costs 1.1 to 2 times as much where nobody smelts. Small worlds: 1.4 and 2.0 over two years, and 3.0 over one, which is outside the range. Goods are dear in the first year, and
+   whoever buys iron pays for it in goods.
+5. **Some of it travels.** 5 to 30% of all iron is carried by a merchant from one town to another. Small worlds: 14, 16 and 19%. The range is mine.
 6. **Small places have no smith.** Towns under 30 people have one on fewer than 20% of days, towns over 60 on more than 95%. Tools for their hands: the small ones at most 15 points below the big ones. If it is
    more, the smith's rounds do not do what they are there for. (Corrected before the run: it said 45 and 80, and that was wrong. On the first day none of 16 villages of about 25 had a smith, 15 of 24 of 30 to 45 had one, and all of
    24 above 50. A village of 40 with its own smith is more than the sources would give, one to 150 or more, but here he makes other goods as well.)
