@@ -19,7 +19,7 @@ import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { together } from './hands.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 import { recall, stepWays, tread } from './ways.ts';
-import { pack, tyres, unload } from './iron.ts';
+import { nailsIn, pack, rust, unload } from './iron.ts';
 import { afloat, back, castOff, dailyBoats, embark, fare, moor, passage, sail, venture, waterway, type Venture } from './boats.ts';
 
 export interface Party {
@@ -477,7 +477,7 @@ export class Realm {
     else sim.log(merchant, ship ? 'sailed' : TOOLS.carts && !cart ? 'on_foot' : 'caravan', { s: this.towns[best.j].townName });
     this.totals.caravans++;
     const cargo = { food: best.kind === 'food' ? q : 0, goods: best.kind === 'goods' ? q : 0, ...this.packIron(i, best.j, merchant, !!(ship || cart), ship ? 0 : q / load[best.kind]) };
-    if (cart && !ship) tyres(cart, roadWear(days));
+    if (cart && !ship) rust(cart, roadWear(days), 'cart');
     if (ship) {
       for (const p of ship.by.crew) sim.log(p, 'crewed', { o: merchant.id, s: this.towns[best.j].townName });
       this.send({ kind: 'caravan', from: i, to: best.j, group: [], ...cargo, coin: 0, ...sail(this, i, ship.by) }, ship.by.way.days);
@@ -896,7 +896,7 @@ export class Realm {
       if (!WORKS.land) continue;
       // They take their share of what was carried, choose a plot and camp on it while they build.
       const head = g.reduce((a, b) => (sim.age(b) >= 18 && (sim.age(a) < 18 || b.money > a.money) ? b : a));
-      const nails = Math.min(kit, KINDS[0].goods);
+      const nails = Math.min(kit, KINDS[0].goods - nailsIn(0).less);
       if (ownHouse(sim, head, g, true, nails)) kit -= nails;
       const share = (p.food * g.length) / p.group.length;
       const h = sim.home(head);

@@ -51,7 +51,7 @@ const goodsIn = (to: number) => KINDS[to].goods - nailsIn(to).less;
 const bulk = (b: Building) => (b.type === 'house' ? 1 : (b.w * b.h) / 6);
 const MARGIN = 1.25; // what a master asks above the wages, for tools, carting and risk (a guess)
 const CREW = 3;
-const PEGGED = 2.6; // days to do without one good's worth of nails and hinges. At a bench one takes 1.3 days (counted, 9 towns in 4 years); out here twice that (a guess)
+export const PEGGED = 2.6; // days to do without one good's worth of nails and hinges. At a bench one takes 1.3 days (counted, 9 towns in 4 years); out here twice that (a guess)
 /** Repairs came in two sizes: a few shillings on a £3 house for a worn roof, and two thirds of its price or more for one left to itself (Dyer 1986). */
 const bill = (wear: number) => wear * (0.3 + 0.5 * wear);
 /**

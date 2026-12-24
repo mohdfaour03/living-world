@@ -11,12 +11,12 @@ import type { Simulation } from './sim.ts';
 import { TOOLS, maker, wage, type Order } from './tools.ts';
 import type { Building, Person } from './types.ts';
 import { WOODS, whittle } from './woods.ts';
-import { WORKS, pay, purse } from './works.ts';
+import { PEGGED, WORKS, pay, purse } from './works.ts';
 
 // Switches. smiths: tools, carts and boats take iron, and a smith; without it nothing else here happens, but for kinds: axes, ploughs and bench tools
 // are counted apart. ore: some of the iron is dug and smelted here. nails: buildings take iron too. trade: merchants carry it.
 export const IRON = { smiths: true, kinds: true, ore: true, nails: true, trade: true };
-export const smithing = () => IRON.smiths && TOOLS.tools, kinds = () => IRON.kinds && TOOLS.tools;
+export const smithing = () => IRON.smiths && TOOLS.tools;
 const nailing = () => IRON.nails && smithing() && WORKS.build;
 
 const YEAR = 48, MARGIN = 1.25; // a workshop asks the same for its hours here as in tools.ts
@@ -53,66 +53,9 @@ const FORGE = { days: 4, goods: 10 };
 const PAYS = 10; // years in which it has to earn that back, as with a bridge (ways.ts)
 const ROUND = 3; // sets a smith makes on one round through the villages, so that each pays a third of the way (GUESS)
 const NAILING = 0.02; // days for a kilo of nails: 500 of them in a real day (GUESS)
-const PEGS = 2.6; // days to do without a good's worth of them, as in works.ts
-/** A hardwood ard does 0.6 of the work on light soil and 0.25 on heavy (GUESSES of the researcher, after Crossley 1981): a cover of 0.3 in tools.ts. */
-export const WOOD = 0.3;
 
-// ------------------------------------------------------------------ axes, ploughs and the bench
-export type Tool = 'axe' | 'plough' | 'saw';
-/** What each is worth of a set: axe and auger 8d in 1457, a day and a half of a craftsman; the whole ten (Dyer; tools.ts). `plough` is all that works the land, `saw` all else at a bench. */
-const WORTH = { axe: 0.15, plough: 0.85, saw: 0.85 };
-/** Days of steady use. What works the land costs a set a year, as at Cuxham; three years for the others are the GUESS in tools.ts. */
-const LIFE = { axe: 120, plough: 34, saw: 120 };
-const main = (b: Building): Tool => (b.type === 'farm' ? 'plough' : 'saw');
-const total = (b: Building) => (b.tools = (b.kit!.axe * WORTH.axe) + (b.kit!.plough + b.kit!.saw) * WORTH.saw);
-/** How many hands each kind here is enough for. A number of sets that came some other way, in settlers' packs or an old save, is so many of each. */
-export function kit(b: Building) {
-  const n = b.tools ?? 0, k = b.kit;
-  if (!k || Math.abs(k.axe * WORTH.axe + (k.plough + k.saw) * WORTH.saw - n) > 1e-6) b.kit = { axe: n, plough: 0, saw: 0, [main(b)]: n };
-  return b.kit!;
-}
-/** What this person has in hand at work: an axe on a building site, else what the place is for. */
-export function using(sim: Simulation, p: Person, job: Building): Tool {
-  const w = sim.world.buildings[p.act.dest]?.work;
-  return w?.go && w.crew.includes(p.id) ? 'axe' : main(job);
-}
-export function rub(b: Building, k: Tool, days: number, hard: number) {
-  const K = kit(b), n = Math.min(K[k], days / (LIFE[k] * TOOLS.life * hard));
-  K[k] -= n;
-  total(b);
-  rust(b, n * WORTH[k] * IN.tools);
-}
-/** So much iron is worn out here. What has not rubbed off is good for the smith. */
-export const rust = (b: Building, kg: number) => { if (smithing()) b.old = (b.old ?? 0) + kg * (1 - LOST); };
-/** A cart's wheels, for so much of its life. */
-export const tyres = (b: Building, life: number) => rust(b, life * IN.cart);
-/** Sets that are missing for so many hands. */
-export const lack = (b: Building, hands: number) => { const K = kit(b); return WORTH.axe * Math.max(0, hands - K.axe) + WORTH.saw * Math.max(0, hands - K[main(b)]); };
-/** One set's worth of work comes to `b`, in whatever is shortest at the place it was made for. */
-export function fill(b: Building, n: number, like = b) {
-  const up = like.employees.length + 1, all = lack(like, up), a = all ? (WORTH.axe * Math.max(0, up - kit(like).axe)) / all : WORTH.axe, K = kit(b);
-  K.axe += (n * a) / WORTH.axe;
-  K[main(like)] += (n * (1 - a)) / WORTH.saw;
-  total(b);
-}
-/** What they can carve for themselves without a smith: enough to scratch the ground or shave a board, but no axe, and three of them are no plough. */
-export function carve(b: Building) {
-  const K = kit(b), k = main(b);
-  K[k] = Math.max(K[k], Math.min(K[k] + WOOD, WOOD * b.employees.length));
-  total(b);
-}
-export const bare = (b: Building) => kit(b)[main(b)] <= WOOD * (b.employees.length - 1);
-/** What `s` could let `b` have of the kinds it is short of, in sets; and handing over `n` of it. */
-function each(s: Building, b: Building, f: (k: Tool, q: number) => void) {
-  for (const k of ['axe', main(b)] as Tool[]) f(k, Math.min(Math.max(0, kit(s)[k] - (s.closed || (k !== 'axe' && k !== main(s)) ? 0 : s.employees.length + 1)), Math.max(0, b.employees.length + 1 - kit(b)[k])));
-}
-export function over(s: Building, b: Building) { let n = 0; each(s, b, (k, q) => { n += q * WORTH[k]; }); return n; }
-export function pass(s: Building, b: Building, n: number) {
-  const part = n / over(s, b), had = b.tools ?? 0;
-  b.keen = ((b.keen ?? 0) * had + (s.keen ?? 0) * n) / (had + n);
-  each(s, b, (k, q) => { kit(s)[k] -= q * part; kit(b)[k] += q * part; });
-  total(s); total(b);
-}
+/** So many sets, or so much of a cart's life, are worn out here. The iron that has not rubbed off is good for the smith. */
+export const rust = (b: Building, n: number, of: 'tools' | 'cart' = 'tools') => { if (smithing()) b.old = (b.old ?? 0) + n * IN[of] * (1 - LOST); };
 
 // ------------------------------------------------------------------ ore
 /**
@@ -273,7 +216,7 @@ export function nails(sim: Simulation, b: Building, part: number) {
     else s.iron = (s.iron ?? 0) + w.iron * (1 - SCALE), w.nails = undefined;
   }
   if (!w.iron || w.left > 0.3 * w.all) return;
-  const more = (w.iron / GOOD) * PEGS;
+  const more = (w.iron / GOOD) * PEGGED;
   w.left += more; w.all += more; w.iron = 0;
 }
 

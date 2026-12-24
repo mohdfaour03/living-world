@@ -10,7 +10,7 @@ import { bits, knowHow } from './arts.ts';
 import { hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
 import { BOATS } from './boats.ts';
-import { bar, bare, barter, carve, dailyIron, fill, ironIn, ironPrice, kinds, kit, lack, oldForge, over, pass, rub, smithFor, smithing, using, wrought, type Tool } from './iron.ts';
+import { IRON, bar, barter, dailyIron, ironIn, ironPrice, oldForge, rust, smithFor, smithing, wrought } from './iron.ts';
 import { whittle } from './woods.ts';
 
 /** Switches, as in works.ts. With both off the world is the one it was before this file. `life` stretches how long things last. */
@@ -94,6 +94,66 @@ const costOf = { cart: cartPrice, boat: boatPrice };
 /** A cart on bare wheels, or a boat held by wooden nails, lasts so much of the time (GUESS). */
 const BARE_WHEELS = 0.6;
 
+// ------------------------------------------------------------------ axes, ploughs and the bench
+// Who fells and builds needs an axe, who works the land a plough, and one is no use for the other. Building.tools stays what the rest of the world
+// reads: how many whole sets all of it comes to.
+const kinds = () => IRON.kinds && TOOLS.tools;
+type Tool = 'axe' | 'plough' | 'saw';
+/** What each is worth of a set: axe and auger 8d in 1457, a day and a half of a craftsman; the whole ten (Dyer; SET above). `plough` is all that works the land, `saw` all else at a bench. */
+const WORTH = { axe: 0.15, plough: 0.85, saw: 0.85 };
+/** Days of steady use. What works the land costs a set a year, as at Cuxham; three years for the others are the GUESS in LASTS. */
+const LIFE = { axe: 120, plough: 34, saw: 120 };
+/** A hardwood ard does 0.6 of the work on light soil and 0.25 on heavy (GUESSES of the researcher, after Crossley 1981): a cover of 0.3 in `grip`. */
+const WOOD = 0.3;
+const main = (b: Building): Tool => (b.type === 'farm' ? 'plough' : 'saw');
+const value = (k: Record<Tool, number>) => k.axe * WORTH.axe + (k.plough + k.saw) * WORTH.saw;
+const total = (b: Building) => { b.tools = value(b.kit!); };
+/** How many hands each kind here is enough for. A number of sets that came some other way, in settlers' packs or an old save, is so many of each. */
+export function kit(b: Building) {
+  const n = b.tools ?? 0, k = b.kit;
+  if (!k || Math.abs(value(k) - n) > 1e-6) b.kit = { axe: n, plough: 0, saw: 0, [main(b)]: n };
+  return b.kit!;
+}
+/** What this person has in hand at work: an axe on a building site, else what the place is for. */
+function using(sim: Simulation, p: Person, job: Building): Tool {
+  const w = sim.world.buildings[p.act.dest]?.work;
+  return w?.go && w.crew.includes(p.id) ? 'axe' : main(job);
+}
+function rub(b: Building, k: Tool, days: number, hard: number) {
+  const K = kit(b), n = Math.min(K[k], days / (LIFE[k] * TOOLS.life * hard));
+  K[k] -= n;
+  total(b);
+  rust(b, n * WORTH[k]);
+}
+/** Sets that are missing for so many hands. */
+const lack = (b: Building, hands: number) => { const K = kit(b); return WORTH.axe * Math.max(0, hands - K.axe) + WORTH.saw * Math.max(0, hands - K[main(b)]); };
+/** One set's worth of work comes to `b`, in whatever is shortest at the place it was made for. */
+function fill(b: Building, n: number, like = b) {
+  const up = like.employees.length + 1, all = lack(like, up), a = all ? (WORTH.axe * Math.max(0, up - kit(like).axe)) / all : WORTH.axe, K = kit(b);
+  K.axe += (n * a) / WORTH.axe;
+  K[main(like)] += (n * (1 - a)) / WORTH.saw;
+  total(b);
+}
+/** What they can carve for themselves without a smith: enough to scratch the ground or shave a board, but no axe, and three of them are no plough. */
+function carve(b: Building) {
+  const K = kit(b), k = main(b), had = K[k];
+  K[k] = Math.max(had, Math.min(had + WOOD, WOOD * b.employees.length));
+  total(b);
+  rust(b, (had - K[k]) * WORTH[k]); // worn out it leaves nothing for the smith, so that is taken off beforehand
+}
+const bare = (b: Building) => kit(b)[main(b)] <= WOOD * (b.employees.length - 1);
+/** What `s` could let `b` have of the kinds it is short of, in sets; and handing over `n` of it. */
+function each(s: Building, b: Building, f: (k: Tool, q: number) => void) {
+  for (const k of ['axe', main(b)] as Tool[]) f(k, Math.min(Math.max(0, kit(s)[k] - (s.closed || (k !== 'axe' && k !== main(s)) ? 0 : s.employees.length + 1)), Math.max(0, b.employees.length + 1 - kit(b)[k])));
+}
+function over(s: Building, b: Building) { let n = 0; each(s, b, (k, q) => { n += q * WORTH[k]; }); return n; }
+function pass(s: Building, b: Building, n: number) {
+  const part = n / over(s, b), had = b.tools ?? 0;
+  b.keen = ((b.keen ?? 0) * had + (s.keen ?? 0) * n) / (had + n);
+  each(s, b, (k, q) => { kit(s)[k] -= q * part; kit(b)[k] += q * part; });
+  total(s); total(b);
+}
+
 // ------------------------------------------------------------------ at work
 /** How far the tools at this workplace go round, 0 to 1. Called for each tick somebody works, and wears them by as much. */
 export function takeUp(sim: Simulation, p: Person, job: Building): number {
@@ -111,7 +171,7 @@ function wearOut(b: Building, days: number, k?: Tool) {
 }
 /**
  * Whoever builds for themselves works with the tools from their job, or with a set that is lying spare somewhere in town, and with
- * bare hands if there is none. Which it is, 0 to 1. That neighbours lend for nothing is a guess. What they need of a set is the axe (iron.ts).
+ * bare hands if there is none. Which it is, 0 to 1. That neighbours lend for nothing is a guess. What they need of a set is the axe.
  */
 export function borrow(sim: Simulation, p: Person, days: number): number {
   if (!TOOLS.tools) return 1;
