@@ -168,6 +168,7 @@ export interface Action {
   due?: number; // what they are paid for it, if it is for others
   cart?: boolean; // they have a cart with them
   // grinding (mills.ts): `bring` is the grain they have to grind or took along, `due` how much of it the mill has done, `load` the flour they take home, all in meals
+  sacks?: [number, number][]; // and whose it is: homes, and how much of each
 }
 
 /** Compact event record. Turned into prose only when someone looks at it. */
@@ -390,7 +391,6 @@ export interface Person {
   journal: Entry[]; // everything recent
   life: Entry[]; // milestones, kept forever
   turn?: Turn; // what they have said they will do today on a house
-  sacks?: [number, number][]; // whose grain is in the bag on the way to the mill and back: homes and meals (mills.ts)
 }
 
 export interface Params {

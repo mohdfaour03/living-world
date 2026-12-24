@@ -67,14 +67,14 @@ export function bread(p: Person, home: Building, part: number): boolean {
 /** Whoever comes home puts what is in the bag into the pantry, and gives the neighbours what is theirs. */
 export function unload(sim: Simulation, p: Person, home: Building) {
   if (!milled() || !p.pack) return;
-  const own = p.sacks ?? [[home.id, p.pack]], all = own.reduce((a, x) => a + x[1], 0), ground = p.act.kind === 'grind' ? Math.min(p.pack, p.act.load ?? 0) : 0;
+  const theirs = p.act.kind === 'grind' ? p.act.sacks : undefined, own = theirs ?? [[home.id, p.pack]], all = own.reduce((a, x) => a + x[1], 0), ground = p.act.kind === 'grind' ? Math.min(p.pack, p.act.load ?? 0) : 0;
   for (const [id, q] of own) {
     const b = sim.world.buildings[id], h = b.residents.length ? b : home; // they have moved away, or died
     h.food += (p.pack * q) / all;
     h.flour = (h.flour ?? 0) + (ground * q) / all / BREAD;
-    if (p.sacks) b.atMill = Math.max(0, (b.atMill ?? 0) - q);
+    if (theirs) b.atMill = Math.max(0, (b.atMill ?? 0) - q);
   }
-  p.pack = 0; p.sacks = undefined;
+  p.pack = 0;
 }
 export interface Grist { at: Building; q: number; urge: number; sacks?: [number, number][] }
 /** Grain in this pantry that somebody could take to the mill now: what is not yet ground, less a meal each for whoever has no bread meanwhile, and no more than they eat before it goes off. */
@@ -108,8 +108,7 @@ export function milling(sim: Simulation, p: Person, age: number, hour: number, h
 }
 /** They pick up the grain, or sit down to the quern. mind.ts sends them on their way. */
 export function shoulder(sim: Simulation, p: Person, g: Grist) {
-  p.act = { kind: 'grind', dest: g.at.id, arrived: false, start: sim.tick, until: Infinity, dur: 1, with: -1, bring: g.q, due: 0 };
-  p.sacks = g.sacks;
+  p.act = { kind: 'grind', dest: g.at.id, arrived: false, start: sim.tick, until: Infinity, dur: 1, with: -1, bring: g.q, due: 0, cart: false, sacks: g.sacks }; // laid out as in woods.ts: many different forms make every look at an action slow
   for (const [id, q] of g.sacks ?? []) { const h = sim.world.buildings[id]; h.food -= q; h.atMill = (h.atMill ?? 0) + q; p.pack += q; }
 }
 /** Ten minutes of it. True when there is nothing left to wait for at the mill, and they should be going home. */
@@ -150,14 +149,13 @@ export function dailyMills(sim: Simulation) {
   if (!MILLS.grind) return;
   const B = sim.world.buildings, homes = B.filter((h) => h.type === 'house' && h.residents.length), first = !homes.some((h) => h.flour !== undefined);
   for (const h of homes) {
-    if (h.atMill) h.atMill = 0; // whoever took it has not come home
     // on the first day every home has some by it; a new one starts with none
     h.flour = Math.min(h.flour ?? (first ? 2 * hash2(h.id + 1, 47) : 0), h.food / BREAD);
+    h.atMill = 0; // whoever took it has not come home, and it is lost to them
     const over = (h.flour * BREAD - KEEPS * h.residents.length * MEALS) / KEEPS; // more than they will have eaten by the time it goes off
     if (MILLS.stale && over > 0) { h.food -= over; h.flour -= over / BREAD; }
   }
   if (!milled()) return;
-  for (const p of sim.living) if (p.sacks && p.act.kind !== 'grind') p.sacks = undefined; // something came between: what is in the bag is theirs now
   for (const b of B) if (b.craft === 'mill' && !b.closed && !b.gone) { if (!b.ruin) keep(sim, b); else if (b.employees.length) sim.closeDown(b); }
   if (sim.day % 12 === 7) invest(sim);
 }

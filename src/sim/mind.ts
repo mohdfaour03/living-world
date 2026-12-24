@@ -465,7 +465,8 @@ function during(sim: Simulation, p: Person) {
       if (grist(sim, p, b)) { // home with it, ground or not; whoever has lost their home meanwhile keeps the bag
         const back = sim.home(p);
         if (!back) { a.until = sim.tick; return; }
-        p.act = { ...a, bring: 0, load: a.load ?? 0, until: Infinity };
+        a.bring = 0;
+        a.load ??= 0;
         return begin(sim, p, 'grind', back, 1);
       }
       maybeInteract(sim, p, b, b.id === p.homeId ? 0.015 : 0.05); // people wait there in company
@@ -548,6 +549,9 @@ function finish(sim: Simulation, p: Person) {
   switch (a.kind) {
     case 'sleep':
       sim.log(p, 'wake');
+      break;
+    case 'grind': // what went with it is done with
+      p.act = { kind: 'home', dest: a.dest, arrived: true, start: a.start, until: a.until, dur: 1, with: -1 };
       break;
     case 'work':
       if (b.type === 'market') shopAt(sim, p, b); // shop staff fill their own baskets at closing

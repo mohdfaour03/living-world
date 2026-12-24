@@ -266,8 +266,8 @@ test('a town goes on with its grinding after it is saved, people at the mill inc
   mill(T);
   for (const h of homes(T)) h.food += 20;
   T.world.byType.market[0].priceFood = 1; T.usualBread = 1;
-  for (let i = 0; i < 3000 && !T.living.some((p) => p.act.kind === 'grind' && p.sacks); i++) a.step();
-  assert.ok(T.living.some((p) => p.act.kind === 'grind' && p.sacks), 'somebody is on the way to it');
+  for (let i = 0; i < 3000 && !T.living.some((p) => p.act.kind === 'grind' && p.act.sacks); i++) a.step();
+  assert.ok(T.living.some((p) => p.act.kind === 'grind' && p.act.sacks), 'somebody is on the way to it');
   const b = loadRealm(saveRealm(a));
   days(a, 12);
   days(b, 12);
