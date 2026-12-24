@@ -1,7 +1,7 @@
 import type { Simulation } from './sim.ts';
 import { TILE_COST } from './world.ts';
 import { DAYS_PER_YEAR, TICKS_PER_DAY, type ActKind, type BType, type Building, type Person } from './types.ts';
-import { CARE, feed, lacking, portion } from './care.ts';
+import { CARE, feed, lacking, payFor, portion, purse } from './care.ts';
 import { clamp, hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
 import { maybeInteract } from './social.ts';
@@ -343,10 +343,10 @@ function shopAt(sim: Simulation, p: Person, b: Building) {
   const home = sim.home(p);
   const { food: have, size } = larder(sim, p, home);
   const price = b.priceFood;
-  const q = Math.max(0, Math.min(Math.ceil(size * 5 - have), Math.floor(b.stockFood), Math.floor((p.money * 0.8) / price)));
+  const q = Math.max(0, Math.min(Math.ceil(size * 5 - have), Math.floor(b.stockFood), Math.floor((purse(sim, p, home) * 0.8) / price)));
   if (q > 0) {
     const cost = q * price;
-    p.money -= cost;
+    payFor(sim, p, home, cost);
     b.cash += cost * 0.25;
     sim.farmFund += cost * 0.65;
     sim.treasury += cost * SALES_TAX;
@@ -682,6 +682,7 @@ export function decide(sim: Simulation, p: Person) {
   const tavernOpen = !!tavern && hour >= 15;
   const kitchenOpen = !!tavern && hour >= 6; // meals are served all day, the evening crowd comes later
   const pantry = home ? 0 : bagOf(sim, p).pack;
+  const coins = () => (market && p.money < market.priceFood * 4 ? purse(sim, p, home) : p.money); // for bread to take home
   // the nerve for it comes in the teens and leaves as judgement catches up with appetite (Steinberg 2008)
   const nerve = !sim.links.given ? 0 : age < 25 ? 0.3 * clamp((age - 11) / 5, 0, 1) * clamp((27 - age) / 8, 0, 1) : -clamp((age - 30) * 0.008, 0, 0.3);
   const dark = ((1 - p.t.agree) * 0.6 + (1 - p.t.consc) * 0.4 + (holds(p, 'unfair') ? 0.2 : 0) + p.h[4] * 0.2 + p.v[FORCE] * 0.08 + nerve) * sim.params.aggression * p.mods.aggression;
@@ -692,8 +693,8 @@ export function decide(sim: Simulation, p: Person) {
     else if (kitchenOpen && age >= 12 && tavern!.stockFood >= 1 && p.money >= tavern!.priceFood) {
       eatOut = true;
       consider('eat', urge);
-    } else if (marketOpen && age >= 12 && market!.stockFood >= 1 && p.money >= market!.priceFood) consider('shop', urge);
-    else if (p.hunger < 0.45 && (p.money < (market ? market.priceFood * 2 : 3) || (p.hunger < 0.15 && !night))) {
+    } else if (marketOpen && age >= 12 && market!.stockFood >= 1 && coins() >= market!.priceFood) consider('shop', urge);
+    else if (p.hunger < 0.45 && ((CARE.purse && age < 12) || coins() < (market ? market.priceFood * 2 : 3) || (p.hunger < 0.15 && !night))) {
       // no food and no way to buy any: the kind-hearted beg, the hard-hearted steal.
       // Someone with coins and a closed market just waits for morning instead.
       // first resort is credit, if the lenders will still have them
@@ -706,7 +707,7 @@ export function decide(sim: Simulation, p: Person) {
   // People stock up when they have the price of a few loaves. An empty pantry is reason enough with the price of one, hungry or not:
   // it is parents who go short so that children eat (McIntyre et al. 2003), and the smallest cannot go to the shop themselves.
   const { food, size } = larder(sim, p, home);
-  if (age >= 14 && marketOpen && (home || size > 1) && market!.stockFood >= 2 && food < size * 2 && (p.money >= market!.priceFood * 3 || (food < 1 && p.money * 0.8 >= market!.priceFood))) {
+  if (age >= 14 && marketOpen && (home || size > 1) && market!.stockFood >= 2 && food < size * 2 && (coins() >= market!.priceFood * 3 || (food < 1 && coins() * 0.8 >= market!.priceFood))) {
     consider('shop', 0.75 + (food < 1 ? 0.35 : 0));
   } else if (age >= 16 && marketOpen && market!.stockGoods >= 1 && p.comfort < 0.4 && p.money > market!.priceGoods + 30) {
     consider('shop', 0.5);

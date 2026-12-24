@@ -7,8 +7,9 @@ import { hash2 } from './rng.ts';
 /**
  * Switches and strengths, so that each part can be left out, halved or doubled when measuring. table: a household shares what there
  * is to eat. Before, whoever came first took a whole meal or none, and small children starved beside parents who had just eaten.
+ * purse: what a child was given or left buys bread for the house. Before, nobody could spend it until the child was twelve.
  */
-export const CARE = { milk: true, birth: true, table: true, hand: 1, shared: 0.5, risk: 1 };
+export const CARE = { milk: true, birth: true, table: true, purse: true, hand: 1, shared: 0.5, risk: 1 };
 
 const HALF_YEAR = 24, LAST = 96; // days; a year has 48
 /** When a woman's child is weaned, in days: between fifteen months and two years. */
@@ -84,6 +85,18 @@ export function lacking(sim: Simulation, home: Building): number {
     if (age < 12 && q.alive && q.hunger < 0.6) need += age < 5 ? small(sim, q, age) : 1;
   }
   return Math.max(0, need);
+}
+
+/** The coins somebody can take to the market: their own, and those of the children at home. Fourteen was the age at which a guardian had to hand over what was a child's (from memory). */
+const wards = (sim: Simulation, p: Person, home: Building | null) => (CARE.purse && home && sim.age(p) >= 14 ? home.residents.map((id) => sim.people[id]).filter((q) => q !== p && q.alive && !q.away && q.money > 0 && sim.age(q) < 14) : []);
+export const purse = (sim: Simulation, p: Person, home: Building | null) => wards(sim, p, home).reduce((s, q) => s + q.money, p.money);
+/** Their own go first. */
+export function payFor(sim: Simulation, p: Person, home: Building | null, cost: number) {
+  for (const q of cost > p.money ? [p, ...wards(sim, p, home)] : [p]) {
+    const part = Math.min(q.money, cost);
+    q.money -= part;
+    cost -= part;
+  }
 }
 
 /** Someone old enough to put food in a small child's hand: grown-ups, and brothers and sisters from about eight. */

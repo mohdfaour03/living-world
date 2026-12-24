@@ -148,4 +148,20 @@ The same five expectations stood for the second try, on the same worlds.
 Deaths of small children still follow the price of bread more than three times as closely as they did in Sweden.
 
 **The next suspect was cleared.** Expectation 3 blamed whoever is first at the market. In four worlds of twelve years that is not it: when the shelves were bare, all cupboards together
-held a tenth of a day's food per head beyond that day. The town was out of food. Two thirds of those starving did so while there was bread on sale. Why is not known yet.
+held a tenth of a day's food per head beyond that day. The town was out of food. Two thirds of those starving did so while there was bread on sale. The next section says why.
+
+## A child's coins (added last)
+**The fault.** In two worlds of ten years everybody who starved at noon was sorted by what kept them from eating. About half had eaten that day and were getting better. Of the others,
+the largest group (35% and 47%) had healthy grown-ups at home without a coin, while a child of five to thirteen held enough for several loaves. Children beg and are given
+coins, and orphans inherit. But nobody under twelve can buy bread here, and nothing let the parents have the money. A child with a few coins even stopped begging.
+
+**The rule** (`purse`). Who goes to market can also spend what the children under fourteen in the house have, once their own coins are gone. A hungry child under twelve begs whether it has coins or not,
+because it cannot buy anything with them. This is written in by hand: nobody here decides whether to hand over their coins.
+
+### Expectations, written before the run
+160 worlds of 20 years, `scripts/cradle.mjs`, `purse` against `table`. Not blind: twelve worlds of six and eight years were run first. Almost nobody starved any more beside a child with coins,
+but hunger as a whole went **up** in nine of the twelve. In the eight where droughts were counted there were by chance more than three times as many with the rule as without, so these worlds decide nothing.
+1. From five to fifteen, fewer go hungry: by 15% or more.
+2. Small children under five: between -20% and 0.
+3. Grown-ups: between -5 and +5%. **If their hunger rises by more, something is wrong with the rule and it stays off until the reason is known.**
+4. Deaths in all: between -3 and +1%.

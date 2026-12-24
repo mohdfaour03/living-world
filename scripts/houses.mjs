@@ -21,10 +21,10 @@ const VARIANTS = {
   dayshalf: 'building takes half the work', daysdouble: 'and twice the work',
 };
 const HANDS = ['seen', 'stay', 'help', 'spare', 'stalls'];
-const OFF = { nohome: ['HOME'], noshops: ['WORKS.shops'], notools: ['TOOLS'], noneed: ['WORKS.need', 'WORKS.lanes', 'WORKS.land'], notable: ['CARE.table'],
+const OFF = { nohome: ['HOME'], noshops: ['WORKS.shops'], notools: ['TOOLS'], noneed: ['WORKS.need', 'WORKS.lanes', 'WORKS.land'], notable: ['CARE.table'], nopurse: ['CARE.purse'],
   nowood: ['WOODS'], noways: ['WAYS'], noboats: ['BOATS'], nohands: HANDS.map((k) => 'WORKS.' + k), plain: ['WOODS', 'WAYS', 'BOATS', ...HANDS.map((k) => 'WORKS.' + k)] };
 const set = ({ RULES, without }, v) => { // the switches of all the rules, see src/sim/rules.ts
-  if (v === 'old' || v === 'alone') { const keep = { ...RULES.CARE }; without(); Object.assign(RULES.CARE, keep, v === 'old' && { table: false }); }
+  if (v === 'old' || v === 'alone') { const keep = { ...RULES.CARE }; without(); Object.assign(RULES.CARE, keep, v === 'old' && { table: false, purse: false }); }
   if (v === 'alone') RULES.WORKS.build = RULES.WORKS.wear = true;
   for (const n of OFF[v] ?? []) { const [r, k] = n.split('.'); if (k) RULES[r][k] = false; else without(r); }
   if (v.startsWith('life')) RULES.WORKS.life = RULES.TOOLS.life = v === 'lifehalf' ? 0.5 : 2;

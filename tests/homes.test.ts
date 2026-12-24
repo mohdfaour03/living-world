@@ -10,7 +10,7 @@ import { HOME, HOME_PAR, crowded, draught, firstIll, shelter } from '../src/sim/
 import { WORKS } from '../src/sim/works.ts';
 import { TOOLS } from '../src/sim/tools.ts';
 import { remember, without } from '../src/sim/rules.ts';
-import { CARE, feed, lacking, portion } from '../src/sim/care.ts';
+import { CARE, feed, lacking, portion, purse } from '../src/sim/care.ts';
 
 const DAY = 144, YEAR = 48, back = remember();
 afterEach(back);
@@ -167,4 +167,26 @@ test('with little in the house the small child is fed too', () => {
   };
   assert.equal(eaten(false), 0);
   assert.ok(eaten(true) > 0.02);
+});
+
+test('what a child was given buys bread for the house, and no coin is lost on the way', () => {
+  const day = (on: boolean) => {
+    CARE.purse = on;
+    const R = make('linden'); days(R, 2);
+    while (R.tick % DAY !== 48) R.step();
+    const T = R.towns[0], home = T.world.byType.house.find((h) => h.residents.filter((id) => T.age(T.people[id]) >= 16).length >= 2 && h.residents.length >= 3)!;
+    const P = home.residents.map((id) => T.people[id]), c = P.sort((a, b) => T.age(a) - T.age(b))[0];
+    for (const p of P) { p.money = 0; p.pack = 0; p.jobId = -1; p.hunger = 0.4; }
+    c.birthDay = T.day - 7 * YEAR; c.money = 40; home.food = 0; T.params.welfare = 0;
+    for (const m of T.world.byType.market) m.stockFood = 500;
+    assert.equal(purse(T, P[P.length - 1], home), on ? 40 : 0);
+    let bought = 0;
+    const log = T.log.bind(T);
+    T.log = (p, k, e) => { if (k === 'bought' && P.includes(p)) bought += e!.m!; return log(p, k, e); };
+    for (let i = 0; i < 60; i++) R.step();
+    return { bought, left: c.money };
+  };
+  const now = day(true), before = day(false);
+  assert.ok(now.bought > 0 && now.left < 40, `${now.bought} spent, ${now.left} left`);
+  assert.ok(before.left >= 40, 'the old rule: it stays in the pocket');
 });

@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { CARE } from '../src/sim/care.ts';
 import { Realm } from '../src/sim/realm.ts';
 
-const WAYS = { base: { milk: false, birth: false, table: false }, milk: { birth: false, table: false }, care: { table: false }, table: {}, handhalf: { hand: 0.5, table: false }, handdouble: { hand: 2, table: false }, noshare: { shared: 0, table: false } };
+const WAYS = { base: { milk: false, birth: false, table: false, purse: false }, milk: { birth: false, table: false, purse: false }, care: { table: false, purse: false }, table: { purse: false }, purse: {}, handhalf: { hand: 0.5, table: false, purse: false }, handdouble: { hand: 2, table: false, purse: false }, noshare: { shared: 0, table: false, purse: false } };
 const YEAR = 48, BANDS = ['0 to 6 months', '6 to 24 months', '2 to 5 years'], band = (a) => (a < 0.5 ? 0 : a < 2 ? 1 : 2), [mode, ...rest] = process.argv.slice(2);
 if (mode === 'run') {
   const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '20,5,150').split(',').map(Number);
