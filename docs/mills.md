@@ -99,3 +99,23 @@ The ranges are mine where no source is named.
 If number 8 fails, the first place to look is whether grinding takes hours from the farms.
 
 ## What it showed
+40 worlds of 40 years, three ways, commit e2b625e, with every other rule of that day on (iron and animals too). 258 mills stood in 315 towns, 221 of them by water. In brackets is the 95% range over the worlds; changes are for pairs of worlds begun alike.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | 7 to 12 minutes a head and day at the quern where there is no mill: 5 to 9 real hours a week in a home of five | 8.7 minutes (8.3 to 9.1): 6.3 hours | held |
+| 2 | 70 to 100% of big towns with cheap bread have a mill after ten years; at most a quarter of towns under 80 | 97.6% (94 to 100); 16% (10 to 23) | held |
+| 3 | 20 to 55% of what is eaten at home is ground at the mill | 27% (26 to 29) | held |
+| 4 | Where bread is dear less than a fifth goes to the mill, and fewer than half of those towns ever build one | 4.5%; half of them, with a range from none to all | first part held, second cannot be told |
+| 5 | Time for flour, with the way and the queue, is 5 to 35% less with a mill | -8.9% (-10.9 to -6.9); a quarter of it is the way and the queue | held |
+| 6 | The owner earns 3 to 15% of the cost a year; 20 to 60% of mills stand empty at least once | 3.6% (3.2 to 4.0), reckoned from the toll; 48% (41 to 54) | held, at the bottom |
+| 7 | 2 to 20% of meals at home are pottage, at least twice as many in dear years | 6.7% (6.0 to 7.4); 5.5 times (5.0 to 6.0) | held |
+| 8 | Hunger and deaths against no grinding at all: ranges that include none, upper ends below +20% and +10% | hungry days +11% (-8 to 38); deaths +0.9% (-2.7 to 4.5) | deaths held; hunger cannot be told |
+
+Seven held, none missed, two parts cannot be told.
+
+**In plain words.** People spend about six hours a week at the quern, as the records say. Big towns with cheap bread get a mill within ten years and small ones mostly do not, and nobody told them
+which. A mill saves less time than one would think, a tenth, because the way there and the queue eat a quarter of it, and only about a quarter of the flour is ground there. Owners get little out of it
+and half the mills stand empty at some time. Nobody starves for it. It did not come out as women's work: half the time at the quern is women's, because nothing in this world says who is at home.
+
+In the larger run of the same day (160 worlds of 20 years) grinding went with 4.7% more deaths (1.2 to 8.1), so it is held back with iron and animals until that is understood.
