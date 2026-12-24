@@ -6,6 +6,7 @@ import { Realm, type Party } from '../src/sim/realm.ts';
 import { isPublic, type Simulation } from '../src/sim/sim.ts';
 import type { Building, Person } from '../src/sim/types.ts';
 import type { Order } from '../src/sim/tools.ts';
+import { loadRealm, saveRealm } from '../src/sim/persist.ts';
 import { dailyWorks, groundwork, standing, toil } from '../src/sim/works.ts';
 
 const DAY = 144, YEAR = 48;
@@ -15,8 +16,10 @@ const morning = (R: Realm) => { while (R.tick % DAY !== 1) R.step(); };
 const sum = <T>(a: Iterable<T>, f: (x: T) => number) => { let s = 0; for (const x of a) s += f(x); return s; };
 const here = (T: Simulation) => T.living.filter((p) => p.alive && !p.away);
 /** Rules that are nobody's business but the town's own, which these tests need to call or to listen to. */
-type Inside = Simulation & { wholesale(): void };
-type InsideRealm = Realm & { settle(): void; plant(p: unknown): void; admit(g: Person[], from: number, to: number): void; arrive(p: Party): void };
+interface InsideTown { wholesale(): void; bottle(p: Person): void }
+interface InsideRealm { settle(): void; arrive(p: Party): void; uproot(T: Simulation, g: Person[], where: string): Person[]; admit(g: Person[], from: number, to: number): void }
+const inTown = (T: Simulation) => T as unknown as InsideTown;
+const inRealm = (R: Realm) => R as unknown as InsideRealm;
 
 // ---------------------------------------------------------------- the books
 const coins = (R: Realm) => sum(R.towns, (T) => sum(T.people, (p) => p.money) + sum(T.world.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund) + sum(R.parties, (p) => p.coin + sum(p.group, (q) => q.money));
@@ -38,7 +41,7 @@ function ledger(R: Realm, tools = true) {
   // what one step took in and let out
   let c = 0, m = 0, g = 0, ate = 0, bought = 0, rounding = 0;
   const shut = new Set<Building>(), heard = new Set<Simulation>(), put = new Map<Order, number>(); // the stuff each tool and cart on order called for
-  const inside = R as InsideRealm;
+  const inside = inRealm(R);
   const around = (f: () => void) => { const a = [coins(R), meals(R), wares(R)]; f(); return [coins(R) - a[0], meals(R) - a[1], wares(R) - a[2]]; };
   /** A robber gets up to 140 coins and a fifth of the food, and the rest of the load is never seen again. An older rule, left as it is. */
   const arrive = inside.arrive.bind(R);
@@ -54,7 +57,7 @@ function ledger(R: Realm, tools = true) {
   const listen = () => {
     for (const T of R.towns) if (!heard.has(T)) {
       heard.add(T);
-      const log = T.log.bind(T), note = T.note.bind(T), river = (T as Inside).wholesale.bind(T);
+      const log = T.log.bind(T), note = T.note.bind(T), river = inTown(T).wholesale.bind(T);
       T.log = (p, k, e) => { if (ATE.has(k)) ate++; else if (k === 'goods') bought++; else if (k === 'debt_cleared') rounding += 0.5; return log(p, k, e); };
       T.note = (k, e) => {
         if (k === 'arrival') { // from beyond the island, with their savings and five meals a head in the new cupboard
@@ -66,7 +69,7 @@ function ledger(R: Realm, tools = true) {
         if (k === 'closed') shut.add(T.world.buildings[e!.b!]); // what lay there for tools and carts goes to the others in the trade
         note(k, e);
       };
-      (T as Inside).wholesale = () => {
+      inTown(T).wholesale = () => {
         const out = T.totals.exported, into = T.totals.imported, crumbs = { food: 0, goods: 0 };
         const loads = T.depots, d = around(river);
         for (const x of loads) if (!T.depots.includes(x)) crumbs[x.kind] += x.stock; // the last fifth of a meal is swept out with the straw: an older rule
@@ -211,12 +214,12 @@ function expedition(seed: string) {
   for (const T of R.towns) { T.soil = 0.8; for (const f of T.world.byType.farm) f.stockFood = (12 * T.living.length) / T.world.byType.farm.length; }
   const away = () => R.parties.find((p) => p.kind === 'settlers');
   const before = [coins(R), meals(R), wares(R)];
-  for (let i = 0; i < 300 && !away(); i++) (R as InsideRealm).settle();
+  for (let i = 0; i < 300 && !away(); i++) inRealm(R).settle();
   const p = away();
   assert.ok(p, 'nobody set out');
   [coins(R), meals(R), wares(R)].forEach((x, i) => assert.ok(Math.abs(x - before[i]) < 1e-6, `${(x - before[i]).toFixed(4)} ${['coins', 'meals', 'goods'][i]} from nowhere when the settlers packed`));
   for (const T of R.towns) T.soil = 1;
-  return { R, B, p };
+  return { R, B, p: p! };
 }
 
 test('settlers bring what they carry, nothing waits for them, and a year later their town stands on its own work', () => {
@@ -245,25 +248,42 @@ test('settlers bring what they carry, nothing waits for them, and a year later t
   assert.ok(slept > 0.8, `on a usual night ${(100 * slept).toFixed(0)}% had a roof or a plot of their own`);
 });
 
+/** The same content, whatever order a field was first written in. */
+const inOrder = (v: unknown): unknown => (Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, inOrder(x)])) : v);
+const all = (R: Realm) => JSON.stringify(inOrder(JSON.parse(saveRealm(R))));
+
+test('a world saved with settlers on the road, or at work on their first houses, carries on exactly', () => {
+  const { R } = expedition('rook');
+  R.step();
+  const a = loadRealm(saveRealm(R)); // on the road
+  while (R.towns.length < 3) R.step();
+  days(R, 4);
+  assert.ok(R.towns[2].world.buildings.some((b) => b.work && b.work.left < b.work.all), 'nothing under way');
+  const b = loadRealm(saveRealm(R)); // half built
+  days(R, 8); days(b, 8);
+  while (a.tick < R.tick) a.step();
+  assert.equal(all(a), all(R), 'the one saved on the road went its own way');
+  assert.equal(all(b), all(R), 'the one saved while they built went its own way');
+});
+
 // ---------------------------------------------------------------- faults these tests found, which are not theirs to mend
 test('a family that moves to another town brings its food with it', { todo: 'realm.ts, admit(): the cupboard of the house they take is filled up to three meals a head, and no town has that much less' }, () => {
   const R = make('rook', 2, 80), [A, C] = R.towns;
   days(R, 3); morning(R);
   const g = [A.living.find((p) => p.alive && !p.away && p.partnerId < 0 && !p.owner && A.age(p) > 20 && A.age(p) < 60)!];
-  const inside = R as unknown as { uproot(s: Simulation, g: Person[], w: string): Person[]; admit(g: Person[], from: number, to: number): void };
-  const moved = inside.uproot(A, g, C.townName), had = meals(R) + moved[0].pack;
-  inside.admit(moved, 0, 1);
+  const moved = inRealm(R).uproot(A, g, C.townName), had = meals(R) + moved[0].pack;
+  inRealm(R).admit(moved, 0, 1);
   assert.ok(Math.abs(meals(R) - had) < 1e-6, `${(meals(R) - had).toFixed(2)} meals from nowhere`);
 });
 
 test('what robbers take from a cart is somewhere afterwards', { todo: 'realm.ts, loot() and arrive(): the robber is given up to 140 coins from nowhere and a fifth of the food, and the rest of the load is gone. The same goes for the whole load when it is seized in a war' }, () => {
-  const R = make('rook', 2, 80), inside = R as InsideRealm;
+  const R = make('rook', 2, 80);
   days(R, 3); morning(R);
   const lead = here(R.towns[0]).find((p) => !p.owner && R.towns[0].age(p) > 25)!;
   R.declare(0, 1, 'a test');
   const p = { id: 1, kind: 'caravan', from: 0, to: 1, start: R.tick, end: R.tick, back: false, people: [{ w: 0, id: lead.id }], group: [], food: 100, goods: 10, coin: 0, war: -1 } as Party;
   const was = [meals(R) + 100, wares(R) + 10];
-  inside.arrive(p);
+  inRealm(R).arrive(p);
   assert.ok(Math.abs(meals(R) - was[0]) < 1e-6 && Math.abs(wares(R) - was[1]) < 1e-6, `${(was[0] - meals(R)).toFixed(1)} meals and ${(was[1] - wares(R)).toFixed(1)} goods are nowhere`);
 });
 
@@ -287,7 +307,7 @@ test('what a drinker spends in a town without an inn goes to somebody', { todo: 
   days(R, 1);
   vacate(T, T.world.byType.tavern[0]);
   const p = Object.assign(here(T)[0], { drink: 0.8, drinker: true, money: 200 }), was = coins(R);
-  (T as unknown as { bottle(p: Person): void }).bottle(p);
+  inTown(T).bottle(p);
   assert.ok(Math.abs(coins(R) - was) < 1e-6, `${(was - coins(R)).toFixed(2)} coins drunk, and nobody was paid`);
 });
 
