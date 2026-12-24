@@ -21,7 +21,7 @@ export const SIGHTS: { k: Sight; name: string; how: string }[] = [
 ];
 
 const rising = (b: Building) => b.work?.is === 'new';
-const begun = (b: Building) => !!b.work && (b.work.go || b.work.left < b.work.all);
+export const begun = (b: Building) => !!b.work && (b.work.go || b.work.left < b.work.all);
 const share = (b: Building) => (b.work ? 1 - b.work.left / Math.max(1e-9, b.work.all) : 1);
 const pct = (b: Building) => `${Math.floor(share(b) * 100)}%`;
 
@@ -72,7 +72,7 @@ export function whose(sim: Simulation, b: Building): string {
   if (w.left < 1e-6) return 'done, handed over tomorrow';
   if (shop) return `${esc(shop.name)}, ${idleFor(b)}`;
   if (n) return `its own people, ${idleFor(b)}`;
-  if (rising(b) && !begun(b) && (b.type === 'house' ? b.landlord : b.ownerId) < 0) return 'the town will begin when it can pay';
+  if (rising(b) && !begun(b) && (b.type === 'house' ? b.landlord : b.ownerId) < 0) return 'the town builds one thing at a time, as it can pay'; // works.ts: a fifth more than the price in hand, and nothing else of the town's begun
   return 'waiting for a builder';
 }
 /** Why a site that has been taken on stands still today. */

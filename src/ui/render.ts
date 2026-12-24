@@ -11,7 +11,7 @@ import { cart, cartEnd, type Spot } from './sites.ts';
 import { clothes, feet, kitOf, sprite, type Pose } from './folk.ts';
 import { Pix } from './pix.ts';
 import { POT, flames } from './camp.ts';
-import { handsAt } from './now.ts';
+import { begun, handsAt } from './now.ts';
 
 export type ColorMode = 'look' | 'activity' | 'mood' | 'creed' | 'faith' | 'wealth' | 'health' | 'age' | 'trait';
 
@@ -642,7 +642,7 @@ export class Renderer {
     // --- how far each building site has got: a bar over it, bright while somebody is at it today and grey while it stands still
     if (z >= 8) for (const b of W.buildings) {
       const w = b.work;
-      if (!w || b.gone || (w.is === 'new' && !w.go && w.left >= w.all) || !seen(b.x * S + 24, b.y * S + 24, 60)) continue; // a plot merely pegged out speaks for itself
+      if (!w || b.gone || (w.is === 'new' && !begun(b)) || !seen(b.x * S + 24, b.y * S + 24, 60)) continue; // a plot merely pegged out speaks for itself
       const k = Math.max(1, Math.floor(u)), wide = 18 * k, x = Math.round(ox + (b.x + b.w / 2) * z) - (wide >> 1), y = oy + b.y * z - 7 * k;
       const c = w.go ? '#f0c04f' : '#aeb6c2', rows = w.go ? HAMMER : GLASS;
       g.fillStyle = 'rgba(20,14,10,0.78)';
@@ -728,7 +728,7 @@ export class Renderer {
         if (x < -80 || y < 0 || x > this.cw + 80 || y > this.ch + 10) continue;
         g.lineWidth = 3;
         g.strokeStyle = 'rgba(10,12,16,0.85)';
-        const name = b.ruin && !b.work ? `${b.name}, in ruins` : b.work ? `${b.name}, being ${{ new: 'built', mend: 'mended', again: 'built anew' }[b.work.is]}` : b.name;
+        const name = b.ruin && !b.work ? `${b.name}, in ruins` : b.work ? `${b.name}, ${b.work.is === 'new' && !begun(b) ? 'pegged out' : `being ${{ new: 'built', mend: 'mended', again: 'built anew' }[b.work.is]}`}` : b.name;
         g.strokeText(name, x, y);
         g.fillStyle = '#f2efe6';
         g.fillText(name, x, y);
