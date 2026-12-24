@@ -24,7 +24,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number(params.get(k)) || d));
-if (!params.has('all')) without(...HELD_BACK); // see rules.ts
+if (!params.has('all') && !import.meta.env.VITE_ALL) without(...HELD_BACK); // see rules.ts; VITE_ALL=1 builds a page with everything on, for looking at
 let realm = new Realm({ seed: params.get('seed') ?? 'alder', towns: num('towns', 6, 1, 8), population: num('pop', 170, 60, 400) });
 let sim: Simulation = realm.towns[0]; // the town being looked at
 let view: 'world' | 'town' = 'world';
