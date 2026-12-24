@@ -1,5 +1,6 @@
 import type { Work } from './works.ts';
 import type { Order } from './tools.ts';
+import type { Head } from './lore.ts';
 
 export const TICKS_PER_HOUR = 6; // one tick = 10 simulated minutes
 export const TICKS_PER_DAY = 144;
@@ -413,6 +414,7 @@ export interface Person {
   turn?: Turn; // what they have said they will do today on a house
   blooms?: number; // how often they have helped to smelt iron (iron.ts)
   beasts?: Herd; // the animals they own, which stand where they live (herds.ts)
+  head?: Head; // what they know how to do and what they believe comes of it (lore.ts). Nobody has one while the switches of deeds.ts are off
 }
 
 export interface Params {

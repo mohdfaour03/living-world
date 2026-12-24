@@ -5,6 +5,7 @@ import { holds, remember } from './psyche.ts';
 import { spread, tell } from './polity.ts';
 import { witness } from './creed.ts';
 import { NEWS, OWN, near, talk } from './culture.ts';
+import { LORE, passOn } from './deeds.ts';
 
 /**
  * a brings b together with one of their own friends. Who gets introduced has nothing to do with whether they think alike:
@@ -259,6 +260,8 @@ export function interact(sim: Simulation, a: Person, b: Person, place: Building)
       const n = tell(sim, a, b, Math.max(0.2, rb.aff + 0.5));
       if (n) sim.log(b, 'heard_news', { o: a.id, x: n.who, s: n.c });
     }
+    // and each tells the other one thing they know how to do (deeds.ts); children are told too
+    if (LORE.watch || LORE.choose) passOn(sim, a, b);
     if (code === 'flirt') sim.emit(a, 'love');
     else if (r.next() < 0.5) sim.emit(a, 'chat');
   }
