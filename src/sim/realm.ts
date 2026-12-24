@@ -668,6 +668,7 @@ export class Realm {
     for (const p of g) {
       if (p.partnerId >= 0 && !g.includes(sim.people[p.partnerId])) sim.breakup(p, sim.people[p.partnerId], p.married ? 'divorced' : 'breakup');
       const heir = p.children.map((id) => sim.people[id]).find((c) => c.alive && !g.includes(c) && sim.age(c) >= 18) ?? null;
+      sim.setDown(p);
       const h = sim.home(p);
       if (WORKS.land && h) { // whoever leaves takes their share of what is in the house
         const share = h.food / h.residents.length;

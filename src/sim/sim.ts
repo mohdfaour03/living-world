@@ -31,7 +31,7 @@ import { spare } from './hands.ts';
 import { dailyTools } from './tools.ts';
 import { dailyWoods, oldWoods, unload } from './woods.ts';
 import { MENDED } from './mended.ts';
-import { dailyMills } from './mills.ts';
+import { dailyMills, handBack } from './mills.ts';
 import { bequeath, dailyHerds, handOver, oldHerds } from './herds.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
 import { crowded, firstIll, shelter } from './home.ts';
@@ -470,7 +470,7 @@ export class Simulation {
     const where = house ?? this.world.byType.park[0] ?? this.world.byType.plaza[0];
     p.x = where.doorX;
     p.y = where.doorY;
-    if (p.act.arrived || !MENDED.once) p.act.dest = where.id;
+    if (!MENDED.once || (p.act.arrived && p.act.kind === 'home')) p.act.dest = where.id;
     else p.act = { kind: 'home', dest: where.id, arrived: true, start: this.tick, until: this.tick, dur: 1, with: -1 };
     enterBuilding(this, p, where);
     p.prx = p.rx;
@@ -1919,8 +1919,13 @@ export class Simulation {
     this.infect(p, name, sev);
   }
   // ---------------------------------------------------------------- journeys
-  sendAway(p: Person, party: number) {
+  /** Called away, or leaving for good: what they carry for others is set down first, wood for a hearth and the neighbours' sacks from the mill. */
+  setDown(p: Person) {
     if (p.act.kind === 'wood' && p.act.load) unload(this, p);
+    if (p.act.kind === 'grind') handBack(this, p);
+  }
+  sendAway(p: Person, party: number) {
+    this.setDown(p);
     leaveBuilding(this, p);
     p.away = party;
     p.act = { kind: 'away', dest: p.act.dest, arrived: false, start: this.tick, until: Infinity, dur: 0, with: -1 };

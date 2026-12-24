@@ -13,6 +13,7 @@ import { recall, stepWays, tread } from '../src/sim/ways.ts';
 import { castOff, passage, waterway } from '../src/sim/boats.ts';
 import { errand, fell, haul, setOut } from '../src/sim/woods.ts';
 import { remember } from '../src/sim/rules.ts';
+import { shoulder } from '../src/sim/mills.ts';
 
 const DAY = 144, back = remember();
 afterEach(back);
@@ -263,4 +264,26 @@ test('the market of a new town does not wait for a keeper who works elsewhere', 
   for (let d = 0; d < 5; d++) { m.slots = 2; days(T.realm!, 1); if (m.work?.go) going++; } // in this town a third is taken on after a week; in a small one never
   assert.ok(p.jobId === b.id && going === 5, 'nothing to see: he has left the shop');
   assert.ok(!m.work || m.work.left < 6, 'under way for five days with a keeper in the shop, and nothing done');
+});
+
+// ---------------------------------------------------------------- found when iron, mills and animals were joined (24 December 2026)
+test('whoever leaves town, or is called away, with the neighbours\' sacks on their back sets them down at their doors first', () => {
+  for (const how of ['moves to another town', 'is called to the road'] as const) {
+    const R = make('rook', 2, 80), A = R.towns[0];
+    days(R, 2);
+    const p = A.living.find((q) => A.age(q) > 20 && A.age(q) < 50 && q.homeId >= 0 && !q.away)!, own = A.world.buildings[p.homeId];
+    const other = A.world.byType.house.find((h) => h !== own && h.residents.length)!;
+    own.food = other.food = 10; p.pack = 0;
+    shoulder(A, p, { at: A.world.byType.workshop[0], q: 6, urge: 1, sacks: [[own.id, 2], [other.id, 4]] });
+    assert.ok(Math.abs(other.food - 6) < 1e-9 && Math.abs(p.pack - 6) < 1e-9 && other.atMill === 4);
+    if (how === 'is called to the road') A.sendAway(p, 1);
+    else {
+      const there = R.towns[1].people.length;
+      inside(R).admit(inside(R).uproot(A, [p], 'elsewhere'), 0, 1); // this threw: no house of that number stands in the other town
+      const c = R.towns[1].people[there];
+      assert.ok(c && c.act.kind === 'home' && c.act.sacks === undefined, 'the errand of the old town has gone along');
+    }
+    assert.ok(Math.abs(other.food - 10) < 1e-9 && !other.atMill, `the neighbour has ${other.food} of 10 back`);
+    days(R, 1); // and the next day goes by
+  }
 });

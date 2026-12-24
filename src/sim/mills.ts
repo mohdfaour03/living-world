@@ -78,6 +78,23 @@ export function unload(sim: Simulation, p: Person, home: Building) {
   }
   p.pack = 0;
 }
+/**
+ * Whoever is called away or leaves town with the neighbours' sacks on their back sets them down at their doors first, ground or not. Their own
+ * share stays in the bag. Without this the grain went with them, and in another town nobody knew whose it was.
+ */
+export function handBack(sim: Simulation, p: Person) {
+  const a = p.act;
+  if (a.kind !== 'grind' || !a.sacks) return;
+  const all = a.sacks.reduce((s, x) => s + x[1], 0), had = p.pack, ground = Math.min(had, a.load ?? 0);
+  if (all > 0) for (const [id, q] of a.sacks) {
+    const b = sim.world.buildings[id];
+    b.atMill = Math.max(0, (b.atMill ?? 0) - q);
+    if (id === p.homeId || !b.residents.length) continue;
+    const part = (had * q) / all;
+    b.food += part; b.flour = (b.flour ?? 0) + (ground * q) / all / BREAD; p.pack -= part;
+  }
+  a.sacks = undefined;
+}
 export interface Grist { at: Building; q: number; urge: number; sacks?: [number, number][] }
 /** Grain in this pantry that somebody could take to the mill now: what is not yet ground, less a meal each for whoever has no bread meanwhile, and no more than they eat before it goes off. */
 const spareGrain = (h: Building) => { const n = h.residents.length, have = Math.min((h.flour ?? 0) * BREAD, h.food); return Math.min(LOAD, KEEPS * n * MEALS - have, h.food - have - Math.max(0, n - have)); };
