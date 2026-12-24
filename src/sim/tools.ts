@@ -52,7 +52,7 @@ const CART = { days: 4, goods: 2 };
  * A 60-ton river trow of the 1790s cost about 3 days of a craftsman a ton, the copies of a Viking coaster 50. Seven a ton is a GUESS between
  * them, near the low end because the copies were built by volunteers with split planks.
  */
-const HULL = { days: 13, goods: 7 };
+export const HULL = { days: 13, goods: 7 };
 /** Days on the road that use one up. Upkeep of two carts or more was 125d a year at Cuxham, an eighth of a labourer's year for each: about two years of steady use. */
 const ROAD = 96;
 /** What one person carries, against the 420 food or 26 goods that go on a cart: 18 kilos over 30 km in a day (Rodrigue). That a meal weighs 0.45 kilos is a GUESS. */
@@ -70,6 +70,8 @@ const price = (sim: Simulation, k: typeof SET) => k.days * wage(sim) * MARGIN + 
 export const setPrice = (sim: Simulation) => price(sim, SET);
 export const cartPrice = (sim: Simulation) => price(sim, CART);
 const KIND = { tools: SET, cart: CART, boat: HULL };
+/** Cubic metres of tree in each (GUESSES). A boat of 14 metres took ten large oaks (Roar Ege); one of three tons about five of a cubic metre. */
+const TREE = { tools: 0.1, cart: 1, boat: 5 };
 /** The work and the goods in one of them. How much is in a boat is the weakest number here, so a switch can stretch it. */
 const takes = (is: Order['is']) => (is === 'boat' ? { days: HULL.days * BOATS.work, goods: HULL.goods * BOATS.work } : KIND[is]);
 export const boatPrice = (sim: Simulation) => price(sim, takes('boat'));
@@ -200,7 +202,7 @@ function supply(sim: Simulation, s: Building, o: Order) {
 
 /** A finished piece goes to whoever wanted it, against payment. If they cannot pay after all it stays with the maker, to use or to sell. */
 function handOver(sim: Simulation, s: Building, o: Order) {
-  whittle(sim, o.is === 'cart' ? 1 : 0.1); // cubic metres of tree in it (GUESSES)
+  whittle(sim, TREE[o.is]);
   const to = sim.world.buildings[o.for];
   const sum = o.is === 'tools' ? setPrice(sim) : costOf[o.is](sim);
   let at = s;

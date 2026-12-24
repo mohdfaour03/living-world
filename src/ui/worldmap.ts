@@ -3,6 +3,7 @@
 import { TOOLS } from '../sim/tools.ts';
 import type { Party, Realm } from '../sim/realm.ts';
 import { LAND } from '../sim/region.ts';
+import { harbour } from '../sim/boats.ts';
 import { hash2 } from '../sim/rng.ts';
 import { SLOTS } from './render.ts';
 import { Pix, ink, inks } from './pix.ts';
@@ -159,6 +160,8 @@ export class WorldMap {
       else if (t === LAND.RIVER) near.push([d + 4, x, y]);
     }
     p = [];
+    const quay = harbour(G, site); // where the rules say it is
+    if (quay >= 0) for (const n of near) n[0] = Math.hypot(n[1] - (quay % G.w), n[2] - Math.floor(quay / G.w));
     for (const [, x, y] of near.sort((a, b) => a[0] - b[0])) if (p.length < 5 && p.every(([a, b]) => Math.abs(a - x) + Math.abs(b - y) > 1)) p.push([x, y]);
     this.ports.set(site, p);
     return p;

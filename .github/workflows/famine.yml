@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       script:
-        description: famine, crime, knowhow, villages, houses, cradle or homes
+        description: which of the scripts in scripts/ to run
         type: choice
-        options: [famine, crime, knowhow, villages, houses, cradle, homes]
+        options: [famine, crime, knowhow, villages, houses, cradle, homes, boats, wood]
       size:
         description: years,towns,people per town
         default: '20,5,150'

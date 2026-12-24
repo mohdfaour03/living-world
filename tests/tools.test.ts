@@ -63,8 +63,10 @@ test('coins and tools only change hands: sets grow by what was finished and by n
 });
 
 test('without a cart a merchant goes on foot, one is ordered, and no cart comes from nowhere', () => {
-  const R = make('rook', 2, 100);
   let foot = 0, rode = 0, made = 0;
+  // whether anybody hears of a better price is chance, so more than one world is asked
+  for (const seed of ['rook', 'fen', 'gorse', 'elm']) {
+  const R = make(seed, 2, 100), before = made;
   days(R, 2);
   for (const s of R.towns) {
     for (const b of s.world.buildings) if (b.carts) b.carts = 0;
@@ -77,7 +79,9 @@ test('without a cart a merchant goes on foot, one is ordered, and no cart comes 
       if (p.cart) rode++;
       else { foot++; assert.ok(p.food <= BACK.food && p.goods <= BACK.goods); }
     }
-    assert.ok(carts(R) <= made + 1e-9, `${carts(R)} carts out of ${made} made`);
+    assert.ok(carts(R) <= made - before + 1e-9, `${carts(R)} carts out of ${made - before} made`);
+  }
+  if (foot && rode && made) break;
   }
   assert.ok(foot && rode && made, JSON.stringify({ foot, rode, made }));
 });

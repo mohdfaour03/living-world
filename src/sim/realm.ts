@@ -41,6 +41,7 @@ export interface Party {
   keen?: number;
   boat?: { b: number; life: number }; // whose boat they are in, by its owner's place (-1 for nobody's in particular), and what is left of it
   sea?: Route; // the way they take over water; they are on no road then
+  way?: Route; // the way over land they set out on, while ways change (ways.ts)
 }
 export interface Tie {
   v: number; // -100 (hatred) .. 100 (friendship)

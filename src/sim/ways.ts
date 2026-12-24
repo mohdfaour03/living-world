@@ -10,6 +10,7 @@ import { FOOD_PAR, GOODS_PAR, SALES_TAX, isPublic, type Simulation } from './sim
 import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, type Building, type Person } from './types.ts';
 import { hash2 } from './rng.ts';
 import { borrow, grip } from './tools.ts';
+import { TREES, whittle } from './woods.ts';
 
 /** Switches. With `worn` off the world is the one it was before this file, byte for byte, and the others do nothing. mud: soft ground is heavy going in winter where no road was made. */
 export const WAYS = { worn: true, bridges: true, roads: true, mud: true };
@@ -20,7 +21,7 @@ const CART = 10; // a horse and a loaded cart wear the ground like so many peopl
 const REAL = 6; // a day here stands for about six real ones, so a trader's journey stands for six
 /** Years until half the wear is gone: 1 on a light path (a GUESS). On hard ground so many that the line fades from sight in 20 (10 to 45: closed campsites, old log trails). */
 const LIGHT = 1, HARD = 24;
-const PATH = 0.2, BARE = 0.5; // from where a line can be seen, and from where it is a track. Names for the map: the going depends on the wear itself
+export const PATH = 0.2, BARE = 0.5; // from where a line can be seen, and from where it is a track. Names for the map: the going depends on the wear itself
 /** Winter carriage cost 35% more than summer's on roads nobody had improved (Bogart 2004). On open ground a horse moved a third of the load in mud (Baker, at second hand): twice as bad as dry, a GUESS. */
 const MUD = { track: 1.35, open: 2 };
 const KEPT = 0.7; // effort on a made road against a track. Carriage cost half on 18th-century turnpikes; a village road was worse made (a GUESS)
@@ -57,7 +58,7 @@ function walk(G: Region, path: number[], passes: number, trips: number, site: nu
 /** Every party that sets out treads the way it takes. */
 export function tread(R: Realm, p: Party) {
   if (!WAYS.worn || (p as { sea?: unknown }).sea) return;
-  const way = p.kind === 'settlers' ? R.region.route(R.site[p.from], p.to) : R.route(p.from, p.to);
+  const way = (p.way = p.kind === 'settlers' ? R.region.route(R.site[p.from], p.to) : R.route(p.from, p.to));
   const feet = p.people.length + p.group.length + (p.cart || p.kind === 'aid' ? CART : 0);
   walk(R.region, way.path, feet * (p.kind === 'caravan' ? REAL : 1), 1, R.site[p.back ? p.to : p.from]);
 }
@@ -109,7 +110,7 @@ function wearIn(G: Region, live: number[]) {
 /** Those who could go: grown, well, not nursing, not in the lock-up, and not on a building site today. */
 function free(sim: Simulation): (p: Person) => boolean {
   const on = new Set(sim.world.buildings.flatMap((b) => b.work?.crew ?? []));
-  return (p) => p.alive && !p.away && !p.sick && !p.pregnant && !p.nurse && !p.starving && p.jailUntil <= sim.tick && p.id !== sim.mayor && !on.has(p.id) && sim.age(p) >= 16 && sim.age(p) < 60;
+  return (p) => p.alive && !p.away && !p.sick && !p.pregnant && !p.nurse && !p.starving && p.jailUntil <= sim.tick && p.id !== sim.mayor && !on.has(p.id) && !p.turn && sim.age(p) >= 16 && sim.age(p) < 60;
 }
 function send(R: Realm, who: Person[], g: Omit<Gang, 'id' | 'ids' | 'start'>) {
   const sim = R.towns[g.w], id = R.seq++;
@@ -214,6 +215,7 @@ function build(R: Realm, f: Ford) {
   const own = Math.min(p.goods, stock(workshop, 'stockGoods')), sum = (p.goods - own) * nails;
   take(farm, 'stockFood', p.eat, bread);
   take(workshop, 'stockGoods', own, nails);
+  whittle(sim, p.goods * TREES[1]); // as much tree to a good as in a framed house
   take(market, 'stockGoods', p.goods - own, nails / 4); sim.craftFund += sum * (0.75 - SALES_TAX); sim.treasury += sum * SALES_TAX; // shared out as any sale over that counter is
   if (!old) G.bridges!.push({ i: f.i, at: 0, of: BRIDGE.days, wear: 0, by: R.site[w] });
   const stay = 2 * d + work / crew.reduce((s, q) => s + grip(borrow(sim, q, work / CREW)), 0);

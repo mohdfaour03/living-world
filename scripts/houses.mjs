@@ -14,15 +14,21 @@ const VARIANTS = {
   noneed: 'as before, houses are ordered when few stand empty, no lane is added, and settlers find a finished town',
   nohome: 'a draughty or crowded house harms nobody',
   notable: 'at home whoever comes first eats a whole meal or none, as before',
+  plain: 'wood, roads, bridges, boats and helping hands cost nobody anything, as before',
+  nowood: 'nobody has to fell, fetch or burn wood', noways: 'roads and bridges are simply there', noboats: 'there are no boats',
+  nohands: 'neighbours do not help, and a house of one\'s own gets on overnight',
   lifehalf: 'everything wears out twice as fast', lifedouble: 'and half as fast',
   dayshalf: 'building takes half the work', daysdouble: 'and twice the work',
 };
-const OFF = { nohome: ['warm', 'crowd'], noshops: ['shops'], notools: ['tools', 'carts'], noneed: ['need', 'lanes', 'land'] };
-const set = (W, v) => { // the switches of both rules, works.ts and tools.ts
-  for (const k of OFF[v] ?? []) if (k in W) W[k] = false;
-  for (const k in W) if (typeof W[k] === 'boolean' && (v === 'old' || (v === 'alone' && k !== 'build' && k !== 'wear'))) W[k] = false;
-  if (v.startsWith('life')) W.life = v === 'lifehalf' ? 0.5 : 2;
-  if (v.startsWith('days') && 'days' in W) W.days = v === 'dayshalf' ? 0.5 : 2;
+const HANDS = ['seen', 'stay', 'help', 'spare', 'stalls'];
+const OFF = { nohome: ['HOME'], noshops: ['WORKS.shops'], notools: ['TOOLS'], noneed: ['WORKS.need', 'WORKS.lanes', 'WORKS.land'], notable: ['CARE.table'],
+  nowood: ['WOODS'], noways: ['WAYS'], noboats: ['BOATS'], nohands: HANDS.map((k) => 'WORKS.' + k), plain: ['WOODS', 'WAYS', 'BOATS', ...HANDS.map((k) => 'WORKS.' + k)] };
+const set = ({ RULES, without }, v) => { // the switches of all the rules, see src/sim/rules.ts
+  if (v === 'old' || v === 'alone') { const keep = { ...RULES.CARE }; without(); Object.assign(RULES.CARE, keep, v === 'old' && { table: false }); }
+  if (v === 'alone') RULES.WORKS.build = RULES.WORKS.wear = true;
+  for (const n of OFF[v] ?? []) { const [r, k] = n.split('.'); if (k) RULES[r][k] = false; else without(r); }
+  if (v.startsWith('life')) RULES.WORKS.life = RULES.TOOLS.life = v === 'lifehalf' ? 0.5 : 2;
+  if (v.startsWith('days')) RULES.WORKS.days = v === 'dayshalf' ? 0.5 : 2;
 };
 const [mode, ...rest] = process.argv.slice(2);
 
@@ -30,11 +36,8 @@ if (mode === 'run') {
   const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '40,5,150').split(',').map(Number);
   if (!VARIANTS[variant]) throw new Error(`no such variant: ${variant}`);
   const from = (f) => import(new URL(`../src/sim/${f}.ts`, import.meta.url).href);
-  const { WORKS, KINDS, price } = await from('works'), { TOOLS, cartAt, cartPrice, setPrice } = await from('tools'), { HOME } = await from('home'), { CARE } = await from('care'), { Realm } = await from('realm'), { RENT } = await from('economy');
-  set(WORKS, variant);
-  set(TOOLS, variant);
-  set(HOME, variant);
-  if (variant === 'old' || variant === 'notable') CARE.table = false;
+  const { WORKS, KINDS, price } = await from('works'), { TOOLS, cartAt, cartPrice, setPrice } = await from('tools'), { Realm } = await from('realm'), { RENT } = await from('economy');
+  set(await from('rules'), variant);
   const R = new Realm({ seed, towns, population }), T = new Map(), jobs = new Map(), done = [];
   const sum = (a) => a.reduce((x, y) => x + y, 0), goodsPrice = (s) => s.world.byType.market[0]?.priceGoods ?? 14;
   const fresh = () => ({ days: 0, homeless: 0, hungry: 0, goodsP: 0, foodP: 0, comfort: 0, body: 0, crowd: 0, cover: 0, why: {}, shop: 0, site: 0, own: 0, rent: 0, worth: 0, mend: 0, again: 0, new: 0, town: 0, other: 0, otherFell: 0, tried: 0, refused: 0, fell: {}, old: 0, lost: [0, 0, 0], begun: 0, built: 0, rebuilt: 0,

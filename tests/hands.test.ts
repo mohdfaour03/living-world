@@ -7,22 +7,22 @@ import type { Simulation } from '../src/sim/sim.ts';
 import type { Building, Person } from '../src/sim/types.ts';
 import { loadRealm, saveRealm } from '../src/sim/persist.ts';
 import { WORKS, commission, dailyWorks, price, standing } from '../src/sim/works.ts';
+import { remember, without } from '../src/sim/rules.ts';
 import { free, muster, spare } from '../src/sim/hands.ts';
 
 const DAY = 144, YEAR = 48, JOINTS = 1 << 10, KILN = 1 << 11;
-const rule = { ...WORKS };
-afterEach(() => { Object.assign(WORKS, rule); });
+const back = remember();
+afterEach(back);
 const make = (seed: string, towns: number, population: number) => new Realm({ seed, towns, population });
 const days = (R: Realm, n: number) => { for (let i = 0; i < n * DAY; i++) R.step(); };
 const sum = <T>(a: Iterable<T>, f: (x: T) => number) => { let s = 0; for (const x of a) s += f(x); return s; };
 
 test('with these five switches off the world is the one from before them', async () => {
+  without('WOODS', 'WAYS', 'BOATS'); // rules made in the same round by others
   Object.assign(WORKS, { seen: false, stay: false, help: false, spare: false, stalls: false });
-  // rules made in the same round by others, if this copy has them
-  for (const file of ['woods', 'ways', 'boats']) try { for (const o of Object.values(await import(`../src/sim/${file}.ts`)) as Record<string, unknown>[]) if (o && typeof o === 'object') for (const k in o) if (typeof o[k] === 'boolean') o[k] = false; } catch { /* not here */ }
   const R = make('rook', 2, 60), h = createHash('sha1');
   for (let d = 0; d < YEAR; d++) { days(R, 1); if (d % 12 === 11) for (const T of R.towns) for (const p of T.living) h.update(`${p.key},${p.hunger},${p.money},${p.mood},${p.health},${p.homeId},${p.jobId};`); }
-  assert.equal(h.digest('hex').slice(0, 16), '834cc3c88a89943a'); // taken from the code at dbbb0f2, the last version without hands.ts
+  assert.equal(h.digest('hex').slice(0, 16), 'e73f2aaaf5826fcf'); // taken from d52a094, the last version without hands.ts, with one fault mended: strangers no longer throw out what is in the cupboard
 });
 
 // ---------------------------------------------------------------- one family on its plot

@@ -573,7 +573,7 @@ export class Simulation {
       }
     }
     for (const p of out) this.settle(p, house);
-    if (house) house.food = out.length * 5;
+    if (house) house.food = (WORKS.land ? house.food : 0) + out.length * 5; // beside what was left in the cupboard
     return out;
   }
 

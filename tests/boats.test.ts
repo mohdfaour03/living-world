@@ -7,10 +7,11 @@ import type { Building, Person } from '../src/sim/types.ts';
 import { LAND } from '../src/sim/region.ts';
 import { loadRealm, saveRealm } from '../src/sim/persist.ts';
 import { TOOLS, askCart, boatPrice, dailyTools } from '../src/sim/tools.ts';
+import { remember } from '../src/sim/rules.ts';
 import { BOATS, dailyBoats, harbour, passage, waterway, wreck } from '../src/sim/boats.ts';
 
-const rules = { ...BOATS }, gear = { ...TOOLS };
-afterEach(() => { Object.assign(BOATS, rules); Object.assign(TOOLS, gear); });
+const back = remember();
+afterEach(back);
 const make = (seed: string, towns: number, population: number) => new Realm({ seed, towns, population });
 const days = (R: Realm, n: number) => { for (let i = 0; i < n * 144; i++) R.step(); };
 const sum = <T>(a: Iterable<T>, f: (x: T) => number) => { let s = 0; for (const x of a) s += f(x); return s; };
@@ -31,6 +32,7 @@ function port(boat = 1, n = 6) {
   const T = R.towns[3], owner = T.world.byType.farm[0];
   if (boat) owner.boats = boat;
   for (const f of T.world.byType.farm) f.stockFood = 700;
+  for (const p of T.living) if (T.age(p) >= 19) p.money += 1000; // whoever goes can pay for more than fits on a cart
   R.refreshStats();
   R.parties = R.parties.filter((p) => p.from !== 3 && p.to !== 3);
   const gap = () => { for (const [i, price] of [[0, 3.2], [1, 1], [2, 1], [3, 1]]) { R.stats[i].price = price; R.stats[i].goods = 10; } R.heard.set(3 * 64, { f: 3.2, g: 10, day: R.day }); };

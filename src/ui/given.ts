@@ -4,6 +4,8 @@ import type { Party, Realm } from '../sim/realm.ts';
 import type { Region, Route } from '../sim/region.ts';
 import type { Simulation } from '../sim/sim.ts';
 import type { Building, Person } from '../sim/types.ts';
+import { HULL } from '../sim/tools.ts';
+import { BARE, PATH } from '../sim/ways.ts';
 
 // ------------------------------------------------------------------ wood
 /** Two more kinds of ground in a town: trees felled, and trees growing back. */
@@ -35,7 +37,6 @@ export const roadsMade = (G: Region) => (G as Ways).worn !== undefined || (G as 
 export const bridges = (G: Region) => (G as Ways).bridges;
 /** Woods on the island: 0 as they were, 1 felled, 2 growing back. */
 export const cleared = (G: Region) => (G as Ways).cleared;
-const PATH = 0.2, BARE = 0.5; // how bare the ground is where a line begins to show, and from where it is a track (ways.ts)
 /** How much grass is still or again in a road, 0 none to 1: `worn` says how bare the ground is, and a made road has a wear of its own. */
 export function lost(G: Region, i: number): number {
   const { worn, paved } = G as Ways, k = G.road[i];
@@ -53,18 +54,17 @@ export const cartsOf = (b: Building) => whole(b.carts);
 export const boatsOf = (b: Building) => whole((b as Building & { boats?: number }).boats);
 export const boatsKnown = (sim: Simulation) => sim.world.buildings.some((b) => (b as Building & { boats?: number }).boats !== undefined);
 export const boatsIn = (sim: Simulation) => { let n = 0; for (const b of sim.world.buildings) if (!b.gone) n += boatsOf(b); return n; };
-const HULL = 13; // days of work in a boat, as in tools.ts. If that changes, only the steps of this picture are a little off
 /** How far the boat being made here has got: -1 there is none or its timber has not come, 0 the keel, 1 her ribs, 2 half planked, 3 nearly done. */
 export function onStocks(b: Building): number {
   const o = b.making?.find((x) => (x.is as string) === 'boat' && x.goods <= 0);
-  return o ? Math.max(0, Math.min(3, Math.floor((1 - o.left / HULL) * 4))) : -1;
+  return o ? Math.max(0, Math.min(3, Math.floor((1 - o.left / HULL.days) * 4))) : -1;
 }
 /** The way a party takes over water, if it does. */
 export const seaWay = (p: Party) => (p as Party & { sea?: Route }).sea;
 /** Where a party is, in island tiles, and which way it is heading. */
 export function place(R: Realm, p: Party, back = 0): [number, number] {
   const f = (R.tick - p.start) / Math.max(1, p.end - p.start), G = R.region, sea = seaWay(p);
-  if (!sea) return G.along(p.kind === 'settlers' ? G.route(R.site[p.from], p.to) : R.route(p.from, p.to), f); // the way home retraces the way out
+  if (!sea) return G.along(p.way ?? (p.kind === 'settlers' ? G.route(R.site[p.from], p.to) : R.route(p.from, p.to)), f); // the way home retraces the way out
   const s = G.sites[R.site[p.from]], n = sea.path.length, far = (i: number) => Math.hypot((sea.path[i] % G.w) - s.x, Math.floor(sea.path[i] / G.w) - s.y);
   const g = Math.max(0, Math.min(1, f)) * (n - 1) - back; // `back`: so many tiles behind the boat, for its wake
   return G.along(sea, (far(0) <= far(n - 1) ? g : n - 1 - g) / Math.max(1, n - 1));

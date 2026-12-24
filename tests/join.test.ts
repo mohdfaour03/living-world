@@ -22,14 +22,14 @@ const inTown = (T: Simulation) => T as unknown as InsideTown;
 const inRealm = (R: Realm) => R as unknown as InsideRealm;
 
 // ---------------------------------------------------------------- the books
-const coins = (R: Realm) => sum(R.towns, (T) => sum(T.people, (p) => p.money) + sum(T.world.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund) + sum(R.parties, (p) => p.coin + sum(p.group, (q) => q.money));
+const coins = (R: Realm) => sum(R.towns, (T) => sum(T.people, (p) => p.money) + sum(T.world.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund) + sum(R.parties, (p) => p.coin + sum(p.group, (q) => q.money)) + sum(R.region.gangs ?? [], (q) => q.fund ?? 0); // the last is what those at a river will be paid
 /** Everything there is to eat: in barns, shops, cupboards and bags, and on the roads. What the dead had on them stays on them. */
 const meals = (R: Realm) => sum(R.towns, (T) => sum(T.world.buildings, (b) => b.stockFood + b.food) + sum(T.people, (p) => (p.gone === 'left' ? 0 : p.pack)) + sum(T.depots, (d) => (d.kind === 'food' ? d.stock : 0))) + sum(R.parties, (p) => p.food + sum(p.group, (q) => q.pack));
 /** Everything made and not used up: on shelves, on the roads and lying at building sites. */
 const wares = (R: Realm) => sum(R.towns, (T) => sum(T.world.buildings, (b) => b.stockGoods + (b.work?.come ?? 0)) + sum(T.depots, (d) => (d.kind === 'goods' ? d.stock : 0))) + sum(R.parties, (p) => p.goods);
 
-/** Sets of tools and carts, by how much use is left in them. */
-const gear = (R: Realm) => [sum(R.towns, (T) => sum(T.world.buildings, (b) => b.tools ?? 0)), sum(R.towns, (T) => sum(T.world.buildings, (b) => b.carts ?? 0)) + sum(R.parties, (p) => p.cart?.life ?? 0)];
+/** Sets of tools, carts and boats, by how much use is left in them. */
+const gear = (R: Realm) => [sum(R.towns, (T) => sum(T.world.buildings, (b) => b.tools ?? 0)), sum(R.towns, (T) => sum(T.world.buildings, (b) => b.carts ?? 0)) + sum(R.parties, (p) => p.cart?.life ?? 0), sum(R.towns, (T) => sum(T.world.buildings, (b) => b.boats ?? 0)) + sum(R.parties, (p) => p.boat?.life ?? 0)];
 
 const ATE = new Set(['eat_home', 'eat_pack', 'eat_tavern', 'snack', 'lunch', 'lunch_bought']); // one meal each, or the part of one it says
 /**
@@ -37,15 +37,16 @@ const ATE = new Set(['eat_home', 'eat_pack', 'eat_tavern', 'snack', 'lunch', 'lu
  * the harvest and the workbench make things, mouths, purses, sites and damp use them up, and strangers and the river bring and take.
  */
 function ledger(R: Realm, tools = true) {
-  const seen = { reaped: 0, eaten: 0, bought: 0, made: 0, built: 0, tools: 0, river: 0, strangers: 0, robbed: 0, moved: 0 };
+  const seen = { reaped: 0, eaten: 0, bought: 0, made: 0, built: 0, tools: 0, river: 0, strangers: 0, robbed: 0, moved: 0, bridges: 0, wrecks: 0 };
   // what one step took in and let out
   let c = 0, m = 0, g = 0, ate = 0, bought = 0, rounding = 0;
-  const shut = new Set<Building>(), heard = new Set<Simulation>(), put = new Map<Order, number>(); // the stuff each tool and cart on order called for
+  const shut = new Set<Building>(), came = new Set<Party>(), heard = new Set<Simulation>(), put = new Map<Order, number>(); // the stuff each tool and cart on order called for
   const inside = inRealm(R);
   const around = (f: () => void) => { const a = [coins(R), meals(R), wares(R)]; f(); return [coins(R) - a[0], meals(R) - a[1], wares(R) - a[2]]; };
   /** A load that comes to a town in ruins is lost. An older rule, left as it is. */
   const arrive = inside.arrive.bind(R);
   inside.arrive = (p) => {
+    came.add(p);
     const n = R.totals.robbed, d = around(() => arrive(p));
     if (R.totals.robbed === n || !R.ruined[p.to]) return;
     c += d[0]; m += d[1] - p.food; g += d[2] - p.goods; // what was on the road was off the books when they got there
@@ -98,12 +99,19 @@ function ledger(R: Realm, tools = true) {
     const small = R.towns.flatMap((T) => T.living.filter((p) => p.alive && T.age(p) < 5).map((p) => ({ p, h: p.hunger })));
     const jobs = R.towns.flatMap((T) => T.world.buildings.filter((b) => b.work).map((b) => ({ b, w: b.work!, come: b.work!.come, in: Math.min(b.work!.come, b.work!.goods * (1 - b.work!.left / b.work!.all)) })));
     const ready = R.towns.flatMap((T) => T.world.buildings.flatMap((b) => (b.making ?? []).filter((o) => o.left <= 0).map((o) => ({ o, b }))));
+    const abroad = [...R.parties], camps = new Set(R.region.gangs), spans = new Map((R.region.bridges ?? []).map((b) => [b.i, { ...b }]));
     let spoilt = 0;
     if (night) for (const [i, T] of R.towns.entries()) if (!R.ruined[i]) {
       spoilt += sum(T.world.byType.house, (h) => (h.residents.length ? 0.01 * h.food : h.food));
       spoilt += sum(T.businesses, (b) => b.stockFood * (0.003 + 0.011 * Math.max(0, ((b.wear ?? 0) - 0.55) / 0.45)));
     }
     R.step();
+    for (const q of R.region.gangs ?? []) if (q.fund !== undefined && !camps.has(q)) { // timber for a bridge, and bread for those who build it (ways.ts)
+      const b = spans.get(q.i), part = !b ? 1 : b.since === undefined ? 1 - b.at / b.of : b.wear * (0.3 + 0.5 * b.wear);
+      g -= 6 * part; m -= (8 * R.region.reach(R.site[q.w], q.i) + 10 * part) * 1.7;
+      seen.bridges++;
+    }
+    for (const p of abroad) if (p.sea && !came.has(p) && !R.parties.includes(p)) { m -= p.food; g -= p.goods; seen.wrecks++; } // lost at sea
     const now = [coins(R), meals(R), wares(R)];
     assert.ok(Math.abs(now[0] - was[0] - c) < rounding + 0.001, `${(now[0] - was[0] - c).toFixed(4)} coins from nowhere, ${when}`);
 
@@ -117,7 +125,7 @@ function ledger(R: Realm, tools = true) {
     const made = now[2] - was[2] - g + held() - put0 + bought + built + done;
     if (made > 1e-6) assert.ok(!night && (busy || bench() || due.some((p) => p.act.kind !== 'work')), `${made.toFixed(4)} goods, and nobody at a workbench, ${when}`);
     assert.ok(made > -1e-6, `${(-made).toFixed(4)} goods vanished, ${when}`);
-    for (const [i, is] of (['tools', 'cart'] as const).entries()) {
+    for (const [i, is] of (['tools', 'cart', 'boat'] as const).entries()) {
       const more = gear(R)[i] - kit[i] - (night ? ready.filter((x) => x.o.is === is).length : 0);
       assert.ok(!tools || !dealt || more < 1e-6, `${more.toFixed(4)} ${is} that nobody made, ${when}`);
     }
@@ -130,7 +138,7 @@ const watch = (B: Ledger, n: number) => { for (let i = 0; i < n * DAY; i++) B.st
 test('coins, food and goods only change hands for a whole season, with every rule at once', () => {
   const R = make('rook', 3, 80), B = ledger(R);
   watch(B, 24);
-  const { moved, strangers, robbed, ...must } = B.seen;
+  const { moved, strangers, robbed, bridges, wrecks, ...must } = B.seen;
   assert.ok(Object.values(must).every((n) => n > 0) && R.totals.caravans > 0, `too little happened to test anything: ${JSON.stringify(B.seen)}, ${R.totals.caravans} caravans`);
 });
 

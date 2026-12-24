@@ -47,7 +47,7 @@ const LIGHT = [[6, 19], [5, 21], [7, 18], [8, 16.5]]; // sunrise and sunset in t
 const AHEAD = 12; // days of fire people like to have by them: a season (GUESS)
 
 /** Cubic metres of standing trees in one "good" built into a hut, a frame or a brick house: 8, 40 and 60 a house, for brick mostly to fire it (all GUESSES). */
-const TREES = [4, 3.3, 2.2];
+export const TREES = [4, 3.3, 2.2];
 // The hours' walk to the trees that the days in KINDS of works.ts stand for: that of an ordinary town on its first day, counted over 15
 // towns. Dyer's prices are from villages that had been felling for centuries, and that is how a town here begins (oldWoods).
 export const WOOD_PAR = 1;
@@ -91,9 +91,11 @@ export const whittle = (sim: Simulation, m3: number) => { if (on('timber')) fell
 export function hew(sim: Simulation, w: Work) {
   if (!on('timber') || w.hewn || w.left < w.all) return; // what was begun as something better has its timber already
   w.hewn = true;
-  const m3 = w.goods * TREES[w.to], more = (m3 * 4 * (sim.world.far - WOOD_PAR)) / 60; // sixty hours to a day here
-  fell(sim, m3); w.left = Math.max(0, w.left + more); w.all += more;
+  const more = haul(sim, w.to, w.goods);
+  fell(sim, w.goods * TREES[w.to]); w.left = Math.max(0, w.left + more); w.all += more;
 }
+/** Those extra days, for so many goods built into this kind of house. Whoever asks for a price is told of them (works.ts). */
+export const haul = (sim: Simulation, to: number, goods: number) => (on('timber') ? (goods * TREES[to] * 4 * (sim.world.far - WOOD_PAR)) / 60 : 0); // sixty hours to a day here
 
 // The land as it is when the record begins. An old town has been cutting all along, so round it lies as much young growth of every
 // age as keeps it in wood, and every home has something of a stack. Settlers come to a wood nobody has touched.

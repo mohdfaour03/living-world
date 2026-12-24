@@ -8,6 +8,7 @@ import type { Building, Person } from '../src/sim/types.ts';
 import { loadRealm, saveRealm } from '../src/sim/persist.ts';
 import { KINDS, WORKS, commission, dailyWorks, standing, toil } from '../src/sim/works.ts';
 import { TOOLS } from '../src/sim/tools.ts';
+import { remember, without } from '../src/sim/rules.ts';
 import { stint } from '../src/sim/hands.ts';
 
 const DAY = 144, YEAR = 48, JOINTS = 1 << 10, KILN = 1 << 11;
@@ -74,12 +75,11 @@ function site(T: Simulation, owner: Person | null, to: number): Building {
 
 // ---------------------------------------------------------------- whole worlds
 test('with the switches off the world is the one from before anything had to be built', async () => {
-  for (const k in WORKS) if (typeof (WORKS as Record<string, unknown>)[k] === 'boolean') (WORKS as Record<string, unknown>)[k] = false;
-  // other rules newer than this record, if this copy has them
-  for (const [file, name] of [['care', 'CARE'], ['tools', 'TOOLS'], ['home', 'HOME']]) try { const o = (await import(`../src/sim/${file}.ts`))[name]; for (const k in o) if (typeof o[k] === 'boolean') o[k] = false; } catch { /* not here */ }
+  const back = remember(); without();
   const R = make('rook', 2, 60), h = createHash('sha1');
   for (let d = 0; d < YEAR; d++) { days(R, 1); if (d % 12 === 11) for (const T of R.towns) for (const p of T.living) h.update(`${p.key},${p.hunger},${p.money},${p.mood},${p.health},${p.homeId},${p.jobId};`); }
   // taken from the code as it was at 7d53498, the last version without works.ts. A deliberate change to an older rule needs a new one
+  back();
   assert.equal(h.digest('hex').slice(0, 16), 'c9f2b14f0a5db3c1');
 });
 

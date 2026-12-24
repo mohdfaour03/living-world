@@ -10,7 +10,7 @@ import { TILE } from './world.ts';
 import { remember } from './psyche.ts';
 import { borrow, grip } from './tools.ts';
 import { endTurn, free, muster, spare } from './hands.ts';
-import { hew } from './woods.ts';
+import { haul, hew } from './woods.ts';
 
 /**
  * Switches. With all of them off the world is the one it was before this file, byte for byte.
@@ -160,7 +160,7 @@ function pay(sim: Simulation, b: Building, sum: number): number {
 }
 const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s = 0; for (const w of W) s += w.wage; return W.length ? s / W.length : 9 * sim.wageLevel; };
 const goodsPrice = (sim: Simulation) => sim.world.byType.market[0]?.priceGoods ?? 14;
-export const price = (sim: Simulation, to: number, part = 1) => part * (KINDS[to].days * WORKS.days * wage(sim) * MARGIN + KINDS[to].goods * goodsPrice(sim));
+export const price = (sim: Simulation, to: number, part = 1) => part * (Math.max(0, KINDS[to].days * WORKS.days + haul(sim, to, KINDS[to].goods)) * wage(sim) * MARGIN + KINDS[to].goods * goodsPrice(sim));
 
 /** Timber, nails and tiles: from the shelves of the workshop on the job, then the others', then what is on sale in the market. */
 function supply(sim: Simulation, b: Building, want: number, first: Building | null) {

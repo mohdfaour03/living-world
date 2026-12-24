@@ -13,9 +13,8 @@ if (mode === 'run') {
   const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '40,5,150').split(',').map(Number);
   if (!VARIANTS[variant]) throw new Error(`no such variant: ${variant}`);
   const from = (f) => import(new URL(`../src/sim/${f}.ts`, import.meta.url).href);
-  const { WORKS } = await from('works'), { TOOLS } = await from('tools'), { HOME } = await from('home'), { CARE } = await from('care'), { Realm } = await from('realm');
-  if (variant === 'old') for (const W of [WORKS, TOOLS, HOME]) for (const k in W) if (typeof W[k] === 'boolean') W[k] = false;
-  if (variant === 'old') CARE.table = false;
+  const { RULES, without } = await from('rules'), { Realm } = await from('realm');
+  if (variant === 'old') { const { milk, birth } = RULES.CARE; without(); Object.assign(RULES.CARE, { milk, birth }); }
   const R = new Realm({ seed, towns, population });
   const T = new Map(), parties = { ready: 0, unfed: 0, sent: 0 };
   // settlers who were ready to go, and those kept at home because there was not food enough to give them

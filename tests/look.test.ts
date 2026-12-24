@@ -1,12 +1,16 @@
 // The pictures and panels of wood, roads, boats and helping hands. Run with: npm test
 // The states are put together by hand here: whether a world ever gets into them is for the rules that own them to show.
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Realm, type Party } from '../src/sim/realm.ts';
 import { LAND } from '../src/sim/region.ts';
 import { saveRealm } from '../src/sim/persist.ts';
 import type { Simulation } from '../src/sim/sim.ts';
 import { TILE } from '../src/sim/world.ts';
+import { remember, without } from '../src/sim/rules.ts';
+
+const back = remember();
+afterEach(back);
 
 // a canvas that only remembers its pixels, for the painters
 class Img { data; width; height; constructor(d: Uint8ClampedArray, w: number, h: number) { this.data = d; this.width = w; this.height = h; } }
@@ -121,6 +125,7 @@ test('who came to help is on the site, and named', () => {
 });
 
 test('a house with nothing to burn is pointed out, and one with wood says for how long', () => {
+  without('WOODS');
   const R = make(), s = R.towns[0], [a, b] = s.world.byType.house.filter((h) => h.residents.length && !h.work) as any[];
   assert.ok(!tipHTML(s, a).includes('firewood') && !sights(s).cold.length, 'nothing is said where nobody counts it');
   a.logs = 0; a.cold = true; b.logs = 7.4;

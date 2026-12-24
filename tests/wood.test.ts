@@ -10,11 +10,11 @@ import { TILE, TILE_COST } from '../src/sim/world.ts';
 import { HOME, shelter } from '../src/sim/home.ts';
 import { WORKS, type Work } from '../src/sim/works.ts';
 import { TOOLS } from '../src/sim/tools.ts';
-import { CARE } from '../src/sim/care.ts';
+import { remember, without } from '../src/sim/rules.ts';
 import { WOODS, WOOD_PAR, burns, chop, dailyWoods, errand, fell, hew, setOut, survey } from '../src/sim/woods.ts';
 
-const DAY = 144, YEAR = 48, RULES: Record<string, unknown>[] = [WOODS, HOME, WORKS, TOOLS, CARE], first = RULES.map((r) => ({ ...r }));
-afterEach(() => RULES.forEach((r, i) => Object.assign(r, first[i])));
+const DAY = 144, YEAR = 48, back = remember();
+afterEach(back);
 const make = (seed: string, towns = 1, population = 90) => new Realm({ seed, towns, population });
 const days = (R: Realm, n: number) => { for (let i = 0; i < n * DAY; i++) R.step(); };
 const off = (r: Record<string, unknown>) => { for (const k in r) if (typeof r[k] === 'boolean') r[k] = false; };
@@ -42,7 +42,7 @@ function go(T: Simulation, p: Person, hour = 8): number {
 }
 
 test('with every rule off, this one too, the world is the one from before anything had to be made', () => {
-  RULES.forEach(off);
+  without();
   const R = make('rook', 2, 60), h = createHash('sha1');
   for (let d = 0; d < YEAR; d++) { days(R, 1); if (d % 12 === 11) for (const T of R.towns) for (const p of T.living) h.update(`${p.key},${p.hunger},${p.money},${p.mood},${p.health},${p.homeId},${p.jobId};`); }
   assert.equal(h.digest('hex').slice(0, 16), 'c9f2b14f0a5db3c1'); // the record in works.test.ts

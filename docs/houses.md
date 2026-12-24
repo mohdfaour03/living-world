@@ -14,7 +14,7 @@ describes them as of 24 December, commit 9d6a367, the version in the large run. 
 - **Three kinds.** Posts in the ground with thatch, a timber frame on stone footings, and brick. Framing needs one idea from the list of
   know-how and brick needs another, the hotter kiln. Builders put up the best kind they know that costs no more than the money in hand divided by 1.6.
 - **Every kind of building.** Farms, workshops, shops, inns and the town's own buildings are put up, wear and are mended too, and cost by the
-  ground they cover. A place that is still being built makes nothing. The market square and parks are the exception: nobody builds them and they never wear.
+  ground they cover. A place that is still being built makes nothing. Parks and the square are the exception: nobody builds them and they never wear.
 - **Families who build for themselves.** Who cannot pay 1.6 times the price puts up posts and thatch with their own hands, on days nobody employs them.
   A family without a roof lives on the plot meanwhile, in less comfort, and in winter it costs them health. If no builder comes, or the money runs out, they
   go on by themselves. **They need tools too:** those from their job, or a set lying spare somewhere in town. With bare hands it takes more than twice as long.
@@ -25,8 +25,8 @@ describes them as of 24 December, commit 9d6a367, the version in the large run. 
   mend the place they work in during working hours, except the town's own buildings. The rest needs a builder and somebody to pay: the owner, or else the tenant.
   Nobody has an empty house mended.
 - **What is still good is used again.** When a sound building makes room for a better one, three quarters of the timber and iron in it go into the new one.
-- **Better houses.** An owner who lives in their own house and has more than twice the price of a better kind has it built, however sound the old one
-  is. A landlord does so only when the house is worn anyway. **This writes part of expectation 10 in by hand.**
+- **Better houses.** An owner who lives in their own house has a better kind built when they can spare the money, however sound the old one
+  is. A year's bread comes first, children still to marry have a claim as good as the house, and what the old house would still fetch is lost ([hands.md](hands.md)). A landlord does so only when the house is worn anyway. **This writes part of expectation 10 in by hand.**
 - **The end.** A house left alone falls in after 10, 20 or 35 years, by kind. Those inside have to go. The ruin turns back to grass after as long again,
   or somebody builds on it. A frame also has a life of its own (about 25, 100 or 300 years), after which only a new house helps. A
   place where people work never falls in while it is in use. It leaks, and a leaking barn loses up to 1.4% of its food a day instead of 0.3%.
@@ -45,7 +45,6 @@ describes them as of 24 December, commit 9d6a367, the version in the large run. 
   clinic are pegged out and built when there is money for them.
 
 **Known faults.**
-- The market square of a new town stands on the day they arrive, and nobody built it.
 - Towns live partly off strangers. A workshop sells whatever stands on its shelf beyond two goods a hand to river traders for about two coins. Under the old rules about
   70% of all goods went that way, and still more than half does. The coins that come in are most of what makes money grow, nearly double in ten years.
   Letting shops keep the goods made them a third cheaper, but people did not buy more, and more died, because the coins were missing. So the fault is older and larger than this page.
@@ -61,8 +60,8 @@ the tools it has worn out, that a merchant with too much to carry asks for a car
 Not written anywhere: how good a town's houses are, how many stand empty, how much of the craftsmen's time goes into building and tools, how well
 equipped a town is, when brick becomes common, whether a town that loses people loses houses, and whether a new town lives.
 
-**Not in the rules at all,** though it was in real villages: timber and stone have no place they come from (they are "goods", like cloth and pots), neighbours do not
-help each other build, and tools are one "set" and not axes, ploughs and saws.
+**Not in the rules at all,** though it was in real villages: stone, nails and tiles have no place they come from (they are "goods", like cloth and pots), and tools are one "set" and not axes,
+ploughs and saws. Timber comes from the woods now ([wood.md](wood.md)), and neighbours help ([hands.md](hands.md)). What this page showed was measured before that.
 
 ## Which numbers are guesses
 
