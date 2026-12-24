@@ -57,7 +57,7 @@ if (mode === 'run') {
     const G = runs.filter((r) => r.variant === v);
     if (!G.length) continue;
     console.log(`${v}: ${G.length} worlds of ${G[0].years} years, 95% range over worlds`);
-    line('[1] cubic metres burnt a head and year', G.map((r) => (r.fire * YEAR) / r.s.heads));
+    line('[1] cubic metres felled for the fire, a head and year', G.map((r) => (r.fire * YEAR) / r.s.heads));
     line('[2] hours of the day spent on it, a home and year', G.map((r) => (r.s.hours * YEAR) / r.s.homes));
     line('    of these for pay', G.map((r) => r.s.paidHours / r.s.hours));
     line('[3] hectares of stumps and young growth a head, end of the run, old towns', G.map((r) => avg(r.rows.filter((q) => q.old && q.y === r.years).map((q) => q.bare / q.pop))));

@@ -221,3 +221,20 @@ test('a world saved before anybody burnt wood opens, and has the woods of a town
   assert.ok(T.world.felled.size > 10 && T.world.piece >= 0);
   assert.ok(T.world.byType.house.some((h) => h.logs! > 0));
 });
+
+test('when a house is laid out on the piece they are cutting, they go on to the next, and the house keeps its ground', () => {
+  const T = make('rook', 1, 100).towns[0], W = T.world;
+  days(T.realm!, 1);
+  while (!T.living.some((p) => p.act.kind === 'wood' && !p.act.arrived && p.act.load === undefined)) T.realm!.step();
+  const p = T.living.find((q) => q.act.kind === 'wood' && !q.act.arrived && q.act.load === undefined)!, built = W.piece, flood = W.flood.bind(W);
+  let maps = 0;
+  W.flood = (x, y) => { maps++; return flood(x, y); };
+  W.tiles[built] = TILE.BUILDING;
+  fell(T, W.standing + 1); // more than stood on it
+  assert.equal(W.tiles[built], TILE.BUILDING, 'a house is not a clearing');
+  assert.notEqual(W.piece, built);
+  W.tiles[W.piece] = TILE.BUILDING; // and once more, while they are on the way
+  for (let i = 0; i < 144 && p.act.kind === 'wood'; i++) T.realm!.step();
+  assert.notEqual(p.act.kind, 'wood', 'they never got home');
+  assert.ok(maps < 30, `${maps} maps drawn in a day`);
+});

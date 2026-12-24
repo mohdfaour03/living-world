@@ -63,20 +63,24 @@ function trees(W: World) {
 /** The next piece to be cut is the nearest that is worth it, and everybody goes there: a common wood was cut piece by piece. */
 function nextPiece(sim: Simulation) {
   const W = sim.world, { f, near } = trees(W);
-  W.piece = near[0] ?? -1;
-  W.woodField = null;
+  W.piece = near[0] ?? -1; W.woodField = null;
   W.standing = near.length ? W.standing + stock(W, near[0], sim.day) : 0;
   W.far = near.length ? f[near[0]] / 72 : 0; // twelve points a tick, six ticks an hour
+}
+/** Another piece, if a house or a field was laid out on this one, or if there was none and trees have grown back. */
+function look(sim: Simulation): World {
+  const W = sim.world;
+  if (W.tiles[W.piece] !== TILE.FOREST) { W.standing = 0; nextPiece(sim); }
+  return W;
 }
 const toWood = (W: World) => (W.woodField ??= W.flood(W.piece % W.w, (W.piece / W.w) | 0));
 /** So much wood is felled, for the fire or for something that is made. */
 export function fell(sim: Simulation, m3: number, fire = false) {
-  const W = sim.world;
+  const W = look(sim);
   W.taken[fire ? 0 : 1] += m3;
   if (W.piece >= 0) W.standing -= m3;
   while (W.piece >= 0 && W.standing <= 0) {
-    W.tiles[W.piece] = TILE.STUMPS;
-    W.felled.set(W.piece, sim.day); W.version++;
+    W.tiles[W.piece] = TILE.STUMPS; W.felled.set(W.piece, sim.day); W.version++;
     nextPiece(sim);
   }
 }
@@ -88,8 +92,7 @@ export function hew(sim: Simulation, w: Work) {
   if (!on('timber') || w.hewn || w.left < w.all) return; // what was begun as something better has its timber already
   w.hewn = true;
   const m3 = w.goods * TREES[w.to], more = (m3 * 4 * (sim.world.far - WOOD_PAR)) / 60; // sixty hours to a day here
-  fell(sim, m3);
-  w.left = Math.max(0, w.left + more); w.all += more;
+  fell(sim, m3); w.left = Math.max(0, w.left + more); w.all += more;
 }
 
 // The land as it is when the record begins. An old town has been cutting all along, so round it lies as much young growth of every
@@ -128,22 +131,19 @@ export function survey(sim: Simulation) {
   W.tiles.forEach((t, i) => {
     const x = at.x + Math.round(((i % W.w) - W.cx) / BLOCK), y = at.y + Math.round((((i / W.w) | 0) - W.cy) / BLOCK), j = y * L.w + x;
     if ((t !== TILE.FOREST && t < TILE.STUMPS) || x < 0 || y < 0 || x >= L.w || y >= L.h || L.tiles[j] !== LAND.FOREST) return;
-    if (!n.has(j)) n.set(j, [0, 0, 0]);
-    n.get(j)![t === TILE.FOREST ? 0 : t - TILE.STUMPS + 1]++;
+    if (!n.has(j)) n.set(j, [0, 0, 0]); n.get(j)![t === TILE.FOREST ? 0 : t - TILE.STUMPS + 1]++;
   });
   for (const [j, [old, cut, young]] of n) cleared[j] = cut + young <= old ? 0 : cut >= young ? 1 : 2;
 }
 
 /** Each morning: what every home burns, and what has grown. */
 export function dailyWoods(sim: Simulation) {
-  const W = sim.world;
   if (!any()) return;
-  if (W.piece < 0 || W.tiles[W.piece] !== TILE.FOREST) { W.standing = 0; nextPiece(sim); } // built over, or it has only now grown back
+  const W = look(sim);
   if (on('fire')) for (const h of W.buildings) if (h.type === 'house' && h.residents.length) {
     const want = burns(h, sim.season), had = h.logs ?? 0;
     h.keep = AHEAD * Math.max(want, burns(h, (sim.season + 1) % 4)); // before the cold comes they reckon by that
-    h.logs = Math.max(0, had - want);
-    h.cold = had < want || undefined;
+    h.logs = Math.max(0, had - want); h.cold = had < want || undefined;
   }
   if (sim.day % 12 === 0) { regrow(sim); survey(sim); }
 }
@@ -178,7 +178,7 @@ export function errand(sim: Simulation, p: Person, age: number, hour: number): E
       if (h) { pays = wealth(sim, h); urge = 0.4 + 0.3 * most; }
     }
   }
-  if (!h) return null;
+  if (!h || look(sim).piece < 0) return null;
   // back before dark, and before the day's work or lessons begin
   const job = p.jobId >= 0 ? B[p.jobId] : null, day = sim.day;
   const from = job ? (day % 6 === (job.restDay >= 0 ? job.restDay : p.id % 6) ? 99 : job.open[0]) : age < 16 && day % 6 !== 5 ? 8 : 99;
@@ -225,7 +225,7 @@ export function chop(sim: Simulation, p: Person): boolean {
   const W = sim.world, a = p.act, h = W.buildings[a.dest];
   if (a.load === undefined) {
     if (!a.arrived) {
-      if (W.piece < 0) { a.load = a.due = 0; return false; } // the last tree is gone
+      if (look(sim).piece < 0) { a.load = a.due = 0; return false; } // the last tree is gone
       if (!walk(W, p, toWood(W), () => (W.woodField = null))) return false;
       a.arrived = true; a.until = sim.tick + a.dur;
       p.rx = p.x + 0.2 + 0.6 * hash2(p.id, a.start); p.ry = p.y + 0.2 + 0.6 * hash2(p.id, a.start + 1);

@@ -95,10 +95,11 @@ where it bears on a number. Two rules were changed after looking: the poor could
 four fifths of the wood was bought because the bar for buying was low, where in Nepal four homes in five gather their own.
 The ranges come from the sources named or are marked as mine.
 
-1. **How much is burnt.** 1.0 to 1.8 cubic metres a head and year. The rule gives 0.9 a head for a home of five, but homes here have three people, and small homes need more a
-   head. More than England is thought to have had, less than half of Sweden. Small worlds: 1.4.
+1. **How much is burnt.** 1.0 to 1.8 cubic metres felled for the fire a head and year, over the whole run. The rule gives 0.9 a head for a home of five, but homes here have three people, and small homes need more a
+   head. More than England is thought to have had, less than half of Sweden. Small worlds: homes burn 1.2, and 1.4 was felled over four years. In the first year it is 1.9 to 2.0,
+   outside the range, because people fill their stacks. What is felled and not burnt lies on the stacks to the last cubic metre.
 2. **How long it takes.** 8 to 24 hours a home and year, which is one to three working days here. With a cart and a near wood it should be 0.6 to 2 days, on foot 3 to
-   9 (from Warde and Baland). Small worlds: 15 to 18 hours.
+   9 (from Warde and Baland). Small worlds: 12 to 18 hours.
 3. **The woods hold.** In the towns that were there from the start 0.25 to 0.6 hectares a head lie in stumps or young growth after 40 years, and the walk is between 0.8 and 1.3 times what it was. A cubic
    metre a head divided by what a hectare gives is 0.3. Firewood by itself did not strip England either (Warde).
 4. **Big towns walk further.** Towns of more than 180 people have 1.02 to 1.3 times the walk of towns under 100. More people need more land, but a wood twice the size is not
