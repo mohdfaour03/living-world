@@ -10,6 +10,7 @@ import { bits, knowHow } from './arts.ts';
 import { hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
 import { BOATS } from './boats.ts';
+import { whittle } from './woods.ts';
 
 /** Switches, as in works.ts. With both off the world is the one it was before this file. `life` stretches how long things last. */
 export const TOOLS = { tools: true, carts: true, life: 1 };
@@ -199,6 +200,7 @@ function supply(sim: Simulation, s: Building, o: Order) {
 
 /** A finished piece goes to whoever wanted it, against payment. If they cannot pay after all it stays with the maker, to use or to sell. */
 function handOver(sim: Simulation, s: Building, o: Order) {
+  whittle(sim, o.is === 'cart' ? 1 : 0.1); // cubic metres of tree in it (GUESSES)
   const to = sim.world.buildings[o.for];
   const sum = o.is === 'tools' ? setPrice(sim) : costOf[o.is](sim);
   let at = s;

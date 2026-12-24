@@ -33,7 +33,9 @@ export const draught = (h: Building) => (h.work?.is === 'new' ? 1 : Math.min(1, 
 /** What this person's house makes of the winter's extra danger: more than 1 in a draughty one, 1 in an ordinary one or in none at all. */
 export function shelter(sim: Simulation, p: Person): number {
   if (!HOME.warm || !WORKS.wear || p.homeId < 0) return 1;
-  return 1 + HOME.cold * SPREAD * (draught(sim.world.buildings[p.homeId]) - HOME_PAR);
+  const h = sim.world.buildings[p.homeId];
+  // with no fire it is as cold inside as out, which is all the worst of walls can do (woods.ts)
+  return 1 + HOME.cold * SPREAD * ((h.cold ? 1 : draught(h)) - HOME_PAR);
 }
 
 /** More than six to a house, which is where the older rules already say it gets too full. The studies draw the line at seven. */

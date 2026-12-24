@@ -13,10 +13,12 @@ export const TILE = {
   PLAZA: 6,
   BRIDGE: 7,
   PARK: 8,
+  STUMPS: 9, // felled, and
+  SAPLINGS: 10, // growing back: see woods.ts
 } as const;
 
 /** movement cost to enter a tile; 0 = impassable. A person gets 12 points per tick. */
-export const TILE_COST = [4, 0, 6, 2, 4, 0, 2, 2, 3];
+export const TILE_COST = [4, 0, 6, 2, 4, 0, 2, 2, 3, 6, 6]; // stumps and thickets are as hard to get through as the wood was, so felling moves nobody's way
 
 const HOURS: Record<BType, { open: [number, number]; rest: number }> = {
   house: { open: [0, 24], rest: -1 },
@@ -52,6 +54,17 @@ export class World {
   noField = false; // and for another farm
   /** after loading: lanes trodden since the town was laid out have lots along them too */
   relist: () => void = () => {};
+  // the woods, kept by woods.ts
+  /** the tile that is being cut, -1 for none, the cubic metres still standing on it, and the hours' walk to it from the middle of town */
+  piece = -1;
+  standing = 0;
+  far = 0;
+  /** cubic metres felled since the record began: for fires, and for everything that is built */
+  taken: [number, number] = [0, 0];
+  /** the day each tile was last cut, for those that have not grown back whole */
+  felled = new Map<number, number>();
+  /** walking distance to that piece, worked out when somebody first goes there */
+  woodField: Uint16Array | null = null;
   /** founds a new farm (with a field) or workshop where there is room */
   addBusiness: (type: 'farm' | 'workshop', surname: string) => Building | null = () => null;
 
@@ -185,7 +198,7 @@ export class World {
     }
 
     // --- lots
-    const free = (t: number) => t === TILE.GRASS || t === TILE.FOREST;
+    const free = (t: number) => t === TILE.GRASS || t === TILE.FOREST || t === TILE.STUMPS || t === TILE.SAPLINGS;
     const fits = (r: Rect) => {
       if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2) return false;
       for (let y = r.y - 1; y <= r.y + r.h; y++)
@@ -384,6 +397,7 @@ export class World {
   /** forget all cached routes and tell renderers the map changed (after loading a saved world) */
   reset() {
     this.fields.clear();
+    this.woodField = null;
     this.version++;
   }
   dropField(id: number) {
@@ -393,12 +407,15 @@ export class World {
   /** Walking-cost distance from every tile to a building's door (lazy, cached). */
   fieldTo(id: number): Uint16Array {
     let f = this.fields.get(id);
-    if (f) return f;
+    if (!f) this.fields.set(id, (f = this.flood(this.buildings[id].doorX, this.buildings[id].doorY)));
+    return f;
+  }
+  /** Walking-cost distance from every tile to this one. */
+  flood(x0: number, y0: number): Uint16Array {
     const { w, h, tiles } = this;
     const n = w * h;
-    f = new Uint16Array(n).fill(65535);
-    const b = this.buildings[id];
-    const src = b.doorY * w + b.doorX;
+    const f = new Uint16Array(n).fill(65535);
+    const src = y0 * w + x0;
     f[src] = 0;
     const heap: number[] = [src]; // key = dist * n + index
     while (heap.length) {
@@ -444,7 +461,6 @@ export class World {
         }
       }
     }
-    this.fields.set(id, f);
     return f;
   }
 }

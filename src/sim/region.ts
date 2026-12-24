@@ -28,6 +28,7 @@ export class Region {
   tiles: Uint8Array;
   elev: Float32Array;
   road: Uint8Array; // 0 nothing to see, 1 a trodden path, 2 a track that carts use, 3 a made and kept road
+  cleared?: Uint8Array; // woods.ts: 0 as it was, 1 felled, 2 growing back
   sites: Site[] = [];
   routes = new Map<number, Route>();
   // ways.ts. None of these is there while its switches are off.

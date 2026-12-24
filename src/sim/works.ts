@@ -10,6 +10,7 @@ import { TILE } from './world.ts';
 import { remember } from './psyche.ts';
 import { borrow, grip } from './tools.ts';
 import { endTurn, free, muster, spare } from './hands.ts';
+import { hew } from './woods.ts';
 
 /**
  * Switches. With all of them off the world is the one it was before this file, byte for byte.
@@ -77,6 +78,7 @@ export interface Work {
   home?: boolean; // whoever ordered it means to live in it
   who?: number; // the tenant paying for it, when the owner does not
   help?: number[]; // neighbours who said they would come today
+  hewn?: boolean; // its timber has been felled
 }
 
 /** What can be seen from the street. The map is painted again only when this changes. */
@@ -417,6 +419,7 @@ function site(sim: Simulation, b: Building) {
     const to = within(sim, purse(sim, b), size);
     if (to !== w.to) return void start(b, 'new', to);
   }
+  hew(sim, w); // trees come before nails
   const far = 1 - w.left / w.all;
   // enough for a third of the job ahead of the work
   const want = w.bare ? 0 : Math.min(w.goods, w.goods * (far + 0.34)) - w.come;
