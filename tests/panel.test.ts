@@ -77,6 +77,9 @@ test('two people of one trade show different lists when their heads differ', () 
   assert.ok(hb.includes(`Never done it, had it from <a data-p="${a.id}">`) && hb.includes('and it once surprised them'), hb);
   assert.ok(hb.includes('for their needs hunger +30; in things coin +5'), hb);
   assert.ok(hb.includes('takes 2.0 hours'), hb);
+  // what would show as nought is left out
+  give(a, lore.read({ v: 1, who: a.key, year: 48, deed: [12], what: [1], with: [18], part: [2], ev: [1], share: [1], ticks: [3], times: [1], outKind: [1, 4, lore.need(3), lore.need(0)], outAmt: [1, 0.001, 0.0002, 0.2] }));
+  assert.ok(headHTML(town, a, words).includes('for their needs hunger +20; in things bread +1,'), headHTML(town, a, words));
   give(a, undefined); give(b, undefined);
 });
 
@@ -102,7 +105,10 @@ test('wordsFrom takes the names that deeds.ts exports, and nothing from a tree w
 
 test('the list of what is imposed by hand has its count at the top, and a row for each of the 44 gifts of the first morning', () => {
   const page = readFileSync(new URL('../docs/by-hand.md', import.meta.url), 'utf8').split(/\r?\n/);
-  const ids = page.map((l) => /^\| (\(?)([A-Z]\d+)\)? \|/.exec(l)).filter((m) => m !== null);
+  // a row is a line of a table that has a column Where, with a letter and a number in its first cell
+  let table = false;
+  const rows = page.filter((l) => { if (!l.startsWith('|')) table = false; else if (l.includes('| Where |')) table = true; return table && /^\| \(?[A-Z]\d+\)? \|/.test(l); });
+  const ids = rows.map((l) => /^\| (\(?)([A-Z]\d+)\)? \|/.exec(l)!);
   const counted = ids.filter((m) => !m[1]).map((m) => m[2]), all = ids.map((m) => m[2]);
   assert.equal(new Set(all).size, all.length, 'no number stands twice');
   const top = /^\*\*([\d,]+) things are written by hand in this world, and ([\d,]+) numbers/.exec(page[2]);
@@ -111,5 +117,5 @@ test('the list of what is imposed by hand has its count at the top, and a row fo
   for (let i = 1; i <= 44; i++) assert.ok(all.includes(`G${i}`), `G${i}`);
   for (const part of ['Part one.', 'Part two.', 'Part three.', 'Part four.', 'Part five.']) assert.ok(page.some((l) => l.startsWith(`## ${part}`)), part);
   // every row says where it stands and how many numbers are typed there
-  for (const l of page) if (/^\| \(?[A-Z]\d+\)? \|/.test(l)) assert.match(l, /\| \d+ \|/, l.slice(0, 40));
+  for (const l of rows) assert.match(l, /\| \d+ \|/, l.slice(0, 40));
 });

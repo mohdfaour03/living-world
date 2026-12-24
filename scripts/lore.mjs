@@ -219,7 +219,7 @@ if (mode === 'run') {
   // A number is anything written in digits in the code, comments and quoted text left out, except 0 and 1 and except a whole number that
   // only picks a place in a list (in square brackets after a name). Lines are those of the commit the page was written against.
   const AT = '59f5e82', root = fileURLToPath(new URL('..', import.meta.url)), page = new URL('../docs/by-hand.md', import.meta.url);
-  const texts = new Map();
+  const texts = new Map(), also = process.env.LORE_ALSO; // another copy of the project, for a file of this round that is not in this tree yet
   const pathOf = (name) => (name.includes('/') ? [name] : [`src/sim/${name}`, `src/ui/${name}`, `src/${name}`, `scripts/${name}`]);
   const read = (name) => {
     if (texts.has(name)) return texts.get(name);
@@ -228,6 +228,7 @@ if (mode === 'run') {
       try { text = execFileSync('git', ['show', `${AT}:${p}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); break; } catch { /* not in that commit: a file of this round, read as it stands */ }
       if (existsSync(root + p)) { text = readFileSync(root + p, 'utf8'); break; }
     }
+    for (const p of also ? pathOf(name) : []) if (text === null && existsSync(`${also}/${p}`)) text = readFileSync(`${also}/${p}`, 'utf8');
     texts.set(name, text === null ? null : bare(text));
     return texts.get(name);
   };
@@ -324,6 +325,7 @@ if (mode === 'run') {
     console.log(`${String(counted.length).padStart(4)} rows, ${String(total.all).padStart(5)} numbers on ${total.lines} lines, ${total.dot} of them with a decimal point`);
     const top = text.findIndex((l) => /^\*\*[\d,]+ things/.test(l)), want = `**${counted.length} things are written by hand in this world, and ${total.all.toLocaleString('en')} numbers are typed on the lines that hold them.**`;
     if (top < 0) bad.push('the page has no line that begins with the count');
+    else if (later.length && text[top].startsWith(`**${counted.length} things`)) { /* the numbers cannot be judged without every file */ }
     else if (!text[top].startsWith(want)) { bad.push(`the top of the page says "${text[top].slice(0, 60)}...", the count is ${counted.length} rows and ${total.all} numbers`); if (rest.includes('write')) text[top] = want + text[top].replace(/^\*\*.*?\*\*/, ''); }
     if (rest.includes('write')) { writeFileSync(page, text.join('\n')); console.log(`written, ${bad.length} places changed or wrong`); }
     for (const b of bad.slice(0, 40)) console.log(`  ${b}`);

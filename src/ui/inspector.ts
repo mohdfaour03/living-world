@@ -54,8 +54,9 @@ export function headHTML(sim: Simulation, p: Person, words: Words = WORDS): stri
   for (const r of rows.slice(0, SHOWN)) {
     const what = [words.deed[r.deed] || `deed ${r.deed}`, r.what > 0 || !words.kind[r.what] ? kind(r.what) : '', kind(r.with), words.part[r.part] || `part ${r.part} of the day`].filter(Boolean);
     // a need is shown as on the bars above, in points of a hundred; stuff in its own units, with a minus for what goes in
-    const needs = r.kinds.map((k, j) => (k < 0 ? `${esc(words.need[lore.need(k)] || `need ${lore.need(k)}`)} ${signed(100 * r.amounts[j], 1)}` : '')).filter(Boolean);
-    const stuff = r.kinds.map((k, j) => (k >= 0 ? `${kind(k)} ${signed(r.amounts[j], 2)}` : '')).filter(Boolean);
+    // What would show as nought is left out.
+    const needs = r.kinds.map((k, j) => (k < 0 && Math.abs(r.amounts[j]) >= 0.0005 ? `${esc(words.need[lore.need(k)] || `need ${lore.need(k)}`)} ${signed(100 * r.amounts[j], 1)}` : '')).filter(Boolean);
+    const stuff = r.kinds.map((k, j) => (k >= 0 && Math.abs(r.amounts[j]) >= 0.005 ? `${kind(k)} ${signed(r.amounts[j], 2)}` : '')).filter(Boolean);
     const brings = [needs.length ? `for their needs ${needs.join(', ')}` : '', stuff.length ? `in things ${stuff.join(', ')}` : ''].filter(Boolean).join('; ');
     const minutes = Math.round(r.ticks * (1440 / TICKS_PER_DAY));
     const whom = sim.people.find((q) => q.key === r.from);
