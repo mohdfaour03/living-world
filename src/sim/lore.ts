@@ -1067,7 +1067,7 @@ export function learn(h: Head, day: number, way: number, out: Outcome, levels: L
   let i = find(h, way);
   const fresh = i < 0;
   if (fresh) i = addWay(h, way, NOBODY);
-  const lv = levels !== null && weights !== null ? levels : null, wt = lv !== null ? weights : null;
+  const lv = levels && weights ? levels : null, wt = lv !== null ? weights : null; // a caller without types may leave them out
   const kinds = out.kinds, amounts = out.amounts, n = kinds.length < amounts.length ? kinds.length : amounts.length;
   const time = h.time > 0 ? h.time : 0, came = out.came > 0 ? out.came : 0, least = HEAD.least;
   // what the doing brought, and how much of that is stuff whose worth is the caller's own account of what pays later
@@ -1153,7 +1153,7 @@ export function see(h: Head, day: number, way: number, out: Outcome, levels: Lev
   let i = find(h, way);
   const fresh = i < 0;
   if (fresh) i = addWay(h, way, who);
-  const lv = levels !== null && weights !== null ? levels : null, wt = lv !== null ? weights : null;
+  const lv = levels && weights ? levels : null, wt = lv !== null ? weights : null; // a caller without types may leave them out
   const n = out.kinds.length < out.amounts.length ? out.kinds.length : out.amounts.length;
   const time = h.time > 0 ? h.time : 0, came = out.came > 0 ? out.came : 0;
   const got = came > 0 ? came * brought(h, out.kinds, out.amounts, n, lv, wt) : 0, held = fresh ? 0 : h.share[i] * brings(h, i, lv, wt);
