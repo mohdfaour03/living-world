@@ -1,4 +1,4 @@
-// Where the rules about wood, ways, boats, neighbours and the shared table meet. Each test marked `todo` shows a fault that is still
+// Where the rules about wood, ways, boats, neighbours and the shared table meet. Each test showed a fault that was there on 24 December 2026 and is
 // there: it says what ought to hold, and fails. Whoever mends the fault takes the mark away. Run with: node --test tests/check.test.ts
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,7 +70,7 @@ test('through wars, ruin and new towns everybody is in one place, and nobody is 
 });
 
 // ---------------------------------------------------------------- wood
-test('a cart that is out for wood is not in the yard as well', { todo: 'errand() asks cartAt(), and setOut() only wears the cart: it is never lent, so a dozen people take the same one on one morning' }, () => {
+test('a cart that is out for wood is not in the yard as well', () => {
   const T = make('rook', 1, 100).towns[0], W = T.world;
   days(T.realm!, 1);
   while (T.season !== 1) T.tick += DAY;
@@ -85,7 +85,7 @@ test('a cart that is out for wood is not in the yard as well', { todo: 'errand()
   assert.ok(out > 0, 'nobody wanted a cart, so this shows nothing');
   assert.equal(out, 1, `${out} people out with the one cart in town`);
 });
-test('where the last tree has been felled, timber is not cheaper than ever', { todo: 'nextPiece() sets W.far to 0 when no tree is left, and haul() then takes days off the job; fell() hands out wood nobody can have cut' }, () => {
+test('where the last tree has been felled, timber is not cheaper than ever', () => {
   const T = make('rook', 1, 80).towns[0], W = T.world;
   days(T.realm!, 1);
   const usual = price(T, 1);
@@ -96,7 +96,7 @@ test('where the last tree has been felled, timber is not cheaper than ever', { t
   assert.ok(price(T, 1) >= usual && haul(T, 1, 12) >= 0, `a frame costs ${price(T, 1).toFixed(0)} with no tree in reach, and ${usual.toFixed(0)} with a wood`);
   assert.equal(W.taken[1], had, '50 cubic metres came from a land without trees');
 });
-test('a load of wood is not lost when whoever carries it is called to the road', { todo: 'sendAway() puts another errand in place of this one, with the load on it' }, () => {
+test('a load of wood is not lost when whoever carries it is called to the road', () => {
   const R = make('saved', 1, 80), T = R.towns[0];
   days(R, 13);
   let p: Person | undefined;
@@ -108,7 +108,7 @@ test('a load of wood is not lost when whoever carries it is called to the road',
 });
 
 // ---------------------------------------------------------------- the map in people's heads
-test('a remembered way is the best way over the map as it is, so that a saved world carries on exactly', { todo: 'addHouse() and addBusiness() only raise W.version: maps drawn before stay in use, and a loaded world draws new ones' }, () => {
+test('a remembered way is the best way over the map as it is, so that a saved world carries on exactly', () => {
   const R = make('rook', 1, 100), W = R.towns[0].world;
   days(R, 2);
   for (let i = 0; i < 6; i++) { W.addHouse(); W.addBusiness('workshop', 'Test'); }
@@ -121,7 +121,7 @@ test('a remembered way is the best way over the map as it is, so that a saved wo
 });
 
 // ---------------------------------------------------------------- newcomers, and small children
-test('somebody who has just come to town is at home once', { todo: 'settle() puts them into the house with the errand they had at home still not done, and move() puts them in again; an older fault, but minded() in care.ts takes the ghost for a grown-up' }, () => {
+test('somebody who has just come to town is at home once', () => {
   const R = make('elm', 2, 90), A = R.towns[0], B = R.towns[1];
   days(R, 2);
   while (R.tick % DAY !== 60) R.step();
@@ -146,10 +146,10 @@ function onlyTwo(change: (T: Simulation, a: Person, b: Person) => void) {
   change(T, a, b);
   return passage(R, 3, far);
 }
-test('no ship takes a mother from the child at her breast', { todo: 'crew() in boats.ts does not ask, as free() in ways.ts does; nor does trade() in realm.ts, which is older' }, () => {
+test('no ship takes a mother from the child at her breast', () => {
   assert.equal(onlyTwo((_T, a) => { a.nurse = 0.28; }), null);
 });
-test('nobody is sent off who is the only one at home with a small child', { todo: 'neither crew() in boats.ts nor trade() in realm.ts nor free() in ways.ts asks who feeds the children meanwhile' }, () => {
+test('nobody is sent off who is the only one at home with a small child', () => {
   assert.equal(onlyTwo((T, a) => {
     const c = T.living.find((q) => T.age(q) < 5 && !q.parents.includes(a.id))!, h = T.home(a)!;
     for (const id of h.residents.slice()) if (id !== a.id) T.setHome(T.people[id], null);
@@ -158,7 +158,7 @@ test('nobody is sent off who is the only one at home with a small child', { todo
 });
 
 // ---------------------------------------------------------------- neighbours
-test('a neighbour who has done their day is fed and remembered, though whoever asked them has set out for the next town', { todo: 'endTurn() stops when the one who asked is away, with the rest of the family at the table' }, () => {
+test('a neighbour who has done their day is fed and remembered, though whoever asked them has set out for the next town', () => {
   const T = make('yard', 1, 90).towns[0];
   days(T.realm!, 1);
   const a = T.living.find((q) => q.married && T.home(q) && T.people[q.partnerId].homeId === q.homeId)!, p = T.living.find((q) => T.age(q) > 20 && q.homeId !== a.homeId)!, h = T.home(a)!;
@@ -170,7 +170,7 @@ test('a neighbour who has done their day is fed and remembered, though whoever a
 });
 
 // ---------------------------------------------------------------- ways
-test('a bridge is not finished because those who were building it are called home', { todo: 'recall() ends the job through home(), which sets the bridge up whole and pays the whole sum' }, () => {
+test('a bridge is not finished because those who were building it are called home', () => {
   const R = make('bridge', 3, 80), G = R.region;
   for (const s of R.towns) s.step = () => { s.tick++; };
   (R as unknown as { daily(): void }).daily = () => {};
@@ -187,14 +187,14 @@ test('a bridge is not finished because those who were building it are called hom
 });
 
 // ---------------------------------------------------------------- boats
-test('a boat whose people have all died on the way is still a boat', { todo: 'arrive() moors a boat only through homeward(), which it does not come to when nobody aboard is alive; a cart is left at a farm' }, () => {
+test('a boat whose people have all died on the way is still a boat', () => {
   const { R, T } = port(), p = voyage(R), was = boats(R);
   assert.ok(p.boat && p.sea);
   for (const e of p.people) T.die(T.people[e.id], 'a test');
   arrive(R, p);
   assert.ok(Math.abs(boats(R) - was) < 1e-6, `${(was - boats(R)).toFixed(2)} of a boat is gone`);
 });
-test('movers who find the town in ruins do not lose their boat', { todo: 'arrive() lets them walk in at the first living town and forgets the boat' }, () => {
+test('movers who find the town in ruins do not lose their boat', () => {
   const { R } = port(), was = boats(R);
   inside(R).abandon(3);
   const p = R.parties.find((q) => q.boat && q.kind === 'migrants')!;
@@ -203,13 +203,13 @@ test('movers who find the town in ruins do not lose their boat', { todo: 'arrive
   arrive(R, p);
   assert.ok(Math.abs(boats(R) - was) < 1e-6, `${(was - boats(R)).toFixed(2)} of a boat is gone`);
 });
-test('nobody puts to sea in winter, those who leave a town for good either', { todo: 'castOff() does not ask for the season, and docs/boats.md says that nobody does' }, () => {
+test('nobody puts to sea in winter, those who leave a town for good either', () => {
   const { R, T } = port();
   while (T.season !== 3) for (const s of R.towns) s.tick += DAY;
   inside(R).abandon(3);
   assert.ok(!R.parties.some((p) => p.kind === 'migrants' && p.sea), 'a family with children at sea in winter');
 });
-test('those who can go by water do, though the first to leave that morning go where no water leads', { todo: 'castOff() returns at the first party without a way over water, where it should go on to the next' }, () => {
+test('those who can go by water do, though the first to leave that morning go where no water leads', () => {
   const { R, T } = port(), dry = 1, wet = 0;
   assert.ok(!waterway(R.region, R.site[3], R.site[dry]) && waterway(R.region, R.site[3], R.site[wet]));
   const go = (to: number): Party => { const q = T.living.find((x) => x.alive && !x.away && x.partnerId < 0 && T.age(x) > 20 && x.id !== T.mayor && !x.owner && !x.children.length)!; return inside(R).send({ kind: 'migrants', from: 3, to, people: [], group: inside(R).uproot(T, [q], 'elsewhere'), food: 0, goods: 0, coin: 0 }, 2); };
@@ -218,7 +218,7 @@ test('those who can go by water do, though the first to leave that morning go wh
   castOff(R, 3);
   assert.ok(p.sea && p.boat, 'the boat rots at an empty town');
 });
-test('nobody founds a workshop while they are on the road', { todo: 'maybeFound() in sim.ts draws from everybody alive and does not ask who is away; older, but more people are away now' }, () => {
+test('nobody founds a workshop while they are on the road', () => {
   const T = make('rook', 1, 90).towns[0], own = T as unknown as { maybeFound(): void }, was = T.businesses.length;
   days(T.realm!, 1);
   T.links.given = false;
@@ -246,11 +246,11 @@ function twoJobs() {
   T.realm!.step();
   return { T, p };
 }
-test('somebody who was given work while asking for some does not get a second job', { todo: "finish() in mind.ts calls tryHire() without looking whether they have work by now; older, seen when settlers arrive" }, () => {
+test('somebody who was given work while asking for some does not get a second job', () => {
   const { T, p } = twoJobs();
   assert.equal(T.world.buildings.filter((b) => b.employees.includes(p.id)).length, 1, 'on the lists of two places');
 });
-test('the market of a new town does not wait for a keeper who works elsewhere', { todo: 'site() in works.ts takes whoever is on the list for a pair of hands, and of two keepers sends only the first: the job counts as going on (go), nobody else is asked, and it stands still for ever' }, () => {
+test('the market of a new town does not wait for a keeper who works elsewhere', () => {
   const T = make('rook', 1, 90).towns[0], m = T.world.byType.market[0], b = T.world.byType.workshop[0], p = T.people[m.ownerId];
   days(T.realm!, 1);
   assert.ok(!isPublic(m));

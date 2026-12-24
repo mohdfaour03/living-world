@@ -462,7 +462,7 @@ function site(sim: Simulation, b: Building) {
     if (shop && (shop.closed || shop.site !== b.id || shop.employees.length < 2 || !shop.employees.some(knows))) { release(sim, b); shop = null; }
     // those who work here put their own hands to it, all of them while there is nothing else to do
     const busy = b.site !== undefined ? W.buildings[b.site].work?.crew : undefined;
-    const ours = b.type === 'house' || isPublic(b) ? [] : b.employees.filter((id) => fit(sim, sim.people[id]) && !busy?.includes(id));
+    const ours = b.type === 'house' || isPublic(b) ? [] : b.employees.filter((id) => sim.people[id].jobId === b.id && fit(sim, sim.people[id]) && !busy?.includes(id));
     if (!shop && (!ours.some(knows) || (w.to > 0 && purse(sim, b) > price(sim, w.to, bulk(b)) * (w.left / w.all) * 1.6))) {
       let most = 1;
       for (const s of W.byType.workshop) {

@@ -17,6 +17,8 @@ import { spread, townMedian } from './polity.ts';
 import { worth } from './economy.ts';
 import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { together } from './hands.ts';
+import { needed } from './care.ts';
+import { MENDED } from './mended.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 import { recall, stepWays, tread } from './ways.ts';
 import { afloat, back, castOff, dailyBoats, embark, fare, moor, passage, sail, venture, waterway, type Venture } from './boats.ts';
@@ -436,7 +438,7 @@ export class Realm {
     for (let k = 0; k < 40; k++) {
       const p = r.pick(sim.living);
       const age = sim.age(p);
-      if (!p.alive || p.away || p.sick || p.pregnant || age < 19 || age > 66 || p.jailUntil > sim.tick || p.money < 60 || p.id === sim.mayor || under(sim, p, 'notrade')) continue;
+      if (!p.alive || p.away || p.sick || p.pregnant || (MENDED.nurse && (p.nurse || needed(sim, p))) || age < 19 || age > 66 || p.jailUntil > sim.tick || p.money < 60 || p.id === sim.mayor || under(sim, p, 'notrade')) continue;
       const s = Math.log(p.money) * 0.3 + p.t.open * 0.5 + p.h[3] * 0.5 + (p.goal === 'wealth' ? 0.7 : 0) + (p.trips ? 0.8 : 0) + (p.jobId < 0 ? 0.3 : 0) + r.next() * 0.4;
       if (s > ms) {
         ms = s;
@@ -530,6 +532,7 @@ export class Realm {
       if (p.boat && !this.ruined[p.to]) moor(host, p.boat); // it stays where they do
       if (this.ruined[p.to]) {
         const to = this.live()[0];
+        if (p.boat && waterway(this.region, this.site[p.to], this.site[to])) moor(this.towns[to], { b: -1, life: p.boat.life });
         return this.admit(p.group, p.from, to);
       }
       return this.admit(p.group, p.from, p.to);
@@ -567,6 +570,7 @@ export class Realm {
       this.mingle(host, lead, home, 7);
       return this.homeward(p);
     }
+    if (p.boat && !this.ruined[p.to]) moor(host, { b: -1, life: p.boat.life });
     if (p.cart && !this.ruined[p.to]) leaveCart(host, p.cart.life); // whoever drove it died on the way
     if (p.kind === 'aid' && !this.ruined[p.to]) {
       const m = host.world.byType.market;
@@ -1403,7 +1407,7 @@ export class Realm {
       else if (Math.abs(w.score) >= 2) this.endWar(w, `${this.towns[was].townName} gave up ${host.townName}`);
     } else if (over) this.endWar(w, `${this.towns[p.from].townName} took plunder and went home`);
     // what floats is plunder too, for those whose home has water
-    const prize = afloat() && reach > 0.6 && waterway(this.region, this.site[p.to], this.site[p.from]) ? cartAt(host, 'boat') : null;
+    const prize = afloat() && host.season !== 3 && reach > 0.6 && waterway(this.region, this.site[p.to], this.site[p.from]) ? cartAt(host, 'boat') : null;
     if (prize) p.boat = { b: -1, life: lend(prize, 'boat') };
     this.homeward(p, { coin, food });
   }

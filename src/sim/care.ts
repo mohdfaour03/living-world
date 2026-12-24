@@ -100,6 +100,8 @@ export function payFor(sim: Simulation, p: Person, home: Building | null, cost: 
 }
 
 /** Someone old enough to put food in a small child's hand: grown-ups, and brothers and sisters from about eight. */
+/** The only one at home who could look after a child under five. */
+export const needed = (sim: Simulation, p: Person) => { const at = sim.home(p)?.residents ?? []; return at.some((id) => sim.age(sim.people[id]) < 5) && !at.some((id) => id !== p.id && !sim.people[id].away && sim.age(sim.people[id]) >= 14); };
 const minded = (sim: Simulation, c: Person, home: Building) => home.occupants.some((id) => id !== c.id && sim.age(sim.people[id]) >= 8);
 
 /** A hungry child under five gets its milk, and its share of what is in the house if somebody is there to give it. */

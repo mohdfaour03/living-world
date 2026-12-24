@@ -1,6 +1,7 @@
 import type { Simulation } from './sim.ts';
 import { TILE_COST } from './world.ts';
 import { DAYS_PER_YEAR, TICKS_PER_DAY, type ActKind, type BType, type Building, type Person } from './types.ts';
+import { MENDED } from './mended.ts';
 import { CARE, feed, lacking, payFor, portion, purse } from './care.ts';
 import { clamp, hash2 } from './rng.ts';
 import { SALES_TAX } from './sim.ts';
@@ -535,7 +536,7 @@ function finish(sim: Simulation, p: Person) {
       if (b.type === 'market') shopAt(sim, p, b); // shop staff fill their own baskets at closing
       break;
     case 'seekjob':
-      if (!sim.tryHire(p)) {
+      if ((!MENDED.job || p.jobId < 0) && !sim.tryHire(p)) {
         sim.log(p, 'no_job');
         remember(sim, p, 'no_job', -1, -0.5, 1.5);
       }

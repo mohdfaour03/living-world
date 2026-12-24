@@ -180,8 +180,10 @@ test('a saved world carries on exactly, with people out on the road and at a riv
   assert.ok(R.region.gangs.some((g) => g.ids.length && g.fund === undefined), 'nobody is on the road');
   same(3);
   R.region.bridges = [];
-  while (R.day < 12) R.step(); // the water is low from today, and at eight they decide
-  for (const s of R.towns) { s.treasury += 4000; for (const m of s.world.byType.market) m.stockGoods += 20; }
+  while (R.day < 12) R.step();
+  until(R, 47); // the water is low from today, and at eight they decide: just before that the towns have the coins and the timber for it.
+  // On the workshops' shelves too: at eight the river traders take what a market has over, and leave a workshop two goods a hand
+  for (const s of R.towns) { s.treasury += 4000; for (const b of [...s.world.byType.market, ...s.world.byType.workshop]) b.stockGoods += 20; }
   until(R, 60);
   assert.ok(R.region.gangs.some((g) => g.fund! > 0 && g.ids.length === 4), 'nobody is at a river');
   same(12);

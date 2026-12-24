@@ -65,7 +65,7 @@ function nextPiece(sim: Simulation) {
   const W = sim.world, { f, near } = trees(W);
   W.piece = near[0] ?? -1; W.woodField = null;
   W.standing = near.length ? W.standing + stock(W, near[0], sim.day) : 0;
-  W.far = near.length ? f[near[0]] / 72 : 0; // twelve points a tick, six ticks an hour
+  W.far = near.length ? f[near[0]] / 72 : Math.max(W.far, WOOD_PAR); // twelve points a tick, six ticks an hour
 }
 /** Another piece, if a house or a field was laid out on this one, or if there was none and trees have grown back. */
 function look(sim: Simulation): World {
@@ -77,8 +77,9 @@ const toWood = (W: World) => (W.woodField ??= W.flood(W.piece % W.w, (W.piece / 
 /** So much wood is felled, for the fire or for something that is made. */
 export function fell(sim: Simulation, m3: number, fire = false) {
   const W = look(sim);
+  if (W.piece < 0) return;
   W.taken[fire ? 0 : 1] += m3;
-  if (W.piece >= 0) W.standing -= m3;
+  W.standing -= m3;
   while (W.piece >= 0 && W.standing <= 0) {
     W.tiles[W.piece] = TILE.STUMPS; W.felled.set(W.piece, sim.day); W.version++;
     nextPiece(sim);
@@ -201,7 +202,7 @@ export function setOut(sim: Simulation, p: Person, e: Errand) {
   if (e.cart) Object.assign(e.cart, { cash: e.cart.cash + e.fee, carts: Math.max(0, e.cart.carts! - e.haul / 60 / 96) }); // 96 days on the road wear one out, as in tools.ts
   const dur = Math.max(1, Math.round(e.cut / grip(borrow(sim, p, e.cut / SHIFT))) + (e.cart ? Math.round(YOKE) : 0));
   leaveBuilding(sim, p);
-  p.act = { kind: 'wood', dest: e.h.id, arrived: false, start: sim.tick, until: Infinity, dur, with: -1, bring: e.load, due: e.due, cart: !!e.cart };
+  p.act = { kind: 'wood', dest: e.h.id, arrived: false, start: sim.tick, until: Infinity, dur, with: -1, bring: e.load, due: e.due, cart: !!e.cart, ...(e.cart && { yard: e.cart.id }) };
 }
 
 /** One step along a map of distances, at the pace everybody walks. True once they are there, or cut off by water, as in mind.ts. */
@@ -239,6 +240,13 @@ export function chop(sim: Simulation, p: Person): boolean {
   }
   if (!walk(W, p, W.fieldTo(h.id), () => W.dropField(h.id))) return false;
   enterBuilding(sim, p, h);
+  unload(sim, p);
+  p.act = { kind: 'home', dest: h.id, arrived: true, start: sim.tick, until: sim.tick, dur: 1, with: -1 };
+  return true;
+}
+/** The wood goes on the stack, and whoever ordered it pays. Also when they are called away with the load on their back. */
+export function unload(sim: Simulation, p: Person) {
+  const a = p.act, h = sim.world.buildings[a.dest];
   h.logs = (h.logs ?? 0) + a.load!;
   const pays = a.due ? wealth(sim, h) : null, sum = pays ? Math.min(a.due!, pays.money) : 0;
   if (pays) {
@@ -247,6 +255,4 @@ export function chop(sim: Simulation, p: Person): boolean {
     sim.log(pays, 'wood_bought', { o: p.id, m: sum });
   }
   sim.log(p, pays ? 'wood_sold' : 'wood', { b: h.id, m: sum });
-  p.act = { kind: 'home', dest: h.id, arrived: true, start: sim.tick, until: sim.tick, dur: 1, with: -1 };
-  return true;
 }

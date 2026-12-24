@@ -84,10 +84,11 @@ test('so does the island, with its roads, bridges and woods', () => {
   dress(R);
   R.step();
   const from = Date.now();
+  const whole = pixels(new Land(R).picture(1));
   let now = pixels(L.picture(1));
-  while (Date.now() - from < 1500) now = pixels(L.picture(1)); // a few milliseconds of painting at each look
+  while (differ(now, whole) && Date.now() - from < 30000) now = pixels(L.picture(1)); // a few milliseconds of painting at each look, however busy the machine is
   assert.ok(differ(before, now) > 5000);
-  assert.equal(differ(now, pixels(new Land(R).picture(1))), 0);
+  assert.equal(differ(now, whole), 0);
 });
 
 test('looking at a world and reading about it changes nothing in it', () => {

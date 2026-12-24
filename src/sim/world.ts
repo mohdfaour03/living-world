@@ -1,3 +1,4 @@
+import { MENDED } from './mended.ts';
 import { RNG, hash2 } from './rng.ts';
 import type { Building, BType, Rect } from './types.ts';
 import { MARKET_NAMES, PARK_NAMES, SURNAMES, TAVERN_NAMES, WORKSHOP_KINDS } from './names.ts';
@@ -340,7 +341,7 @@ export class World {
           : place('workshop', `${surname} ${rng.pick(WORKSHOP_KINDS)}`, 3, 3, rng.range(0.1, 0.9), TILE.BUILDING, cands);
       const room = type === 'farm' ? (x: number, y: number, s: number) => !!holding(x, y, s) : (x: number, y: number, s: number) => fits(sideRect(x, y, s, 3, 3));
       const b = build() ?? (WORKS.lanes && lane(room, type === 'farm' ? 10 : 7) ? build() : null);
-      if (b) this.version++;
+      if (b) MENDED.maps ? this.reset() : this.version++;
       if (type === 'farm') this.noField = !b;
       return b;
     };
@@ -350,7 +351,7 @@ export class World {
       const build = () => place('house', name, w, h, 0, TILE.BUILDING, cands) ?? place('house', name, 2, 2, 0, TILE.BUILDING, cands);
       const b = build() ?? (WORKS.lanes && lane((x, y, s) => fits(sideRect(x, y, s, 3, 2)), 7) ? build() : null);
       this.full = !b;
-      if (b) this.version++; // cached paths that now hit the new walls are dropped lazily, see dropField
+      if (b) MENDED.maps ? this.reset() : this.version++; // cached paths that now hit the new walls are dropped lazily, see dropField
       return b;
     };
   }

@@ -160,6 +160,7 @@ export interface Action {
   load?: number; // and what they have on them now
   due?: number; // what they are paid for it, if it is for others
   cart?: boolean; // they have a cart with them
+  yard?: number; // whose it is
 }
 
 /** Compact event record. Turned into prose only when someone looks at it. */

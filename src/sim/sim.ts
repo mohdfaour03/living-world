@@ -29,7 +29,8 @@ import { firstArts, pickUp, practise, tillage } from './arts.ts';
 import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, openAir, roofs } from './works.ts';
 import { spare } from './hands.ts';
 import { dailyTools } from './tools.ts';
-import { dailyWoods, oldWoods } from './woods.ts';
+import { dailyWoods, oldWoods, unload } from './woods.ts';
+import { MENDED } from './mended.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
 import { crowded, firstIll, shelter } from './home.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
@@ -464,7 +465,8 @@ export class Simulation {
     const where = house ?? this.world.byType.park[0] ?? this.world.byType.plaza[0];
     p.x = where.doorX;
     p.y = where.doorY;
-    p.act.dest = where.id;
+    if (p.act.arrived || !MENDED.once) p.act.dest = where.id;
+    else p.act = { kind: 'home', dest: where.id, arrived: true, start: this.tick, until: this.tick, dur: 1, with: -1 };
     enterBuilding(this, p, where);
     p.prx = p.rx;
     p.pry = p.ry;
@@ -852,7 +854,7 @@ export class Simulation {
       const c = r.pick(this.living);
       const a = this.age(c);
       const driven = c.goal === 'wealth' || c.goal === 'standing';
-      if (!c.alive || c.owner || a < 20 || a > 60 || c.money < (driven ? 80 : 130)) continue;
+      if (!c.alive || (MENDED.away && c.away) || c.owner || a < 20 || a > 60 || c.money < (driven ? 80 : 130)) continue;
       // ambition counts for as much as money when it comes to who takes the leap
       const nerve = (q: Person) => q.money * (q.goal === 'wealth' || q.goal === 'standing' ? 2 : 1) * Math.exp(q.h[3]);
       if (!founder || nerve(c) > nerve(founder)) founder = c;
@@ -1909,6 +1911,7 @@ export class Simulation {
   }
   // ---------------------------------------------------------------- journeys
   sendAway(p: Person, party: number) {
+    if (p.act.kind === 'wood' && p.act.load) unload(this, p);
     leaveBuilding(this, p);
     p.away = party;
     p.act = { kind: 'away', dest: p.act.dest, arrived: false, start: this.tick, until: Infinity, dur: 0, with: -1 };

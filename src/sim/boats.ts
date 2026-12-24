@@ -8,6 +8,7 @@ import { LAND, TRAVEL_PER_DAY, type Region, type Route } from './region.ts';
 import type { Simulation } from './sim.ts';
 import { DAYS_PER_YEAR, TICKS_PER_DAY, type Building, type Person } from './types.ts';
 import { remember } from './psyche.ts';
+import { needed } from './care.ts';
 import { TOOLS, askCart, boatPrice, cartAt, leaveCart, lend } from './tools.ts';
 
 /** Switches, as in works.ts. Without `boats` nobody has one; without `storms` none is lost. `work` stretches what it takes to build one. */
@@ -131,7 +132,7 @@ const hire = (sim: Simulation, way: Route) => (upkeep(sim) / DAYS_PER_YEAR) * 2 
 /** Hands for a voyage: kin of whoever leads it, then those without work, then the curious. */
 function crew(sim: Simulation, n: number, lead: Person | null): Person[] | null {
   const want = (p: Person) => (lead && sim.isKin(lead, p) ? 2 : 0) + (p.jobId < 0 ? 1 : 0) + p.t.open;
-  const fit = sim.living.filter((p) => p.alive && p !== lead && !p.away && !p.sick && !p.pregnant && !p.owner && p.id !== sim.mayor && p.jailUntil <= sim.tick && p.health > 0.5 && sim.age(p) >= 16 && sim.age(p) < 60);
+  const fit = sim.living.filter((p) => p.alive && p !== lead && !p.away && !p.sick && !p.pregnant && !p.nurse && !needed(sim, p) && !p.owner && p.id !== sim.mayor && p.jailUntil <= sim.tick && p.health > 0.5 && sim.age(p) >= 16 && sim.age(p) < 60);
   return fit.length < n ? null : fit.sort((a, b) => want(b) - want(a) || a.id - b.id).slice(0, n);
 }
 export interface Passage { way: Route; owner: Building; lead: Person | null; crew: Person[]; pay: number; fee: number }
@@ -226,10 +227,12 @@ export function moor(sim: Simulation, boat: { b: number; life: number }) {
 }
 /** The last to leave a town that is given up go in its boats, where the water leads to the same place, and keep them there. */
 export function castOff(R: Realm, i: number) {
+  if (R.towns[i].season === 3) return;
   for (const p of R.parties) {
     if (p.kind !== 'migrants' || p.from !== i || p.start !== R.tick || p.boat) continue;
     const b = R.towns[i].world.buildings.find((x) => (x.boats ?? 0) > 0.05), way = b && waterway(R.region, R.site[i], R.site[p.to]);
-    if (!way) return;
+    if (!b) return;
+    if (!way) continue;
     Object.assign(p, { boat: { b: -1, life: lend(b, 'boat') }, sea: way, end: p.start + Math.round(way.days * TICKS_PER_DAY) });
   }
 }

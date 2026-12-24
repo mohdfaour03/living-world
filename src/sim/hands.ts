@@ -130,7 +130,7 @@ export function endTurn(sim: Simulation, p: Person) {
   const part = (TURN - t.n) / TURN;
   if (t.for === undefined || part <= 0) return;
   const a = sim.people[t.for];
-  if (!a.alive || a.away) return;
+  if (!a.alive) return;
   const r = sim.rel(a, p.id), back = sim.rel(p, a.id), table = sim.home(a);
   r.owe = (r.owe ?? 0) + part;
   back.owe = (back.owe ?? 0) - part;

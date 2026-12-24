@@ -285,8 +285,9 @@ function equip(sim: Simulation, b: Building, coming: number) {
 /** The best cart or boat standing in town today, by the place that owns it. */
 export function cartAt(sim: Simulation, is: Craft = 'cart'): Building | null {
   const k = YARD[is];
-  let best: Building | null = null;
-  for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) if ((b[k] ?? 0) > 0.05 && Math.min(1, b[k]!) > Math.min(1, best?.[k] ?? 0)) best = b;
+  let best: Building | null = null, most = 0.05;
+  const out = (b: Building) => (is === 'cart' ? sim.living.filter((p) => p.act.kind === 'wood' && p.act.yard === b.id).length : 0); // gone for wood
+  for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) if (b[k]) { const n = Math.min(1, b[k]! - out(b)); if (n > most) { most = n; best = b; } }
   return best;
 }
 /** One cart leaves the yard, or one boat the shore. The number is how much life is left in it. */

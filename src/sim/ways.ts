@@ -11,6 +11,7 @@ import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, type Building, type Pers
 import { hash2 } from './rng.ts';
 import { borrow, grip } from './tools.ts';
 import { TREES, whittle } from './woods.ts';
+import { needed } from './care.ts';
 
 /** Switches. With `worn` off the world is the one it was before this file, byte for byte, and the others do nothing. mud: soft ground is heavy going in winter where no road was made. */
 export const WAYS = { worn: true, bridges: true, roads: true, mud: true };
@@ -110,7 +111,7 @@ function wearIn(G: Region, live: number[]) {
 /** Those who could go: grown, well, not nursing, not in the lock-up, and not on a building site today. */
 function free(sim: Simulation): (p: Person) => boolean {
   const on = new Set(sim.world.buildings.flatMap((b) => b.work?.crew ?? []));
-  return (p) => p.alive && !p.away && !p.sick && !p.pregnant && !p.nurse && !p.starving && p.jailUntil <= sim.tick && p.id !== sim.mayor && !on.has(p.id) && !p.turn && sim.age(p) >= 16 && sim.age(p) < 60;
+  return (p) => p.alive && !p.away && !p.sick && !p.pregnant && !p.nurse && !needed(sim, p) && !p.starving && p.jailUntil <= sim.tick && p.id !== sim.mayor && !on.has(p.id) && !p.turn && sim.age(p) >= 16 && sim.age(p) < 60;
 }
 function send(R: Realm, who: Person[], g: Omit<Gang, 'id' | 'ids' | 'start'>) {
   const sim = R.towns[g.w], id = R.seq++;
@@ -121,7 +122,7 @@ function send(R: Realm, who: Person[], g: Omit<Gang, 'id' | 'ids' | 'start'>) {
 function home(R: Realm, g: Gang) {
   const G = R.region, sim = R.towns[g.w], ticks = R.tick - g.start, camp = g.fund !== undefined;
   G.gangs = G.gangs.filter((x) => x !== g);
-  const back = g.ids.map((id) => sim.people[id]).filter((p) => p.alive), each = (g.fund ?? 0) / back.length;
+  const back = g.ids.map((id) => sim.people[id]).filter((p) => p.alive), part = camp && R.tick < g.till ? ticks / (g.till - g.start) : 1, each = ((g.fund ?? 0) * part) / back.length; // called home early: paid for the days they were there
   for (const p of back) {
     const { hunger, energy } = p; // at a river they slept, and ate what was bought for them; a day on the road is a day's work like any other (rates as in mind.ts)
     sim.bringHome(p);
@@ -129,11 +130,11 @@ function home(R: Realm, g: Gang) {
     p.energy = camp ? energy : Math.max(0, energy - ticks * 0.0098);
     if (camp) { p.money += each; p.earned += each; p.incomeYear += each; }
   }
-  if (!back.length) sim.treasury += g.fund ?? 0;
-  else if (!camp) lay(R, g.w, g.work);
+  sim.treasury += (g.fund ?? 0) * (back.length ? 1 - part : 1);
+  if (back.length && !camp) lay(R, g.w, g.work);
   const b = camp && back.length ? G.bridges!.find((x) => x.i === g.i) : undefined, by = G.fords.find((f) => f.i === g.i)?.by ?? [], fresh = b && b.since === undefined;
-  if (b) Object.assign(b, { at: b.of, wear: 0, since: b.since ?? R.day });
-  if (!fresh) return;
+  if (b && part === 1) Object.assign(b, { at: b.of, wear: 0, since: b.since ?? R.day });
+  if (!fresh || part < 1) return;
   R.event('bridge', g.w, { b: R.live().filter((k) => k !== g.w && by[R.site[k]] > 0).sort((x, y) => by[R.site[y]] - by[R.site[x]])[0] });
   G.connect(R.live().map((k) => R.site[k]));
 }
