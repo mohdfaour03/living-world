@@ -1,0 +1,164 @@
+# People choose by what they have learned: what should follow? (24 December 2026)
+
+The owner asked whether anything in this world is not put there by hand. A reading of all the rules on the same day found that every choice
+anybody makes is a sum with weights typed by hand, a little dice, and the highest sum wins, and that nobody ever learns from what an act did
+for them ([by-hand.md](by-hand.md), the first of its fifteen worst). Since this round every person can carry a list of the things they know
+how to do, with what they believe comes of each. They fill it from what happens to them, from what they see and from what they are told, and
+they can choose what to do next by it. All of that is behind switches that are off as the world is played. `scripts/lore.mjs` sets it beside
+the old rules. **Nothing large has been run.** This page says what the rules are, what in them is still written by hand, and what is expected.
+
+## What the rules say
+The list in a person's head is `src/sim/lore.ts`, called the head. What the towns do with it is `src/sim/deeds.ts`. The same head is used by the
+bands of the experiment with materials, which this page leaves out.
+
+**The head**
+- **A way.** What somebody knows how to do is a way, and a way is five things: a deed, what it is done to, with what or where or with whom,
+  the part of the day, and a few settings. "Buy, bread, at the market, in the morning" is one way and the same in the evening is another. In
+  the towns the second and third are a kind of stuff or a role, such as home, their work or a friend's house. They are never one building or
+  one person, because people move between towns and take their heads along.
+- **A belief.** For each way a person knows they hold: the share of tries that came to anything, how long it takes, what came of it in up to
+  four kinds (a need eased, or stuff gained, with a minus for what went in), how much the results varied, when they last did it, how often,
+  whom they had it from, and whether it once surprised them.
+- **How badly off somebody is** is one number: for each need a weight times the square of what is lacking, added up. Nothing in the head
+  ranks one want above another.
+- **Choosing.** Of the ways they know that can be begun now, a person looks at the twelve they believe best and at two more drawn at random.
+  For each they reckon the share of tries that come to anything, times how far the believed outcome would bring that number down plus what
+  the stuff in it is worth to them, less the time at what their time usually brings, plus doubt. Doubt is a throw of the dice, larger where
+  results have varied and evidence is thin. The largest sum is done. The head holds no hour, no age and no threshold of hunger or money.
+- **Learning.** A doing moves the belief towards what happened, much while evidence is thin and by a twentieth at least. Evidence loses half
+  its weight in two years. A try that came to nothing moves only the share of tries and the time. A result far from the belief marks the way
+  as odd. Seeing somebody else finish a way counts for half a doing, and being told of one for 0.3.
+- **Telling.** In a talk somebody tells one way, drawn by how often they have done it, three times as likely if it once surprised them. A way
+  they have only heard of is not told on.
+- **Something new.** Now and then a person tries a way they know with one thing changed. In the towns that is the place or the part of the
+  day. The new way starts at half of what its parent is believed to bring, with next to no evidence. "Tried, no good" stays in the head and is
+  told like anything else.
+- **Lost.** A way that only one person knew is gone when they die.
+
+**The towns**
+- **Switches.** `watch`: every head records what its owner did under the old rules and what came of it, and nothing else changes. `choose`:
+  whoever has watched for three years chooses by their head, and the scoring in `decide()` is no longer asked about them. `gates`: the old
+  order for the hungry who cannot pay stays. `share` says what part of the people choose, so that both kinds can live in one town. With every
+  switch off no person carries a head, and the saved world is the one it was.
+- **Deeds.** There is one deed for each kind of act there was: eat, eat out, sleep, stay home, be with others, take their ease, play, court,
+  work, look for work, go to school, go to the clinic, buy, fetch wood, grind, work on a house, go to the festival, protest, borrow, lean on
+  a friend, beg, take. A deed is begun the way the old rules began the act, at today's place and for today's length of stay.
+- **Whether a deed can be begun now** is a test of facts: the place is there and its door is open, the shelf is not empty, the coin is in the
+  purse, the body is able, there is light.
+- **What came of it.** When a way begins and when it ends the towns note the person's needs, coin, pantry, logs and flour, add back what the
+  body ran down by itself in between, and hand the difference to the head. Pay that arrives while the work goes on falls inside the act. What
+  the morning's rules move, such as profit shares, rent, tax, welfare and interest, is left out.
+- **Needs.** Eight. Six are the ones the code had (hunger, rest, company, fun, health, comfort), with the weights mood already gave them. Two
+  are read off other people: the hunger and health of those in one's care, and standing. At a person's own night, rest weighs 4.2 times as
+  much.
+- **What pays later.** Somebody who counted only what an act brings at once would never look for work. A place at work therefore counts as a
+  thing held. It is worth what a day with it has brought more than a day without, times the days such a place has usually lasted that
+  person, and those without one hear this from those with one.
+- **Seeing, telling, trying.** Whoever is in the building when a way is finished may see it, with the chance of 0.05 that a worker has of
+  picking up an idea from a workmate. In a talk each tells the other one way, the likelier to a child in their care. With a chance of 0.02 a day, times how far the best they know falls short, a
+  person tries a way they know at another place or in another part of the day.
+- **What stays a rule.** Children under five are fed as before. Children of school age are sent to school. A promised turn on a house is
+  kept. With `gates` on, somebody hungry who cannot pay borrows first, then leans on friends, then begs or takes. Every length of stay and
+  every amount bought is the old one. [by-hand.md](by-hand.md), part five, lists each of these with its place in the code.
+- **The first beliefs come from the old rules.** For three years everybody does what the scoring tells them and learns what it brought. What
+  people know when they begin to choose is therefore what the old rules made them do. A way the old rules never sent anybody on is known to
+  nobody, until somebody tries it as something new.
+
+**Known weak points.** A learner finds every weak point in what the world answers. Three are known before any run. Alms come by a fixed
+chance and fill the stomach without bread being bought, so begging may pay better than work. A debt that cannot be paid is written off. A
+jail feeds its prisoners. None of the three is mended in this round. They are answers of the world, and the plan mends them at the cause,
+which for alms is its fourth stage.
+
+## What is written by hand, and what is not
+By hand: that a way is those five things. The list of 22 deeds and the places each may be done at. The eight needs, their weights and the
+square. That people weigh by one sum, look at fourteen ways and doubt by the dice. How fast they learn, how much seeing and telling count, and
+how often they try something new. How long anybody stays and how much they buy. Who goes to school, who is fed at home, that a promise is
+kept, and the order for the hungry. And everything the world answers when somebody acts: prices, wages, who is hired, alms, the chance of
+being caught, jail and what work yields.
+
+Not written anywhere: what anybody does next, at which place and in which part of the day. What they think it brings. Who knows which way
+and from whom. Whether two people of one trade live alike. Which ways a town loses. Whether more people steal when fewer are caught.
+
+**Not in the rules at all:** nobody can do a thing for which there is no deed, such as gathering, selling their own bread or minding another's
+child. Nobody learns how much to keep by or when to stop, since lengths and amounts are the old ones. Nobody plans beyond the next act, except
+through a place at work. What people know of shelves, prices and doors is exact and not learned.
+
+## Which numbers are guesses
+
+| Number | Where it comes from |
+|---|---|
+| Three years of watching before anybody chooses | A guess. The run tries one and a half and six |
+| The six weights of the old needs: 0.20, 0.21, 0.20, 0.15, 0.12, 0.06 | The weights mood already gave them in `updatePerson`, which were typed in without a source |
+| Those in one's care weigh 0.16 and standing 0.06 | Guesses: half of what hunger and health weigh together, and as little as comfort |
+| At night, rest weighs 4.2 times as much | The 1.1 against 0.26 that the old scoring had for sleep. A guess taken over |
+| The square in "how badly off" | A guess. With it the second half of a want weighs three times as much as the first |
+| A choice looks at 12 ways believed best and 2 at random | Guesses |
+| A doing moves a belief by a twentieth at least; evidence halves in two years | Guesses |
+| A result two roots of the spread from the belief is odd | A guess |
+| Seeing counts 0.5 of a doing and being told 0.3 | Guesses |
+| An odd way is told three times as readily, and a child in one's care is told three times as readily | Guesses |
+| A new way starts at half its parent's belief, with a tenth of a doing as evidence | Guesses |
+| A belief holds four kinds of outcome | A guess, set by the room a head takes |
+| The chance of 0.05 of seeing a way finished | The chance that a worker picks up an idea from a workmate in the old rules (`arts.ts`), itself typed in |
+| A try at something new with a chance of 0.02 a day | The plan's figure, which is the rate of tinkering in the experiment with materials. A guess |
+| A place at work is worth the difference of a day, times the days it lasted | A reckoning of this round. No source |
+
+`trieshalf`, `triesdouble`, `heedhalf` and `heeddouble` halve and double the two strengths of the head, how often people try something new and
+how much a telling counts. `from1` and `from6` change the years of watching. **The weights of the needs are not halved and doubled in this
+run**, although the plan asks that each be. That is still to do before a result is believed.
+
+## Expectations, written before the run
+Written on 24 December 2026, before any large run. Planned: 160 worlds of 20 years, five towns of about 150 people, seeds `lore`, each world
+run thirteen ways: `old`, `watch`, `choose`, `nogates`, `half`, `from1`, `from6`, `trieshalf`, `triesdouble`, `heedhalf`, `heeddouble`, and
+`oldcatch` and `choosecatch`, in which a thief is caught half as often from the eighth year on.
+
+The ranges are the plan's. Its author had run nothing and says so: they come from reading the code, and those without a source are marked.
+Not blind: to test the script, small worlds of two towns of 60 people had been run for three and five years, and their output had been seen.
+What they showed is under the list. Nothing below was moved to fit them. The numbers in square brackets are those the script prints.
+
+1. **Nobody dies of it.** Deaths per 1,000 people a year with choosing are 0.85 to 1.3 times those under the old rules, with the whole 95%
+   range inside [1].
+2. **Nobody starves for it.** The share of people starving on a day is below twice that under the old rules [2].
+3. **Choosers fare like their neighbours.** Where half the people of a town choose and half follow the old rules, the choosers go hungry on
+   0.7 to 1.5 times as many days as the others [3].
+4. **It costs little time.** A simulated year takes 0.9 to 1.3 times as long as under the old rules [4].
+5. **People answer to something the old rules cannot answer to.** After a thief is caught half as often, thefts over the next five years are
+   1.2 to 3 times those of the same worlds left alone. Under the old rules that figure is 0.9 to 1.15, because the chance of being caught
+   plays no part in the old choosing [5].
+6. **People can be wrong.** At year 20 at least one adult in ten holds as bad a way that pays others like them better than what they do [6].
+7. **Towns can differ.** The spread between towns in hours worked by a grown person is at least 1.5 times that under the old rules [7].
+8. **An expected bad result.** Without the conditions for the hungry (`nogates`), begging is among the three best-paid deeds by the hour in
+   more than half of the worlds, and grown people spend at least five times as many hours begging as under the old rules [8].
+9. **The patterns of real life mostly stay.** Of the 14 pattern checks, no more than 3 that held under the old rules are lost with choosing,
+   and mood still follows the clock [9]. The plan's author says of this number that it is theirs and has no source.
+10. **Watching changes nothing.** With `watch` alone, deaths, thefts and hungry days are the same as under the old rules in every world, year
+    by year. The towns' own test compares the saved worlds, heads left out, which is the stricter check.
+
+**What each would mean if it fails.** If 1, 2 or 3 fails, choosing stays off, and the cause is looked for in the table of the best-paid ways
+before any number is changed. If the range of 5 under choosing includes 1, people are not learning from what happens to them. If fewer than
+one adult in fifty holds such a belief as in 6 and towns differ no more than before, the head adds nothing that anybody can see. If begging
+does not spread in 8, the conditions for the hungry can go at once. 1, 2 and 5 should come out the same way in the six variants with other
+strengths and other years of watching. If they do not, a guess decides the answer.
+
+**How the script reads them.**
+- 5 compares thefts per head in the eighth to twelfth year, world by world.
+- 6 needs four readings, and they are fixed here. "What they do" is the way somebody did most often in the last five years for one deed and
+  one thing, such as buying bread. Another way of that deed and thing, at another place or in another part of the day, is "held as bad"
+  when they know it and believe it pays less by the hour. It "pays others like them better" when people of their town and trade, they
+  themselves left out, got more from it by the hour than this person got from their own way, with five doings at least on each side. What a
+  doing paid and what a way is believed to pay are reckoned by one yardstick of the head, at the relief the person is used to. The plan
+  names no margin, so a handful of doings that differ by chance count too. The script therefore also counts where the others got a quarter
+  more, and twice as much. Both margins are guesses of mine.
+- 7 takes the hours a grown person works in a day over the last five years, town by town, and the spread of that between the towns of one
+  world.
+- 8 ranks deeds and not single ways, since the ways of begging differ only by place and part of the day.
+- 9 counts a check as held when it holds in at least half of the towns of 60 people or more.
+
+**What the small worlds had shown.** Two towns of 60 people on the old rules, three and five years: the script ran and its hours of the day
+added up to 24. One such world on an unfinished copy of the towns' rules, with a stand-in for the head: the script ran with `choose` and with
+`half`. In that one world the people who chose went hungry far more often than under the old rules, and nearly every adult was counted under
+6, also with the tighter reading. One small world on unfinished rules shows nothing about hunger or deaths, and nothing is claimed from it.
+It is a reason to look at the table of the best-paid ways first when the large run is in.
+
+## What it showed
+Nothing yet. No large run has been made.
