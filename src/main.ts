@@ -4,7 +4,7 @@ import { MOD_KEYS, SEASONS, TICKS_PER_DAY, type ModKey, type Person } from './si
 import { describeChronicle, esc, fmtDay, fmtTime, occupation } from './sim/text.ts';
 import { ACTIVITY_GROUPS, Renderer, SLOTS, type ColorMode } from './ui/render.ts';
 import { Charts } from './ui/charts.ts';
-import { buildingHTML, personHTML } from './ui/inspector.ts';
+import { buildingHTML, personHTML, wordsFrom } from './ui/inspector.ts';
 import { SIGHTS, doing, icon, sights, tipHTML, townNowHTML, type Sight } from './ui/now.ts';
 import { WorldMap } from './ui/worldmap.ts';
 import { pinch } from './ui/pinch.ts';
@@ -18,13 +18,18 @@ import { loadRealm, saveRealm } from './sim/persist.ts';
 import { orderHTML } from './ui/realmPanels.ts';
 import { LINK_TEXT, type Links } from './sim/culture.ts';
 import { creedShares } from './sim/creed.ts';
-import { HELD_BACK, without } from './sim/rules.ts';
+import { HELD_BACK, RULES as SETS, without } from './sim/rules.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number(params.get(k)) || d));
 if (!params.has('all') && !import.meta.env.VITE_ALL) without(...HELD_BACK); // see rules.ts; VITE_ALL=1 builds a page with everything on, for looking at
+// LORE: the word lore in the address turns watching and choosing on, for this page only. People then choose what to do next by what
+// they have learned (docs/lore.md), and a click on a person shows what they know. The switch is in the address alone: a page opened
+// without the word runs the old rules.
+if (params.has('lore')) Object.assign(SETS.LORE ?? {}, { watch: true, choose: true });
+wordsFrom(Object.values(import.meta.glob('./sim/deeds.ts', { eager: true }))[0]); // the towns' own names for deeds and needs, if that file is in this tree
 let realm = new Realm({ seed: params.get('seed') ?? 'alder', towns: num('towns', 6, 1, 8), population: num('pop', 170, 60, 400) });
 let sim: Simulation = realm.towns[0]; // the town being looked at
 let view: 'world' | 'town' = 'world';
