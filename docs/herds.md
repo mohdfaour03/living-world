@@ -87,7 +87,7 @@ was found on how much better children do in a home with a cow, so no such effect
 ## Expectations, written before the run
 Planned: worlds of 40 years with five towns of about 150 people, with animals and without, and with `dig` at 0.5 and 2.
 
-**Not blind.** About a dozen runs of two to five years had been seen, of five small worlds with three or four towns each, some of them while the rule was still changing. The ranges below were written after those, and before six pairs of two years with and without animals, the last thing seen (`ash`, `elm`, `fir`, `bay`, `oak`, `yew`, four towns each).
+**Not blind.** About a dozen runs of two to five years had been seen, of five small worlds with three or four towns each, some of them while the rule was still changing. The ranges below were written after those, and before six pairs of two years with and without animals, the last thing seen (`ash`, `elm`, `fir`, `bay`, `oak`, `yew`, four towns each; `ash` and `elm` had been run with earlier versions of the rule as well).
 Two rules were changed after looking, because they did what no family would:
 households with bread money killed their calves on the first hungry day, and old couples lost their cow every autumn because nobody could mow for them.
 The ranges come from the sources named or are marked as mine.
