@@ -158,6 +158,8 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'merchant': return `Put their savings into a cargo and set out for ${s} for the first time.`;
     case 'caravan': return `Set out for ${s} with a cargo.`;
     case 'on_foot': return `Set out for ${s} with a load on their back. There was no cart to be had.`;
+    case 'road_duty': return 'Went out with the neighbours to mend the road, the one day a year that every house owes.';
+    case 'bridge_work': return 'Left with a crew to work on a bridge, for a share of the price.';
     case 'robbed': return `Was robbed of a whole cargo on the road to ${s}.`;
     case 'seized': return `Had a cargo seized in ${s} because of the war.`;
     case 'marched': return `Marched to war against ${s}.`;
@@ -351,7 +353,8 @@ export function activity(sim: Simulation, p: Person): string {
   const b = sim.world.buildings[a.dest];
   const l = ACT_LABEL[a.kind] ?? ['Idle', 'Walking'];
   if (p.away) {
-    const j = sim.realm?.parties.find((q) => q.id === p.away);
+    const j = sim.realm?.parties.find((q) => q.id === p.away), g = sim.realm?.region.gangs.find((q) => q.id === p.away);
+    if (g) return g.fund === undefined ? 'Mending the road out of town' : 'Away working on a bridge';
     if (!j || !sim.realm) return 'On the road';
     const to = sim.realm.towns[j.to]?.townName ?? 'the frontier';
     return j.kind === 'army' ? (j.back ? 'Marching home from war' : `Marching on ${to}`) : j.back ? 'Coming home from a trading journey' : `Taking a cargo to ${to}`;

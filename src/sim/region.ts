@@ -1,11 +1,13 @@
 // The land the towns stand on: an island with mountains, forests, rivers and a coast.
 // Where a town sits decides what it is good at, which is what gives towns a reason to trade.
 import { RNG, clamp01, hash2 } from './rng.ts';
+import { WAYS, survey, type Ford, type Gang, type Made } from './ways.ts';
 
 export const LAND = { DEEP: 0, SHALLOW: 1, PLAIN: 2, FOREST: 3, HILL: 4, MOUNTAIN: 5, RIVER: 6, BEACH: 7 } as const;
 /** effort to cross a tile; 0 = impassable */
-const COST = [0, 0, 1, 1.7, 2.3, 6, 2.6, 1.2];
+export const COST = [0, 0, 1, 1.7, 2.3, 6, 2.6, 1.2];
 export const TRAVEL_PER_DAY = 24; // effort a party covers in a day
+export const TRACK = 0.55; // effort on a worn track, against 1 on open ground of the same kind
 
 export interface Site {
   x: number;
@@ -25,9 +27,18 @@ export class Region {
   h = 96;
   tiles: Uint8Array;
   elev: Float32Array;
-  road: Uint8Array;
+  road: Uint8Array; // 0 nothing to see, 1 a trodden path, 2 a track that carts use, 3 a made and kept road
   sites: Site[] = [];
-  private routes = new Map<number, Route>();
+  routes = new Map<number, Route>();
+  // ways.ts. None of these is there while its switches are off.
+  worn?: Float32Array; // 0..1 per tile: how far feet and wheels have worn the ground bare
+  use?: Float32Array; // parties that cross the tile in a year, as the last years went
+  fords: Ford[] = []; // where they cross a river, and which towns they come from
+  bridges?: Made[];
+  paved?: Made[]; // stretches of made road, one per tile
+  gangs: Gang[] = []; // townsfolk out working on a road or a bridge
+  season = 0; // the one the routes were last worked out for
+  version = 0; // goes up when a road on the map looks different
 
   constructor(rng: RNG, wanted: number) {
     const { w, h } = this;
@@ -164,7 +175,7 @@ export class Region {
   }
 
   /** Cheapest paths outward from every tile that satisfies `from`. */
-  private flood(step: (i: number, j: number) => number, from: (i: number) => boolean) {
+  flood(step: (i: number, j: number) => number, from: (i: number) => boolean) {
     const n = this.tiles.length;
     const dist = new Float64Array(n).fill(Infinity);
     const prev = new Int32Array(n).fill(-1);
@@ -216,18 +227,11 @@ export class Region {
 
   /** (Re)draw roads between inhabited sites and work out every route. Neighbours get a road; others travel along them. */
   connect(live: number[]) {
+    if (WAYS.worn) return survey(this, live);
     const S = this.sites;
     const idx = (k: number) => S[k].y * this.w + S[k].x;
     this.road.fill(0);
-    this.routes.clear();
-    const trace = (prev: Int32Array, from: number, to: number) => {
-      const path = [to];
-      while (path[path.length - 1] !== from && prev[path[path.length - 1]] >= 0) path.push(prev[path[path.length - 1]]);
-      return path.reverse();
-    };
-    // uneven ground makes roads bend the way real ones do, instead of running along the grid
-    const bump = (j: number) => 0.62 + hash2(j, 17) * 0.36 + hash2(((j % this.w) / 3) | 0, (((j / this.w) | 0) / 3) | 0) * 0.62;
-    const cost = (_i: number, j: number) => COST[this.tiles[j]] * (this.road[j] ? 0.55 : bump(j));
+    const cost = (_i: number, j: number) => COST[this.tiles[j]] * (this.road[j] ? TRACK : this.bump(j));
     const gap = (a: number, b: number) => Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y);
     const pairs: [number, number][] = [];
     for (const a of live) for (const b of live) if (a < b) {
@@ -237,14 +241,30 @@ export class Region {
     pairs.sort((p, q) => gap(...p) - gap(...q));
     for (const [a, b] of pairs) {
       const f = this.flood(cost, (i) => i === idx(a));
-      for (const i of trace(f.prev, idx(a), idx(b))) this.road[i] = 1;
+      for (const i of this.trace(f.prev, idx(a), idx(b))) this.road[i] = 1;
     }
+    this.chart(live, cost);
+  }
+  /** Uneven ground makes roads bend the way real ones do, instead of running along the grid. */
+  bump(j: number) {
+    return 0.62 + hash2(j, 17) * 0.36 + hash2(((j % this.w) / 3) | 0, (((j / this.w) | 0) / 3) | 0) * 0.62;
+  }
+  private trace(prev: Int32Array, from: number, to: number) {
+    const path = [to];
+    while (path[path.length - 1] !== from && prev[path[path.length - 1]] >= 0) path.push(prev[path[path.length - 1]]);
+    return path.reverse();
+  }
+  /** The best way from every inhabited site to every other place. */
+  chart(live: number[], cost: (i: number, j: number) => number) {
+    const S = this.sites;
+    const idx = (k: number) => S[k].y * this.w + S[k].x;
+    this.routes.clear();
     for (const a of live) {
       const f = this.flood(cost, (i) => i === idx(a));
       for (let b = 0; b < S.length; b++) {
         if (a === b) continue;
         const c = f.dist[idx(b)];
-        this.routes.set(a * 100 + b, { path: trace(f.prev, idx(a), idx(b)), cost: c, days: Math.max(0.5, c / TRAVEL_PER_DAY) });
+        this.routes.set(a * 100 + b, { path: this.trace(f.prev, idx(a), idx(b)), cost: c, days: Math.max(0.5, c / TRAVEL_PER_DAY) });
       }
     }
   }

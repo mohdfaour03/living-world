@@ -17,6 +17,7 @@ import { spread, townMedian } from './polity.ts';
 import { worth } from './economy.ts';
 import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
+import { recall, stepWays, tread } from './ways.ts';
 
 export interface Party {
   id: number;
@@ -229,6 +230,7 @@ export class Realm {
       for (const p of now) this.arrive(p);
     }
     if (t % TICKS_PER_DAY === 48) this.daily();
+    stepWays(this);
   }
 
   refreshStats() {
@@ -323,6 +325,7 @@ export class Realm {
     for (const e of party.people) this.towns[e.w].sendAway(this.towns[e.w].people[e.id], party.id);
     if (this.stats[p.from]) party.news = { f: this.stats[p.from].price, g: this.stats[p.from].goods, day: this.day };
     this.parties.push(party);
+    tread(this, party);
     return party;
   }
   private homeward(p: Party, extra: Partial<Party> = {}) {
@@ -878,6 +881,7 @@ export class Realm {
     this.refreshStats();
   }
   private abandon(i: number) {
+    recall(this, i);
     const sim = this.towns[i];
     const near = this.live().filter((k) => k !== i).sort((a, b) => this.route(i, a).days - this.route(i, b).days)[0];
     if (WORKS.land) {

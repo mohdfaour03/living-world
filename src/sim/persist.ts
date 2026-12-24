@@ -9,6 +9,7 @@ import type { Simulation } from './sim.ts';
 import { Realm } from './realm.ts';
 import type { Building, Person, Rel } from './types.ts';
 import { oldHouses, standing } from './works.ts';
+import { loadWays, saveWays } from './ways.ts';
 
 const FORMAT = 7;
 const JOURNAL = 60; // entries of each living person's daily journal worth keeping
@@ -98,6 +99,7 @@ export function saveRealm(R: Realm): string {
     obs: { ...R.obs, ageDays: Array.from(R.obs.ageDays) },
     totals: R.totals,
     towns: R.towns.map(packTown),
+    ways: saveWays(R.region),
   };
   return JSON.stringify(data, (_k, v) => (v === Infinity ? INF : v));
 }
@@ -137,7 +139,7 @@ export function loadRealm(json: string): Realm {
   R.obs = { ...d.obs, ageDays: Float64Array.from(d.obs.ageDays) };
   R.totals = { ...R.totals, ...d.totals }; // counters added since it was saved start at nought
   d.towns.forEach((t: any, i: number) => unpackTown(R.towns[i], t));
-  R.region.connect(R.live().map((k) => R.site[k]));
+  if (!loadWays(R.region, d.ways)) R.region.connect(R.live().map((k) => R.site[k]));
   return R;
 }
 
