@@ -277,6 +277,11 @@ given above, on the towns' branch as it stood at commit 9bcbd42.
 | of which only give deeds, kinds, roles and needs their numbers | 47 | 0 |
 | All of `lore.ts`, most of them sizes of lists and steps of sums | 87 | 11 |
 
+Each line of the table is one call of `node scripts/lore.mjs count`, with these words after it, in the order of the table: `mind.ts:661-840`;
+`"mind.ts:648-658 and 661-840; woods.ts:172, 175, 183; mills.ts:123, 126"`; `"deeds.ts DEEDS"`; `"deeds.ts pick(), pinched(), ownNight(), up()"`;
+`"deeds.ts WEIGHTS, NIGHT, SEEN, NEW, LORE"`; `"lore.ts HEAD, OUT"`; `"deeds.ts whole"`; `"deeds.ts DEED, STUFF, ROLE, NEED, NEEDS"`; `"lore.ts
+whole"`.
+
 The plan's 270 is near the count for the whole of `mind.ts` by the decimal point, which is 278. `decide()` alone holds 199 numbers by this page's
 rule, and that is the figure used here. The head has 17 guessed numbers and the four kinds a belief holds. The rule counts 16 of those 18, because two
 strengths stand at 1.
