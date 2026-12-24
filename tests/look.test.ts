@@ -98,6 +98,19 @@ test('looking at a world and reading about it changes nothing in it', () => {
   assert.equal(JSON.stringify(saveRealm(R)), was);
 });
 
+test('a world that was looked at carries on exactly like one that was not', () => {
+  const [A, B] = [make(2, 70), make(2, 70)], land = new Land(A);
+  for (let i = 1; i <= 900; i++) {
+    A.step(); B.step();
+    if (i % 90) continue;
+    const s = A.towns[i % 180 ? 1 : 0];
+    paintTown(s, A.towns[0].season); land.picture(A.towns[0].season);
+    for (const x of s.world.buildings) { tipHTML(s, x); buildingHTML(s, x); handsAt(s, x); }
+    townNowHTML(s); townHTML(A, s.idx); overviewHTML(A); sights(s);
+  }
+  assert.equal(JSON.stringify(saveRealm(A)), JSON.stringify(saveRealm(B)));
+});
+
 test('who came to help is on the site, and named', () => {
   const R = make(), s = R.towns[0], { b, who } = raise(s);
   assert.deepEqual(handsAt(s, b), who.map((p) => p.id));

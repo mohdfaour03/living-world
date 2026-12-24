@@ -123,7 +123,7 @@ export function landHTML(R: Realm): string {
     const all = bridges(G) ?? [], done = all.filter((b) => b.at >= b.of).length;
     const of = (k: number) => `${Math.round((k / Math.max(1, n[1] + n[2] + n[3])) * 100)}%`;
     const kinds = [n[2] && `${of(n[2])} cart track`, n[1] && `${of(n[1])} footpath`, n[3] && `${of(n[3])} made and kept`].filter(Boolean);
-    h += `<div class="facts">Roads: ${kinds.join(', ') || 'none'} · ${some(done, 'bridge')}${all.length > done ? `, ${all.length - done} being built` : ''}</div>`;
+    h += `<div class="facts">Roads: ${kinds.join(', ') || 'none'} · ${some(done, 'bridge')}${all.length > done ? `, ${all.length - done} being built` : ''}</div><div class="facts">On the map a dotted line is a footpath, two ruts are a cart track, and a pale band between ditches is a made road.</div>`;
   }
   return h && `<h3>Woods and roads</h3>${h}`;
 }

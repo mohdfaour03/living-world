@@ -5,7 +5,6 @@ import { describeChronicle, esc, fmtDay, fmtTime, occupation } from './sim/text.
 import { ACTIVITY_GROUPS, Renderer, SLOTS, type ColorMode } from './ui/render.ts';
 import { Charts } from './ui/charts.ts';
 import { buildingHTML, personHTML } from './ui/inspector.ts';
-import { roadsMade } from './ui/given.ts';
 import { SIGHTS, doing, icon, sights, tipHTML, townNowHTML, type Sight } from './ui/now.ts';
 import { WorldMap } from './ui/worldmap.ts';
 import { pinch } from './ui/pinch.ts';
@@ -840,7 +839,7 @@ function help(k: keyof typeof HELP) {
   if (helped.has(k)) return;
   helped.add(k);
   const el = $('help');
-  el.textContent = HELP[k] + (k === 'world' && roadsMade(realm.region) ? ' A dotted line is a footpath, two ruts a cart track, a pale band between ditches a made road.' : '');
+  el.textContent = HELP[k];
   el.classList.remove('gone');
   clearTimeout(helpEnds);
   helpEnds = window.setTimeout(() => el.classList.add('gone'), 14000);
