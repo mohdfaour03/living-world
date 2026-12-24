@@ -324,12 +324,13 @@ export function downTools(sim: Simulation, b: Building) {
   }
   if (b.work) drop(sim, b);
 }
-/** What was carted in and not yet built in goes back to the trade, as when a shop is sold up. */
-function cartBack(sim: Simulation, b: Building) {
-  const w = b.work!, left = w.come - w.goods * (1 - w.left / w.all);
+/** What was carted in and not yet built in. */
+const loose = (w: Work) => Math.max(0, w.come - w.goods * (1 - w.left / w.all));
+/** It goes back to the trade, as when a shop is sold up. */
+function cartBack(sim: Simulation, b: Building, q = loose(b.work!)) {
   const to = sim.world.byType.workshop[0] ?? sim.world.byType.market[0];
-  if (to && left > 0) to.stockGoods += left;
-  w.come -= Math.max(0, left);
+  if (to) to.stockGoods += q;
+  b.work!.come -= q;
 }
 /** Work stops for good. Half a repair is worth something; half a building is a heap that rots, or a bare plot if nobody had begun. */
 function drop(sim: Simulation, b: Building) {
@@ -406,9 +407,10 @@ function site(sim: Simulation, b: Building) {
   // first workshop does not have to wait for a workshop.
   const makeDo = () => {
     if (!WORKS.need || w.to > 0 || stuff()) return;
+    cartBack(sim, b); // the odd plank is of no use by itself
     w.left += (w.goods - w.come) * PEGGED;
     w.all += (w.goods - w.come) * PEGGED;
-    w.goods = w.come;
+    w.goods = w.come = 0; // from here on nothing more is needed, and what is built in is used up
   };
   w.crew.length = 0;
   let queue = false; // there are builders who could do it, and they are all at work somewhere else
@@ -454,8 +456,10 @@ function site(sim: Simulation, b: Building) {
     if (can) w.crew.push(...ours.slice(0, w.is === 'new' ? ours.length : Math.min(CREW, Math.max(1, ours.length - 1))));
     w.go = w.crew.length > 0 && stuff();
     if (!can && w.wait === 12 && w.to > best(sim)) { // nobody left who knows how: it will have to be something plainer
+      const lie = loose(w);
       const plain = start(b, w.is, w.is === 'mend' ? w.to : best(sim), w.is === 'mend' ? w.goods / (KINDS[w.to].goods * bulk(b)) : 1);
-      Object.assign(plain, { left: plain.all * (1 - far), come: Math.min(plain.goods, w.come), wait: 13, home: w.home, who: w.who });
+      Object.assign(plain, { left: plain.all * (1 - far), come: plain.goods * far + lie, wait: 13, home: w.home, who: w.who });
+      cartBack(sim, b, Math.max(0, plain.come - plain.goods)); // a plainer one needs less
       return;
     }
   }
