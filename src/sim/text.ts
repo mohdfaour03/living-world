@@ -166,6 +166,8 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'on_foot': return `Set out for ${s} with a load on their back. There was no cart to be had.`;
     case 'road_duty': return 'Went out with the neighbours to mend the road, the one day a year that every house owes.';
     case 'bridge_work': return 'Left with a crew to work on a bridge, for a share of the price.';
+    case 'sailed': return `Set sail for ${s} with a cargo.`;
+    case 'crewed': return `Sailed to ${s} as a paid hand for ${o}.`;
     case 'robbed': return `Was robbed of a whole cargo on the road to ${s}.`;
     case 'seized': return `Had a cargo seized in ${s} because of the war.`;
     case 'marched': return `Marched to war against ${s}.`;
@@ -266,6 +268,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'opened': return `${b} is up and open.`;
     case 'closed': return `${b} closed down.`;
     case 'cart': return `A new cart was finished for ${b}.`;
+    case 'boat': return `A new boat was launched for ${b}.`;
     case 'new_business': return `${o} founded ${b}.`;
     case 'outbreak': return e.n ? `An unseen hand loosed ${s} on the town.` : `Cases of ${s} have appeared.`;
     case 'brought': return `${o} brought a new way of working to town: ${s}.`;
@@ -365,7 +368,7 @@ export function activity(sim: Simulation, p: Person): string {
     if (g) return g.fund === undefined ? 'Mending the road out of town' : 'Away working on a bridge';
     if (!j || !sim.realm) return 'On the road';
     const to = sim.realm.towns[j.to]?.townName ?? 'the frontier';
-    return j.kind === 'army' ? (j.back ? 'Marching home from war' : `Marching on ${to}`) : j.back ? 'Coming home from a trading journey' : `Taking a cargo to ${to}`;
+    return j.kind === 'army' ? (j.back ? 'Marching home from war' : `Marching on ${to}`) : j.back ? (j.sea ? 'Sailing home' : 'Coming home from a trading journey') : `${j.sea ? 'Sailing' : 'Taking a cargo'} to ${to}`;
   }
   if (!b) return l[0];
   const where = b.id === p.homeId ? 'home' : b.name;
@@ -406,8 +409,9 @@ export function thought(sim: Simulation, p: Person): string {
   }
   if (p.away) {
     if (sim.realm?.region.gangs.some((q) => q.id === p.away)) return pick(['Another load of stone, and then another.', 'The carts will have it rutted again by winter.', 'My own work is waiting at home.']);
-    const army = sim.realm?.parties.find((q) => q.id === p.away)?.kind === 'army';
-    return army ? pick(['Keep walking. Do not think.', 'I promised I would come back.', 'Everyone sings louder than they need to.']) : pick(['If the price holds, this pays for the winter.', 'Every bend in the road looks like a place for thieves.', 'New faces, new prices.']);
+    const j = sim.realm?.parties.find((q) => q.id === p.away);
+    if (j?.sea) return pick(['If the price holds, this pays for the winter.', 'That bank of cloud was not there an hour ago.', 'Nothing but water, and the wind for company.']);
+    return j?.kind === 'army' ? pick(['Keep walking. Do not think.', 'I promised I would come back.', 'Everyone sings louder than they need to.']) : pick(['If the price holds, this pays for the winter.', 'Every bend in the road looks like a place for thieves.', 'New faces, new prices.']);
   }
   switch (a.kind) {
     case 'sleep': return a.arrived ? 'zzz' : pick(['Bed. Finally.', 'I can barely keep my eyes open.']);

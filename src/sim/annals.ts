@@ -13,7 +13,7 @@ export const EVENT_KIND: Record<string, 'war' | 'ties' | 'land' | 'belief' | 'ro
   quarrel: 'ties', settled: 'ties', revenge: 'ties', alliance: 'ties', alliance_ends: 'ties', aid: 'ties',
   begins: 'land', lean: 'land', bumper: 'land', worn_soil: 'land', settlers: 'land', founded: 'land', ruined: 'land', drought: 'land', flight: 'land', hand: 'land',
   invented: 'craft', forgotten: 'craft', brought: 'craft',
-  bridge: 'road', bridge_gone: 'road', creed: 'belief', schism: 'belief', robbed: 'road', seized: 'road', regime: 'rule', law: 'rule', exile: 'rule',
+  bridge: 'road', bridge_gone: 'road', creed: 'belief', schism: 'belief', robbed: 'road', seized: 'road', wreck: 'road', regime: 'rule', law: 'rule', exile: 'rule',
 };
 export function realmText(R: Realm, e: RealmEvent): string {
   const a = townLink(R, e.a);
@@ -54,6 +54,7 @@ export function realmText(R: Realm, e: RealmEvent): string {
     case 'seized': return `${b} seized a cargo of ${e.n} ${s} belonging to ${whoLink(R, e)} of ${a}.`;
     case 'bridge': return `${a} finished a bridge${b ? ` on the way to ${b}` : ''}.`;
     case 'bridge_gone': return s === 'flood' ? `High water carried off a bridge that ${a} had built.` : `A bridge that ${a} had built fell in. Nobody had looked after it.`;
+    case 'wreck': return `A boat from ${a}${b && ` to ${b}`} went down${s && ` with its load of ${s}`}. ${e.n === 1 ? 'The one person' : e.n === 2 ? 'Both' : `All ${e.n}`} aboard drowned.`;
     case 'hand': return `An unseen hand ${s}.`;
     default: return esc(e.c);
   }

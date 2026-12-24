@@ -5,7 +5,7 @@
 // who leave their jobs, and the ones who do not come back are mourned by the families they had.
 import { pickUp } from './arts.ts';
 import { RNG, clamp, clamp01, hashSeed } from './rng.ts';
-import { Region, TRAVEL_PER_DAY } from './region.ts';
+import { Region, TRAVEL_PER_DAY, type Route } from './region.ts';
 import { FOOD_PAR, GOODS_PAR, Simulation } from './sim.ts';
 import { TOWN_NAMES } from './names.ts';
 import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, type Building, type Creed, type Depot, type Elsewhere, type Person, type TraitDef } from './types.ts';
@@ -19,6 +19,7 @@ import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { together } from './hands.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 import { recall, stepWays, tread } from './ways.ts';
+import { afloat, back, castOff, dailyBoats, embark, fare, moor, passage, sail, venture, waterway, type Venture } from './boats.ts';
 
 export interface Party {
   id: number;
@@ -38,6 +39,8 @@ export interface Party {
   cart?: { b: number; life: number }; // whose cart it is, and what will be left of it when it is home again
   tools?: number; // sets of tools that settlers have with them, and the share of them with hardened edges
   keen?: number;
+  boat?: { b: number; life: number }; // whose boat they are in, by its owner's place (-1 for nobody's in particular), and what is left of it
+  sea?: Route; // the way they take over water; they are on no road then
 }
 export interface Tie {
   v: number; // -100 (hatred) .. 100 (friendship)
@@ -107,10 +110,11 @@ export class Realm {
   /** Weather over the island: a few broad waves whose heights are drawn afresh each spring, so neighbours share a good or bad year. */
   sky = { waves: [] as { x: number; y: number; at: number }[], h: [] as number[] };
   helped: number[] = []; // day before which no more relief is sent to a town
+  quays: { worth: number; till: number }[] = []; // per town: what one more boat would have earned its owner in the last year, and until when that boat would be out
   seq = 1;
   /** Recording for the realm-level pattern checks. Feeds nothing back. */
   obs = { moves: [] as { a: number; b: number; day: number; age: number }[], trade: [] as { a: number; b: number; v: number }[], popDays: [] as number[], ageDays: new Float64Array(8) };
-  totals = { caravans: 0, robbed: 0, moved: 0, wars: 0, battles: 0, warDead: 0, founded: 0, ruined: 0, exiled: 0, quarrels: 0, feudDead: 0, settled: 0, revenge: 0 };
+  totals = { caravans: 0, robbed: 0, moved: 0, wars: 0, battles: 0, warDead: 0, founded: 0, ruined: 0, exiled: 0, quarrels: 0, feudDead: 0, settled: 0, revenge: 0, voyages: 0, wrecked: 0 };
 
   constructor(o: RealmOptions) {
     this.seedText = o.seed;
@@ -168,6 +172,7 @@ export class Realm {
     this.lord.push(-1);
     this.ruined.push(false);
     this.helped.push(0);
+    this.quays.push({ worth: 0, till: 0 });
     this.obs.popDays.push(0);
     return sim;
   }
@@ -284,6 +289,7 @@ export class Realm {
       if (day >= 12) this.wander(i);
       if (this.stats[i].pop < 12 && live.length > 1) this.abandon(i);
     }
+    dailyBoats(this);
     this.forage();
     this.neighbours(day);
     if (day % 6 === 0) for (const i of this.live()) this.council(i, day);
@@ -321,7 +327,7 @@ export class Realm {
   // ---------------------------------------------------------------- travel
   private send(p: Omit<Party, 'id' | 'start' | 'end' | 'back' | 'war'> & Partial<Party>, days: number): Party {
     const start = this.tick;
-    const pace = p.kind === 'army' ? 1.15 : p.kind === 'migrants' || p.kind === 'settlers' ? 1.25 : 1;
+    const pace = p.sea ? 1 : p.kind === 'army' ? 1.15 : p.kind === 'migrants' || p.kind === 'settlers' ? 1.25 : 1;
     const party: Party = { back: false, war: -1, ...p, id: this.seq++, start, end: start + Math.max(20, Math.round(days * pace * TICKS_PER_DAY)) };
     for (const e of party.people) this.towns[e.w].sendAway(this.towns[e.w].people[e.id], party.id);
     if (this.stats[p.from]) party.news = { f: this.stats[p.from].price, g: this.stats[p.from].goods, day: this.day };
@@ -331,9 +337,11 @@ export class Realm {
   }
   private homeward(p: Party, extra: Partial<Party> = {}) {
     p.people = p.people.filter((e) => this.towns[e.w].people[e.id].alive);
+    const sea = back(this, p);
     if (!p.people.length && p.cart) leaveCart(this.towns[p.to], p.cart.life);
+    if (p.boat && !sea) moor(this.towns[p.to], { b: -1, life: p.boat.life });
     if (!p.people.length && !extra.coin && !extra.food) return;
-    this.send({ kind: p.kind, from: p.to, to: p.from, people: p.people, group: [], food: 0, goods: 0, coin: 0, war: p.war, ...(p.cart && { cart: p.cart }), ...extra, back: true }, this.route(p.from, p.to).days);
+    this.send({ kind: p.kind, from: p.to, to: p.from, people: p.people, group: [], food: 0, goods: 0, coin: 0, war: p.war, ...(p.cart && { cart: p.cart }), ...(sea && { boat: p.boat, sea }), ...extra, back: true }, sea ? sea.days : this.route(p.from, p.to).days);
   }
   /** Travellers and locals swap talk and, sometimes, whatever they are coughing with. */
   private mingle(host: Simulation, guest: Person, home: Simulation, n: number) {
@@ -386,6 +394,8 @@ export class Realm {
     const cart = TOOLS.carts ? cartAt(sim) : null;
     const load = !TOOLS.carts || cart ? { food: 420, goods: 26 } : BACK; // what goes on a cart, or on one back
     let best: { j: number; kind: 'food' | 'goods'; gain: number; q: number; buy: number; carry: number } | null = null;
+    let wet: Venture | null = null; // the best that could be done by water
+    const water = afloat() && sim.season !== 3; // boats are laid up in winter
     for (const j of this.live()) {
       if (j === i || this.warBetween(i, j) || (this.links.trade && this.tie(i, j).v < -45)) continue;
       const T = this.stats[j];
@@ -393,6 +403,7 @@ export class Realm {
       const ease = this.links.trade ? 1 + clamp((near(sim.meanValues, this.towns[j].meanValues) - 0.86) * 1.5, -0.35, 0.2) + clamp(this.tie(i, j).v * 0.003, -0.2, 0.2) : 1;
       const days = this.route(i, j).days;
       const news = this.believed(i, j);
+      const way = water ? waterway(this.region, this.site[i], this.site[j]) : null;
       for (const kind of ['food', 'goods'] as const) {
         const here = kind === 'food' ? S.price : S.goods;
         const there = kind === 'food' ? news.f : news.g;
@@ -400,12 +411,17 @@ export class Realm {
         // Van Campenhout 2000). Grain is bulky for its price. Distrust makes every step of it dearer.
         const carry = (kind === 'food' ? 0.05 + 0.08 * days ** 0.8 : 0.03 + 0.03 * days ** 0.8) / ease;
         const land = here * (1 + carry);
-        if (there < land * 1.03) continue;
+        if (there < land * 1.03 && !(way && there > here)) continue;
         // send only as much as would bring the price there down to what it costs to land it; merchants know of their
         // own neighbours' carts on that road, not of those from elsewhere
         let coming = 0;
         for (const p of this.parties) if (!p.back && p.to === j && p.from === i) coming += p[kind];
         const depth = kind === 'food' ? T.pop * 9 * FOOD_PAR : T.pop * 0.55 * GOODS_PAR;
+        if (way) {
+          const v = venture(this, i, { j, kind, way, here, there, spare: spare[kind] * 0.6, depth, coming, ease });
+          if (v.gain > (wet?.gain ?? 3)) wet = v;
+          if (there < land * 1.03) continue;
+        }
         const room = depth * (1 / land - 1 / there) - coming;
         const q = Math.min(spare[kind] * 0.6, room, load[kind]);
         if (q < (kind === 'food' ? 20 : 2)) continue;
@@ -413,7 +429,7 @@ export class Realm {
         if (gain > 3 && (!best || gain > best.gain)) best = { j, kind, gain, q, buy: here * 0.65, carry };
       }
     }
-    if (!best) return;
+    if (!best && !wet) return;
     let merchant: Person | null = null;
     let ms = -1;
     for (let k = 0; k < 40; k++) {
@@ -427,9 +443,12 @@ export class Realm {
       }
     }
     if (!merchant) return;
-    if (TOOLS.carts && !cart && best.q >= load[best.kind]) askCart(sim);
-    const q = Math.min(best.q, (merchant.money * 0.75) / (best.buy * (1 + best.carry)));
-    if (q < (best.kind === 'food' ? 15 : 1.5)) return;
+    if (best && TOOLS.carts && !cart && best.q >= load[best.kind]) askCart(sim);
+    let q = best ? Math.min(best.q, (merchant.money * 0.75) / (best.buy * (1 + best.carry))) : 0;
+    if (!best || q < (best.kind === 'food' ? 15 : 1.5)) q = 0;
+    const ship = wet && embark(this, i, merchant, wet, best && q ? (best.gain * q) / best.q : 0);
+    if (ship) { q = ship.q; best = { ...wet!, buy: wet!.here * 0.65, carry: 0 }; }
+    if (!best || !q) return;
     const makers = best.kind === 'food' ? sim.world.byType.farm : sim.world.byType.workshop;
     for (const b of makers) {
       const share = best.kind === 'food' ? b.stockFood / stock.food : b.stockGoods / stock.goods;
@@ -437,22 +456,28 @@ export class Realm {
       else b.stockGoods -= q * share;
       b.cash += q * share * best.buy;
     }
-    // carters, fodder and tolls are paid at home, and end up in the farms' tills
-    const haul = q * best.buy * best.carry;
+    // carters, fodder and tolls are paid at home, and end up in the farms' tills; those who work a boat are paid themselves
+    const haul = ship ? fare(ship.by) : q * best.buy * best.carry;
     const days = this.route(i, best.j).days;
     const fee = cart ? Math.min(haul, hire(sim, days)) : 0; // out of which whoever owns the cart is paid for the wear
-    if (cart) cart.cash += fee;
-    for (const f of sim.world.byType.farm) f.cash += (haul - fee) / sim.world.byType.farm.length;
-    if (!sim.world.byType.farm.length) sim.treasury += haul - fee;
+    if (!ship) {
+      if (cart) cart.cash += fee;
+      for (const f of sim.world.byType.farm) f.cash += (haul - fee) / sim.world.byType.farm.length;
+      if (!sim.world.byType.farm.length) sim.treasury += haul - fee;
+    }
     const cost = q * best.buy + haul;
     merchant.money -= cost;
     merchant.earned -= cost;
     merchant.incomeYear -= cost;
     merchant.trips++;
     if (merchant.trips === 1) sim.milestone(merchant, 'merchant', { s: this.towns[best.j].townName });
-    else sim.log(merchant, TOOLS.carts && !cart ? 'on_foot' : 'caravan', { s: this.towns[best.j].townName });
+    else sim.log(merchant, ship ? 'sailed' : TOOLS.carts && !cart ? 'on_foot' : 'caravan', { s: this.towns[best.j].townName });
     this.totals.caravans++;
-    this.send({ kind: 'caravan', from: i, to: best.j, people: [{ w: i, id: merchant.id }], group: [], food: best.kind === 'food' ? q : 0, goods: best.kind === 'goods' ? q : 0, coin: 0, ...(cart && { cart: { b: cart.id, life: Math.max(0, lend(cart) - roadWear(days)) } }) }, days);
+    const cargo = { food: best.kind === 'food' ? q : 0, goods: best.kind === 'goods' ? q : 0 };
+    if (ship) {
+      for (const p of ship.by.crew) sim.log(p, 'crewed', { o: merchant.id, s: this.towns[best.j].townName });
+      this.send({ kind: 'caravan', from: i, to: best.j, group: [], ...cargo, coin: 0, ...sail(this, i, ship.by) }, ship.by.way.days);
+    } else this.send({ kind: 'caravan', from: i, to: best.j, people: [{ w: i, id: merchant.id }], group: [], ...cargo, coin: 0, ...(cart && { cart: { b: cart.id, life: Math.max(0, lend(cart) - roadWear(days)) } }) }, days);
   }
   payMerchant(d: Depot, amount: number) {
     if (amount <= 0) return;
@@ -474,6 +499,7 @@ export class Realm {
     if (p.news) this.heard.set(p.to * 64 + p.from, p.news);
     if (p.back) {
       if (p.cart && !this.ruined[p.to]) { const b = host.world.buildings[p.cart.b]; b.carts = (b.carts ?? 0) + p.cart.life; }
+      if (p.boat) moor(host, p.boat);
       for (const e of p.people) {
         const s = this.towns[e.w];
         const q = s.people[e.id];
@@ -491,6 +517,7 @@ export class Realm {
         if (p.cart) leaveCart(this.towns[near], p.cart.life);
         const left = p.people.filter((e) => e.w === p.to).map((e) => host.people[e.id]).filter((q) => q.alive && !q.away);
         if (left.length) this.emigrate(host, left, near);
+        if (p.boat) castOff(this, p.to);
         return;
       }
       host.treasury += p.coin;
@@ -499,6 +526,7 @@ export class Realm {
       return;
     }
     if (p.kind === 'migrants') {
+      if (p.boat && !this.ruined[p.to]) moor(host, p.boat); // it stays where they do
       if (this.ruined[p.to]) {
         const to = this.live()[0];
         return this.admit(p.group, p.from, to);
@@ -507,12 +535,12 @@ export class Realm {
     }
     if (p.kind === 'army') return this.battle(p);
     // traders and aid
-    const lead = p.people.length ? this.towns[p.people[0].w].people[p.people[0].id] : null;
+    const lead = (p.sea && p.people.map((e) => this.towns[e.w].people[e.id]).find((q) => q.alive)) || (p.people.length ? this.towns[p.people[0].w].people[p.people[0].id] : null); // a crew brings the cargo in without its merchant
     const days = this.route(p.from, p.to).days;
     if (p.kind === 'caravan' && lead && lead.alive) {
       const home = this.towns[p.people[0].w];
       const seized = !!this.warBetween(p.from, p.to);
-      const thief = seized || this.ruined[p.to] ? null : this.ambush(p.from, p.to, days);
+      const thief = seized || this.ruined[p.to] || p.sea ? null : this.ambush(p.from, p.to, days);
       if (seized || thief || this.ruined[p.to]) {
         this.totals.robbed++;
         home.milestone(lead, seized ? 'seized' : 'robbed', { s: host.townName });
@@ -520,15 +548,16 @@ export class Realm {
         this.event(seized ? 'seized' : 'robbed', p.from, { b: p.to, p: p.people[0], n: Math.round(p.food || p.goods), s: p.food ? 'food' : 'goods' });
         if (seized) this.incident(p.to, p.from, 6, 'a seized cargo', p.people[0]);
         if (seized && p.cart && !this.ruined[p.to]) { leaveCart(host, p.cart.life); p.cart = undefined; } // cart and all
+        if (seized && p.boat) { moor(host, { b: -1, life: p.boat.life }); p.boat = undefined; } // or the boat; they walk home
         if (thief) this.loot(thief.s, thief.p, home, p.food * this.stats[p.to].price + p.goods * this.stats[p.to].goods, p.food, p.goods);
         const store = WORKS.land && seized ? host.world.byType.market[0] : null;
         if (store) { store.stockFood += p.food; store.stockGoods += p.goods; }
-        if (r.chance(0.08)) home.die(lead, 'bandits on the road');
+        if (!p.sea && r.chance(0.08)) home.die(lead, 'bandits on the road');
         return this.homeward(p);
       }
       const v = p.food * this.stats[p.to].price + p.goods * this.stats[p.to].goods;
-      if (p.food) host.depots.push({ w: p.people[0].w, id: lead.id, kind: 'food', stock: p.food, consigned: 0 });
-      if (p.goods) host.depots.push({ w: p.people[0].w, id: lead.id, kind: 'goods', stock: p.goods, consigned: 0 });
+      if (p.food) host.depots.push({ w: p.people[0].w, id: p.people[0].id, kind: 'food', stock: p.food, consigned: 0 });
+      if (p.goods) host.depots.push({ w: p.people[0].w, id: p.people[0].id, kind: 'goods', stock: p.goods, consigned: 0 });
       const tie = this.tie(p.from, p.to);
       tie.trade += v;
       tie.v = Math.min(100, tie.v + 0.5);
@@ -735,29 +764,35 @@ export class Realm {
       if (!crowd || this.atWar(i) || !r.chance(crowd)) continue;
       const most = WORKS.land ? Math.min(34, S.pop / 4) : 34; // no more than the place they leave can spare
       const sim = this.towns[i];
-      const at = free.map((k) => ({ k, d: this.region.route(this.site[i], k).days })).sort((a, b) => a.d - b.d)[0];
+      const at = free.map((k) => {
+        const d = this.region.route(this.site[i], k).days, by = passage(this, i, k);
+        return by && by.way.days < d ? { k, d: by.way.days, by } : { k, d, by: null };
+      }).sort((a, b) => a.d - b.d)[0];
+      const stay = at.by?.crew ?? []; // they only bring the boat home again
       if (!Number.isFinite(at.d) || at.d > 5) continue;
       const picked: Person[] = [];
-      const pool = r.shuffle(sim.living.filter((p) => p.alive && !p.away && !p.owner && sim.age(p) >= 19 && sim.age(p) < 46)).sort((a, b) => b.t.open - a.t.open);
+      const pool = r.shuffle(sim.living.filter((p) => p.alive && !p.away && !p.owner && !stay.includes(p) && sim.age(p) >= 19 && sim.age(p) < 46)).sort((a, b) => b.t.open - a.t.open);
       const groups: Person[][] = [];
       for (const p of pool) {
         if (picked.length >= most) break;
         if (picked.includes(p)) continue;
         const g = this.household(sim, p);
-        if (!g || g.some((x) => picked.includes(x))) continue;
+        if (!g || g.some((x) => picked.includes(x) || stay.includes(x))) continue;
         groups.push(g);
         picked.push(...g);
       }
       if (picked.length < 20) continue;
       // nobody takes children into the wild on an empty cart: if the barns or their purses cannot fill it they stay
       if (WORKS.land && !this.outfit(sim, picked, groups.length, at.d, Math.min(1200, sim.treasury * 0.4), false)) continue;
-      const kit = WORKS.land ? this.packTools(sim, picked, at.d) : {};
+      const kit = WORKS.land ? this.packTools(sim, picked, at.by ? 0 : at.d) : {};
+      if (at.by) sim.treasury -= fare(at.by); // the town sees them over
+      const ship = at.by ? sail(this, i, at.by) : { people: [] };
       const group = groups.flatMap((g) => this.uproot(sim, g, 'the frontier'));
       this.event('settlers', i, { n: group.length, p: { w: i, id: group[0].id } });
       sim.note('settlers', { o: group[0].id, n: group.length });
       const grant = Math.min(1200, sim.treasury * 0.4);
       sim.treasury -= grant;
-      this.send({ kind: 'settlers', from: i, to: at.k, people: [], group, ...kit, ...((WORKS.land && this.outfit(sim, group, groups.length, at.d, grant, true)) || { food: 200, goods: 0, coin: grant }) }, at.d);
+      this.send({ kind: 'settlers', from: i, to: at.k, group, ...ship, ...kit, ...((WORKS.land && this.outfit(sim, group, groups.length, at.d, grant, true)) || { food: 200, goods: 0, coin: grant }) }, at.d);
       return;
     }
   }
@@ -881,6 +916,7 @@ export class Realm {
     this.totals.founded++;
     this.event('founded', sim.idx, { b: from, n: sim.living.length, s: first });
     this.refreshStats();
+    if (p.boat) this.homeward({ ...p, to: sim.idx, cart: undefined }, { kind: 'caravan' });
   }
   private abandon(i: number) {
     recall(this, i);
@@ -904,6 +940,7 @@ export class Realm {
     }
     const rest = sim.living.filter((p) => p.alive && !p.away);
     if (rest.length) this.emigrate(sim, rest, near);
+    castOff(this, i);
     this.ruined[i] = true;
     this.region.connect(this.live().map((k) => this.site[k])); // nobody keeps up the road any more
     for (let k = 0; k < this.lord.length; k++) if (this.lord[k] === i) this.lord[k] = -1;
@@ -1364,6 +1401,9 @@ export class Realm {
       if (was < 0 || !this.live().some((k) => this.root(k) === was)) this.endWar(w, `${host.townName} submitted to ${this.towns[lead].townName}`);
       else if (Math.abs(w.score) >= 2) this.endWar(w, `${this.towns[was].townName} gave up ${host.townName}`);
     } else if (over) this.endWar(w, `${this.towns[p.from].townName} took plunder and went home`);
+    // what floats is plunder too, for those whose home has water
+    const prize = afloat() && reach > 0.6 && waterway(this.region, this.site[p.to], this.site[p.from]) ? cartAt(host, 'boat') : null;
+    if (prize) p.boat = { b: -1, life: lend(prize, 'boat') };
     this.homeward(p, { coin, food });
   }
   /**

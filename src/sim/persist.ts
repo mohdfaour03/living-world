@@ -94,6 +94,7 @@ export function saveRealm(R: Realm): string {
     chronicle: R.chronicle,
     stats: R.stats,
     helped: R.helped,
+    quays: R.quays,
     seq: R.seq,
     obs: { ...R.obs, ageDays: Array.from(R.obs.ageDays) },
     totals: R.totals,
@@ -134,6 +135,7 @@ export function loadRealm(json: string): Realm {
   R.chronicle = d.chronicle;
   R.stats = d.stats;
   R.helped = d.helped;
+  R.quays = d.quays ?? R.quays; // saved before there were boats
   R.seq = d.seq;
   R.obs = { ...d.obs, ageDays: Float64Array.from(d.obs.ageDays) };
   R.totals = { ...R.totals, ...d.totals }; // counters added since it was saved start at nought
