@@ -9,7 +9,7 @@ import { SLOTS } from './render.ts';
 import { Pix, ink, inks } from './pix.ts';
 import { Land, ROCK, S, SEA, SEAWARD } from './land.ts';
 import { sailing } from './boats.ts';
-import { boatsIn, gangs, millOf, place, seaWay, teamOf, turning } from './given.ts';
+import { boatsIn, gangs, millOf, place, seaWay, teamOf, tieOf, turning } from './given.ts';
 import { diggings, mark, tradesKey } from './diggings.ts';
 
 const ZOOMS = [3, 4, 5, 6, 8, 12, 16, 24];
@@ -264,7 +264,7 @@ export class WorldMap {
       g.stroke();
       g.setLineDash([]);
     };
-    for (const a of live) for (const b of live) if (a < b && R.tie(a, b).allied && (this.selected < 0 || this.selected === a || this.selected === b)) line(a, b, 'rgba(120,225,140,0.75)', [3, 5], 2);
+    for (const a of live) for (const b of live) if (a < b && tieOf(R, a, b).allied && (this.selected < 0 || this.selected === a || this.selected === b)) line(a, b, 'rgba(120,225,140,0.75)', [3, 5], 2);
     for (const w of R.wars) if (w.end < 0 && !R.ruined[w.a] && !R.ruined[w.b]) line(w.a, w.b, 'rgba(235,70,70,0.95)', [8, 6], 3);
 
     diggings(R, g, ox, oy, z, Math.max(1, Math.round(u)), season, dark);

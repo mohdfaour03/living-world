@@ -9,7 +9,7 @@ import { platformName } from '../sim/polity.ts';
 import { CREED_CAUSE, esc, fmtDay } from '../sim/text.ts';
 import { townLink, warName } from '../sim/annals.ts';
 import { townColor } from './worldmap.ts';
-import { seaWay, teamOf } from './given.ts';
+import { seaWay, teamOf, tieOf } from './given.ts';
 import { gearHTML, landHTML, roadsHTML, woodHTML } from './yard.ts';
 import { oreHTML, townStockHTML } from './stock.ts';
 
@@ -108,7 +108,7 @@ export function townHTML(R: Realm, i: number): string {
   h += '<h3>Neighbours</h3><div class="ties">';
   const sore: string[] = [];
   for (const j of R.live().filter((k) => k !== i).sort((a, b) => R.route(i, a).days - R.route(i, b).days)) {
-    const tie = R.tie(i, j);
+    const tie = tieOf(R, i, j);
     const war = R.warBetween(i, j);
     const w = Math.round(Math.abs(tie.v) / 2);
     const old = R.remembers(i, j);

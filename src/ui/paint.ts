@@ -647,10 +647,10 @@ export class Layer implements Painting {
       things.push({ y: fy - 2, draw: () => hearth(g, fx, fy) });
       things.push({ y: ty + 3, draw: () => bundles(g, tx + (c.w > 2 ? 2 : -13), ty + 5, c.many ? 3 : 2, id, season) });
     }
-    for (const [id, p] of this.pens) if (hits(p.x * S - 40, p.y * S - 40, p.w * S + 90, p.h * S + 100)) {
+    for (const [id, p] of this.pens) {
       const b = W.buildings[id], n = rick(b), hay = p.hay;
-      if (p.fence) things.push({ y: p.y * S - 99, draw: () => paddock(g, p, season, heads(herd(b))) });
-      if (hay && n) things.push({ y: hay[1], draw: () => haystack(g, hay[0], hay[1], p.fence ? n : Math.min(3, n), season) });
+      if (p.fence && hits(p.x * S - 8, p.y * S - 16, p.w * S + 16, p.h * S + 24)) things.push({ y: p.y * S - 99, draw: () => paddock(g, p, season, heads(herd(b))) });
+      if (hay && n && hits(hay[0] - 24, hay[1] - 34, 48, 40)) things.push({ y: hay[1], draw: () => haystack(g, hay[0], hay[1], p.fence ? n : Math.min(3, n), season) });
     }
     for (const [x, y] of this.lamps) if (hits(x - 3, y - 19, 10, 22)) things.push({ y, draw: () => {
       g.shadeRect(x + 1, y, 5, 1, 0.7);

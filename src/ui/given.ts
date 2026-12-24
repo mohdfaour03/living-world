@@ -70,6 +70,10 @@ export function place(R: Realm, p: Party, back = 0): [number, number] {
   return G.along(sea, (far(0) <= far(n - 1) ? g : n - 1 - g) / Math.max(1, n - 1));
 }
 
+/** How two towns stand to each other, without making a note of it where nothing is noted yet: Realm.tie() writes one into the world, and looking must not. */
+const STRANGERS = { v: 0, trade: 0, allied: false, truce: 0, sore: 0, kin: 0 };
+export const tieOf = (R: Realm, a: number, b: number) => R.ties.get(Math.min(a, b) * 100 + Math.max(a, b)) ?? STRANGERS;
+
 // ------------------------------------------------------------------ helping hands
 /** A market place where nothing has been put up yet: they trade off a cart and a sheet on the ground. */
 export const openAir = (b: Building) => !!(b as Building & { stalls?: boolean }).stalls;
