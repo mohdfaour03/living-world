@@ -14,9 +14,9 @@ import { remember } from './psyche.ts';
  * build: houses are put up by hands. wear: they age, are mended, and fall in. need: houses go up because somebody needs
  * one, and those who cannot pay a builder build for themselves. lanes: a lane is trodden further out when the lots run out.
  * land: settlers arrive at pegged-out ground and not at a finished town. shops: farms, workshops and public buildings are
- * built, wear and are mended as houses are.
+ * built, wear and are mended as houses are. reuse: what is sound in the old building goes into the one put up in its place.
  */
-export const WORKS = { build: true, wear: true, need: true, lanes: true, land: true, shops: true, life: 1, days: 1 };
+export const WORKS = { build: true, wear: true, need: true, lanes: true, land: true, shops: true, reuse: true, life: 1, days: 1 };
 
 const YEAR = 48;
 const JOINTS = 10, KILN = 11; // what framing a house and burning brick call for, in arts.ts
@@ -44,6 +44,12 @@ const CREW = 3;
 const PEGGED = 2.6; // days to do without one good's worth of nails and hinges. At a bench one takes 1.3 days (counted, 9 towns in 4 years); out here twice that (a guess)
 /** Repairs came in two sizes: a few shillings on a £3 house for a worn roof, and two thirds of its price or more for one left to itself (Dyer 1986). */
 const bill = (wear: number) => wear * (0.3 + 0.5 * wear);
+/**
+ * How much of the timber and iron in a sound building can go into the next one. Two old houses were put up again for about £2 each
+ * where new timber would have made it £3 (Dyer 1986). A third of the price is three quarters of what the stuff for a framed
+ * house costs here. One case, and the reckoning is mine: a guess.
+ */
+const SAVED = 0.75;
 const DUE = 0.3; // how worn a building is when whoever keeps it sees to it (a guess)
 /** How many days the frame of this one will last. */
 const span = (b: Building) => kind(b).frame * WORKS.life * (0.7 + 0.6 * hash2(b.id + 3, 17)) * YEAR;
@@ -180,9 +186,10 @@ function best(sim: Simulation): number {
 }
 /** What a job calls for. New brick has to be burnt; mending what stands is for anybody who can handle timber and mortar. */
 const craftFor = (is: Work['is'], to: number) => (to === 0 ? -1 : to === 2 && is !== 'mend' ? KILN : JOINTS);
-const start = (b: Building, is: Work['is'], to: number, part = 1): Work => {
+const start = (b: Building, is: Work['is'], to: number, part = 1, rotten = false): Work => {
   const days = Math.max(0.5, KINDS[to].days * WORKS.days * part * bulk(b));
-  return (b.work = { is, to, all: days, left: days, goods: KINDS[to].goods * part * bulk(b), come: 0, by: -1, crew: [], done: 0, go: false, wait: 0 });
+  const old = WORKS.reuse && is === 'again' && !rotten ? kind(b).goods * (1 - (b.wear ?? 0)) * SAVED : 0; // never more than was in it
+  return (b.work = { is, to, all: days, left: days, goods: Math.max(0, KINDS[to].goods * part - old) * bulk(b), come: 0, by: -1, crew: [], done: 0, go: false, wait: 0 });
 };
 /** The best that can be paid for with something to spare. */
 const within = (sim: Simulation, money: number, size = 1) => {
@@ -519,7 +526,7 @@ function upkeep(sim: Simulation, h: Building, day: number) {
   // Somebody with money to spare who lives in a house of their own wants a better one, however sound the old one is. Whoever
   // only lets it out gets the same rent for either, and waits until it has to be seen to anyway.
   if (WORKS.need && h.landlord >= 0 && h.residents.includes(h.landlord) && !((day + h.id) % 6)) {
-    for (let k = best(sim), money = purse(sim, h); k > made; k--) if (money > price(sim, k) * 2) return void start(h, 'again', k);
+    for (let k = best(sim), money = purse(sim, h); k > made; k--) if (money > price(sim, k) * 2) return void start(h, 'again', k, 1, spent);
   }
   if (h.wear! < DUE) return;
   // Thatch and daub anybody can see to: straw, clay and wattle cost nothing but the time of whoever lives there and is free
@@ -540,16 +547,16 @@ function upkeep(sim: Simulation, h: Building, day: number) {
   // The rest takes a builder, and so somebody who can pay one. With money to spare they would rather have it better than it was.
   const money = purse(sim, h);
   const top = best(sim);
-  for (let k = top; k > made; k--) if (h.wear! > 0.45 && money > price(sim, k) * 2) return void start(h, 'again', k);
+  for (let k = top; k > made; k--) if (h.wear! > 0.45 && money > price(sim, k) * 2) return void start(h, 'again', k, 1, spent);
   // The one of the household who could best pay. Repairs were the tenant's duty as far back as manors kept records (Dyer 1986).
   let tenant: Person | null = null;
   if (WORKS.need) for (const id of h.residents) if (id !== h.landlord && sim.age(sim.people[id]) >= 16 && (!tenant || sim.people[id].money > tenant.money)) tenant = sim.people[id];
   if (spent) {
     if (h.wear! < 0.6) return;
-    for (let k = Math.min(top, made); k >= 0; k--) if (money > price(sim, k) * 1.2) return void start(h, 'again', k);
+    for (let k = Math.min(top, made); k >= 0; k--) if (money > price(sim, k) * 1.2) return void start(h, 'again', k, 1, true);
     // nobody to pay a builder: those who live in it take it down and put it up again themselves, as plainly as may be
     if (!WORKS.need || !h.residents.length) return;
-    Object.assign(start(h, 'again', 0), { own: true, who: tenant?.id });
+    Object.assign(start(h, 'again', 0, 1, true), { own: true, who: tenant?.id });
     return;
   }
   const cost = price(sim, made, bill(h.wear!));
@@ -571,11 +578,11 @@ function repairs(sim: Simulation, b: Building, day: number) {
   const need = craftFor('mend', made);
   const able = !isPublic(b) && b.employees.length > 0;
   const ours = able && (made === 0 || b.employees.some((id) => (sim.people[id].arts >> need) & 1));
-  for (let k = top; k > made; k--) if (b.wear! > 0.45 && money > price(sim, k, size) * 2) return void start(b, 'again', k);
+  for (let k = top; k > made; k--) if (b.wear! > 0.45 && money > price(sim, k, size) * 2) return void start(b, 'again', k, 1, spent);
   if (spent) {
     if (b.wear! < 0.6) return;
-    for (let k = Math.min(top, made); k >= 0; k--) if (money > price(sim, k, size) * 1.2) return void start(b, 'again', k);
-    if (able) start(b, 'again', 0);
+    for (let k = Math.min(top, made); k >= 0; k--) if (money > price(sim, k, size) * 1.2) return void start(b, 'again', k, 1, true);
+    if (able) start(b, 'again', 0, 1, true);
     return;
   }
   const part = bill(b.wear!);
