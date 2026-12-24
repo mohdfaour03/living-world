@@ -11,6 +11,7 @@ import { holds, remember } from './psyche.ts';
 import { spread } from './polity.ts';
 import { KINDS, WORKS, fit } from './works.ts';
 import { borrow, grip } from './tools.ts';
+import { hayday } from './herds.ts';
 
 const SHIFT = 48; // ticks of work in a day, as in works.ts
 /** What a neighbour gives at a time is one real day (Traill 1836: 16 men, one day; a half or a full day, Wilson 2023), and a day here stands for six. */
@@ -107,6 +108,7 @@ function call(sim: Simulation, b: Building, us: Person[], left: number) {
 export function stint(sim: Simulation, p: Person, b: Building): boolean {
   const t = p.turn;
   if (!t) return false;
+  if (t.hay) return hayday(sim, p, b);
   const w = b.work;
   const over = t.b !== b.id || b.ruin || b.gone || (w ? !w.own || w.left <= 0 : t.for !== undefined || !((b.wear ?? 0) > 0));
   if (over && t.for === undefined) t.n = 0;

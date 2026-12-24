@@ -24,7 +24,7 @@ const inRealm = (R: Realm) => R as unknown as InsideRealm;
 // ---------------------------------------------------------------- the books
 const coins = (R: Realm) => sum(R.towns, (T) => sum(T.people, (p) => p.money) + sum(T.world.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund) + sum(R.parties, (p) => p.coin + sum(p.group, (q) => q.money)) + sum(R.region.gangs ?? [], (q) => q.fund ?? 0); // the last is what those at a river will be paid
 /** Everything there is to eat: in barns, shops, cupboards and bags, and on the roads. What the dead had on them stays on them. */
-const meals = (R: Realm) => sum(R.towns, (T) => sum(T.world.buildings, (b) => b.stockFood + b.food) + sum(T.people, (p) => (p.gone === 'left' ? 0 : p.pack)) + sum(T.depots, (d) => (d.kind === 'food' ? d.stock : 0))) + sum(R.parties, (p) => p.food + sum(p.group, (q) => q.pack));
+const meals = (R: Realm) => sum(R.towns, (T) => sum(T.world.buildings, (b) => b.stockFood + b.food + (b.milk ?? 0)) + sum(T.people, (p) => (p.gone === 'left' ? 0 : p.pack)) + sum(T.depots, (d) => (d.kind === 'food' ? d.stock : 0))) + sum(R.parties, (p) => p.food + sum(p.group, (q) => q.pack));
 /** Everything made and not used up: on shelves, on the roads and lying at building sites. */
 const wares = (R: Realm) => sum(R.towns, (T) => sum(T.world.buildings, (b) => b.stockGoods + (b.work?.come ?? 0)) + sum(T.depots, (d) => (d.kind === 'goods' ? d.stock : 0))) + sum(R.parties, (p) => p.goods);
 
@@ -94,7 +94,7 @@ function ledger(R: Realm, tools = true) {
     const night = R.tick % DAY === 0, when = `day ${R.day} at ${((R.tick % DAY) / 6).toFixed(1)}`;
     c = m = g = ate = bought = rounding = 0;
     shut.clear();
-    const was = [coins(R), meals(R), wares(R)], put0 = held(), busy = bench(), due = coming(), reaped = night ? 0 : sum(R.towns, (T) => T.reaped);
+    const was = [coins(R), meals(R), wares(R)], put0 = held(), busy = bench(), due = coming(), reaped = night ? 0 : sum(R.towns, (T) => T.reaped), gave = sum(R.towns, (T) => T.beast?.gave ?? 0);
     const kit = gear(R), dealt = R.towns.every((T) => T.world.byType.farm.every((b) => b.tools !== undefined)); // the first morning everybody has what they work with
     const small = R.towns.flatMap((T) => T.living.filter((p) => p.alive && T.age(p) < 5).map((p) => ({ p, h: p.hunger })));
     const jobs = R.towns.flatMap((T) => T.world.buildings.filter((b) => b.work).map((b) => ({ b, w: b.work!, come: b.work!.come, in: Math.min(b.work!.come, b.work!.goods * (1 - b.work!.left / b.work!.all)) })));
@@ -117,7 +117,7 @@ function ledger(R: Realm, tools = true) {
 
     // small children are given part of a meal and nobody writes it down
     const fed = small.filter((x) => x.p.hunger > x.h + 1e-9).length;
-    const crop = night ? 0 : sum(R.towns, (T) => T.reaped) - reaped, food = now[1] - was[1] - m - crop + ate + spoilt;
+    const crop = (night ? 0 : sum(R.towns, (T) => T.reaped) - reaped) + sum(R.towns, (T) => T.beast?.gave ?? 0) - gave, food = now[1] - was[1] - m - crop + ate + spoilt;
     assert.ok(food < 1e-6 && food > -0.55 * fed - 1e-6, `${food.toFixed(4)} meals from nowhere and ${fed} children fed, ${when}`);
 
     const built = sum(jobs, (x) => (x.b.work === x.w ? 0 : !x.b.ruin && x.w.left <= 1e-6 ? x.come : x.in));
@@ -242,7 +242,7 @@ test('settlers bring what they carry, nothing waits for them, and a year later t
   const T = R.towns[2], W = T.world, day = T.day;
   assert.equal(here(T).length, n);
   assert.ok(Math.abs(B.seen.moved - given) < 1e-6, 'food was waiting for them');
-  const has = [sum(T.people, (q) => q.money) + sum(W.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund, sum(W.buildings, (b) => b.stockFood + b.food) + sum(T.people, (q) => q.pack), sum(W.buildings, (b) => b.stockGoods + (b.work?.come ?? 0))];
+  const has = [sum(T.people, (q) => q.money) + sum(W.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund, sum(W.buildings, (b) => b.stockFood + b.food + (b.milk ?? 0)) + sum(T.people, (q) => q.pack), sum(W.buildings, (b) => b.stockGoods + (b.work?.come ?? 0))];
   assert.ok(Math.abs(has[0] - load.coin) < 1e-6 && has[1] >= load.food - 1e-6 && has[1] < load.food + n * 5 && Math.abs(has[2] - load.goods) < 1e-6, `they carried ${JSON.stringify(load)} and have ${has}`);
   // the ground is pegged out and there is a market place, and that is all
   assert.deepEqual(W.buildings.filter((b) => standing(b) && !['market', 'park', 'plaza'].includes(b.type)).map((b) => b.name), []);

@@ -10,6 +10,7 @@ import { HOME_PAR, draught } from './home.ts';
 import { LAND } from './region.ts';
 import { enterBuilding, leaveBuilding } from './mind.ts';
 import { borrow, cartAt, grip } from './tools.ts';
+import { drive } from './herds.ts';
 import { hash2 } from './rng.ts';
 import { TILE, TILE_COST, type World } from './world.ts';
 import { rust } from './iron.ts';
@@ -202,6 +203,7 @@ export function setOut(sim: Simulation, p: Person, e: Errand) {
   p.money -= e.fee;
   if (e.cart) Object.assign(e.cart, { cash: e.cart.cash + e.fee, carts: Math.max(0, e.cart.carts! - e.haul / 60 / 96) }); // 96 days on the road wear one out, as in tools.ts
   if (e.cart) rust(e.cart, e.haul / 60 / 96, 'cart');
+  if (e.cart) drive(sim, e.haul / 60);
   const dur = Math.max(1, Math.round(e.cut / grip(borrow(sim, p, e.cut / SHIFT))) + (e.cart ? Math.round(YOKE) : 0));
   leaveBuilding(sim, p);
   p.act = { kind: 'wood', dest: e.h.id, arrived: false, start: sim.tick, until: Infinity, dur, with: -1, bring: e.load, due: e.due, cart: !!e.cart, ...(e.cart && { yard: e.cart.id }) };

@@ -6,6 +6,8 @@
 // what you already own (rent, profit, interest; Bouchaud & Mezard 2000), debt that compounds
 // against those who have nothing (Delli Gatti et al. 2010), and advantage handed down through
 // property, family firms and thrift.
+import { MILK } from './care.ts';
+import { HERDS, LOSS, MEAT, TEAM, bread, full, lacks, none, richest, wages, type Keeper } from './herds.ts';
 import type { Simulation } from './sim.ts';
 import type { Building, Person } from './types.ts';
 import { remember } from './psyche.ts';
@@ -280,5 +282,45 @@ export function lifestyle(sim: Simulation, p: Person) {
   if (spend > 0.5) {
     p.comfort = Math.min(1, p.comfort + 0.05);
     p.fun = Math.min(1, p.fun + 0.03);
+  }
+}
+
+// ---------------------------------------------------------------- the cattle market: the rule is in herds.ts
+export interface Lot { k: Keeper; t: 'draught' | 'cows' }
+/** For sale: bullocks a household has raised, cows beyond the two a cottage had the right to graze (Shaw-Taylor), every cow of those without bread or a roof, and oxen a farm has no use for. */
+export function lots(sim: Simulation, K: Keeper[]): Lot[] {
+  const out: Lot[] = [], put = (k: Keeper, t: Lot['t'], n: number) => { for (; n >= 1; n--) out.push({ k, t }); };
+  for (const k of K) {
+    put(k, 'draught', k.p ? k.h.draught : k.h.draught - full(k.b!) - TEAM - 1);
+    const n = !k.p || !k.b || lacks(sim, k.b, 2) ? k.h.cows : Math.min(k.h.cows, k.b.herd!.cows - 2);
+    put(k, 'cows', n);
+    if (k.p && k.b && n > 0) k.b.herd!.cows -= n; // so that two in one house do not both sell the same surplus
+  }
+  return out;
+}
+export function sell(sim: Simulation, { k, t }: Lot, sum: number) {
+  k.h[t]--;
+  if (k.p) { k.p.money += sum; sim.log(k.p, 'beast_sold', { s: t, m: sum }); } else k.b!.cash += sum;
+}
+/**
+ * Whoever has most to spend is served first. A farm pays no more for an ox than it saves in a year's wages, a household for a cow no more than two
+ * years' milk (GUESSES). When buyers go home without one the price goes up, when sellers do it goes down, never below what the meat fetches.
+ */
+export function fair(sim: Simulation, K: Keeper[], doy: number) {
+  const at = sim.beast!, S = lots(sim, K), wants: { b: Building; p: Person | null; t: Lot['t']; purse: number }[] = [], short = { draught: 0, cows: 0 };
+  for (const f of sim.world.byType.farm) if (f.herd!.draught < full(f) + TEAM && f.cash >= at.draught + 3 * wages(f) && at.draught <= f.wage * 40 * LOSS * HERDS.dig) wants.push({ b: f, p: null, t: 'draught', purse: f.cash });
+  if (doy < 24) for (const h of sim.world.byType.house) if ((h.herd?.cows ?? 0) < 2) { // later there is no hay to be made for it
+    const p = richest(sim, h.residents);
+    if (p && p.money >= 2 * at.cows && at.cows <= 2 * MILK * bread(sim)) wants.push({ b: h, p, t: 'cows', purse: p.money });
+  }
+  for (const w of wants.sort((a, b) => b.purse - a.purse || a.b.id - b.b.id)) {
+    const i = S.findIndex((s) => s.t === w.t && s.k.b !== w.b), sum = at[w.t];
+    if (i < 0) { short[w.t]++; continue; }
+    sell(sim, S.splice(i, 1)[0], sum);
+    if (w.p) { w.p.money -= sum; (w.p.beasts ??= none()).cows++; sim.log(w.p, 'beast_bought', { s: w.t, m: sum }); } else { w.b.cash -= sum; w.b.herd!.draught++; }
+  }
+  for (const t of ['draught', 'cows'] as const) {
+    const over = S.filter((s) => s.t === t).length;
+    at[t] = Math.max(MEAT[t] * 0.65 * bread(sim), at[t] * (short[t] > over ? 1.01 : short[t] < over ? 0.99 : 1)); // a hundredth a day is a GUESS
   }
 }

@@ -2,7 +2,8 @@
 // be handed to them by somebody in the house. Nothing here asks whether a child has lost its mother: that has to come out of it.
 import type { Simulation } from './sim.ts';
 import type { Building, Person } from './types.ts';
-import { hash2 } from './rng.ts';
+import { bread, richest, type Keeper } from './herds.ts';
+import { clamp, hash2 } from './rng.ts';
 
 /**
  * Switches and strengths, so that each part can be left out, halved or doubled when measuring. table: a household shares what there
@@ -98,6 +99,8 @@ export function payFor(sim: Simulation, p: Person, home: Building | null, cost: 
     cost -= part;
   }
 }
+/** What the children under five in this house eat in a day beside a mother's milk, in meals: 1.7 a day for a grown-up. */
+export const craves = (sim: Simulation, home: Building) => home.residents.reduce((a, id) => (sim.people[id].alive && sim.age(sim.people[id]) < 5 ? a + 1.7 * small(sim, sim.people[id], sim.age(sim.people[id])) : a), 0);
 
 /** Someone old enough to put food in a small child's hand: grown-ups, and brothers and sisters from about eight. */
 /** The only one at home who could look after a child under five. */
@@ -107,9 +110,15 @@ const minded = (sim: Simulation, c: Person, home: Building) => home.occupants.so
 /** A hungry child under five gets its milk, and its share of what is in the house if somebody is there to give it. */
 export function feed(sim: Simulation, c: Person, home: Building | null, age: number) {
   if (c.hunger >= 0.6) return;
-  const m = milk(sim, c, age * 48);
+  let m = milk(sim, c, age * 48);
   let got = MEAL * m;
-  const loaves = small(sim, c, age);
+  let loaves = small(sim, c, age);
+  if (home?.milk && loaves > 0 && minded(sim, c, home)) { // a cow's milk goes before bread: it does not keep, and it is only for them (herds.ts)
+    const q = Math.min(home.milk, loaves), part = q / loaves;
+    home.milk -= q; loaves -= q;
+    got += MEAL * (1 - m) * part;
+    m = 1 - (1 - m) * (1 - part);
+  }
   if (home) {
     const part = !(loaves > 0) ? 0 : CARE.table ? portion(sim, c, home, m) : home.food >= loaves ? 1 : 0;
     if (part && minded(sim, c, home)) { home.food -= loaves * part; got += MEAL * (1 - m) * part; }
@@ -132,3 +141,30 @@ export function unprotected(sim: Simulation, c: Person, days: number): number {
 
 /** Five mothers died for every thousand births in England between 1800 and 1850; the weak are in more danger, as everywhere here. */
 export const childbed = (w: Person) => 0.005 * CARE.risk * (1 + (1 - w.health) * 3);
+
+// ------------------------------------------------------------------ milk from cows (herds.ts)
+/** What a cow gives in a year, in meals: 500 litres (Pretty 1990 has 550 to 685 for well-kept ones, Biddick some 420), most of it from April to September (GUESS). */
+export const MILK = 33, FLOW = [1.2, 1.7, 0.9, 0.2];
+/** The smallest in the house drink first. What is over goes to neighbours with small children who can pay for it, and the rest is made into butter and cheese. */
+export function milking(sim: Simulation, K: Keeper[]) {
+  const homes = sim.world.byType.house, price = bread(sim), pails: { b: Building; p: Person; q: number }[] = [];
+  for (const h of homes) if (h.milk) { h.food += h.milk; h.milk = 0; } // yesterday's
+  for (const { b, p, h } of K) if (b && h.cows) {
+    const q = ((h.cows * MILK) / 48) * FLOW[sim.season] * (1 - (b.lean ?? 0));
+    sim.beast!.gave += q;
+    if (!p) { b.stockFood += q; continue; }
+    const own = clamp(craves(sim, b) - (b.milk ?? 0), 0, q);
+    b.milk = (b.milk ?? 0) + own;
+    pails.push({ b, p, q: q - own });
+  }
+  homes.forEach((_h, i) => {
+    const h = homes[(i + sim.day) % homes.length], pays = h.herd?.cows ? null : richest(sim, h.residents);
+    let want = pays ? Math.min(craves(sim, h), pays.money / (2 * price)) : 0; // for no more than half of what they have (GUESS)
+    for (const s of pails) if (want > 0 && s.q > 0 && s.b.food >= s.b.residents.length) {
+      const n = Math.min(want, s.q);
+      s.q -= n; want -= n; h.milk = (h.milk ?? 0) + n;
+      pays!.money -= n * price; s.p.money += n * price;
+    }
+  });
+  for (const s of pails) s.b.food += s.q;
+}

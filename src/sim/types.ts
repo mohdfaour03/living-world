@@ -89,6 +89,12 @@ export interface Building extends Rect {
   power?: 'wind' | 'water'; // what turns the mill; it belongs to `landlord`, and `ownerId` is the miller
   stones?: number; // what is left of its stones and gear: 1 new, 0 worn out
   atMill?: number; // meals of this home's grain that somebody has taken to the mill
+  // herds.ts
+  herd?: Herd; // the animals that stand here: a farm's own, or what those who live in the house own between them. All noughts where there are none
+  hay?: number; // winter feed in store, in days of one grown animal
+  lean?: number; // how thin the animals here are, 0 to 1
+  yoke?: number; // oxen that pull for this farm today, with those it has hired and without those it has lent
+  milk?: number; // today's milk for the small children of the house, in meals
 }
 
 export interface Traits {
@@ -277,6 +283,15 @@ export interface Turn {
   b: number;
   n: number;
   for?: number;
+  hay?: boolean; // or hay for the animals of the house b: herds.ts
+}
+
+/** Animals by kind. Sheep are not kept yet. */
+export interface Herd {
+  draught: number;
+  cows: number;
+  sheep: number;
+  young: number;
 }
 
 export interface Sickness {
@@ -397,6 +412,7 @@ export interface Person {
   life: Entry[]; // milestones, kept forever
   turn?: Turn; // what they have said they will do today on a house
   blooms?: number; // how often they have helped to smelt iron (iron.ts)
+  beasts?: Herd; // the animals they own, which stand where they live (herds.ts)
 }
 
 export interface Params {

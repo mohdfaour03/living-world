@@ -32,6 +32,7 @@ import { dailyTools } from './tools.ts';
 import { dailyWoods, oldWoods, unload } from './woods.ts';
 import { MENDED } from './mended.ts';
 import { dailyMills } from './mills.ts';
+import { bequeath, dailyHerds, handOver, oldHerds } from './herds.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
 import { crowded, firstIll, shelter } from './home.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
@@ -97,6 +98,7 @@ export class Simulation {
   wageLevel = 1; // local pay against the usual; rents and house prices follow it
   soil = 1; // how much life is left in the fields: worn down by heavy cropping, slow to come back
   reaped = 0; // food grown today
+  beast?: { draught: number; cows: number; until: number; gave: number }; // what an ox and a cow cost here, the day a cattle plague ends, and all the milk and meat so far, in meals (herds.ts)
   known = 0; // every better way of working that somebody here knows
   weary = 0; // 0..1: how tired of war the town is
   // what the town holds and how it is run
@@ -188,6 +190,7 @@ export class Simulation {
     oldHouses(this, !!opts.empty); // once every chest is filled, so that who could pay for repairs can be asked
     oldWoods(this, !!opts.empty);
     this.living = this.people.slice();
+    oldHerds(this, !!opts.empty);
     this.seasonMult = SEASON_YIELD[this.season];
     if (!opts.empty) this.note('founded', { n: pop });
     this.sample();
@@ -418,6 +421,7 @@ export class Simulation {
       journal: [],
       life: [],
       turn: undefined, // named here so that everybody has the same shape, which keeps looking things up fast
+      beasts: undefined, lived: undefined, caught: undefined,
     };
     p.moneyLast = p.money;
     if (mother) {
@@ -517,6 +521,7 @@ export class Simulation {
       list[0].stockGoods += b.stockGoods;
       list[0].consigned += b.consigned; // along with what the shops still owe for
     }
+    if (b.herd) handOver(this, b, list[0]);
     b.stockFood = b.stockGoods = b.consigned = 0;
     b.closed = true;
     this.totals.closed = (this.totals.closed ?? 0) + 1;
@@ -1095,6 +1100,7 @@ export class Simulation {
     dailyTools(this);
     dailyWoods(this);
     dailyMills(this);
+    dailyHerds(this);
     if (day % DAYS_PER_SEASON === DAYS_PER_SEASON - 1) this.holdFestival();
     if (day % 3 === 0) this.maybeFound();
     if (day >= this.nextElection) seat(this);
@@ -1729,6 +1735,7 @@ export class Simulation {
       remember(this, partner, 'loss', p.id, -1, 9);
     }
     const kids = p.children.map((id) => this.people[id]).filter((k) => k.alive);
+    if (p.beasts) bequeath(this, p, heirOf(this, p) ?? kids[0] ?? null);
     for (const k of kids) {
       k.moodMod -= 0.3;
       this.milestone(k, 'parent_died', { o: p.id });

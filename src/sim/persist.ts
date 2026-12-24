@@ -8,6 +8,7 @@
 import type { Simulation } from './sim.ts';
 import { Realm } from './realm.ts';
 import type { Building, Person, Rel } from './types.ts';
+import { oldHerds } from './herds.ts';
 import { oldWoods, survey } from './woods.ts';
 import { oldHouses, standing } from './works.ts';
 
@@ -34,6 +35,7 @@ function packTown(sim: Simulation) {
     known: sim.known,
     soil: sim.soil,
     reaped: sim.reaped,
+    beast: sim.beast,
     usualBread: sim.usualBread,
     tilt: sim.tilt,
     meanValues: sim.meanValues,
@@ -106,8 +108,10 @@ export function saveRealm(R: Realm): string {
   return JSON.stringify(data, (_k, v) => (v === Infinity ? INF : v));
 }
 
+/** What newPerson writes last and leaves empty goes to the same place again, so that a loaded world is as fast as before and is saved in the same order. */
+const inPlace = <T extends object>(x: T): T => { const { turn, beasts, lived, caught, ...p } = x as T & Partial<Person>; return { ...p, turn, beasts, lived, caught } as unknown as T; };
 /** What people have been given since older worlds were saved. */
-const sinceThen = <T extends { key?: number; id: number; birthDay: number; wear?: number; close?: number; ache?: number; early?: number; drink?: number; arts?: number; nurse?: number }>(p: T) => ({ ...p, key: p.key ?? Math.abs(p.birthDay) * 7919 + p.id + 1, wear: p.wear ?? 0.15, close: p.close ?? 3, ache: p.ache ?? 0, early: p.early ?? 0, drink: p.drink ?? 0, arts: p.arts ?? 0x0707, nurse: p.nurse ?? 0 });
+const sinceThen = <T extends { key?: number; id: number; birthDay: number; wear?: number; close?: number; ache?: number; early?: number; drink?: number; arts?: number; nurse?: number }>(p: T) => inPlace({ ...p, key: p.key ?? Math.abs(p.birthDay) * 7919 + p.id + 1, wear: p.wear ?? 0.15, close: p.close ?? 3, ache: p.ache ?? 0, early: p.early ?? 0, drink: p.drink ?? 0, arts: p.arts ?? 0x0707, nurse: p.nurse ?? 0 });
 
 export function loadRealm(json: string): Realm {
   let d: any;
@@ -219,4 +223,6 @@ function unpackTown(sim: Simulation, d: any) {
   w.felled = new Map(d.world.felled);
   if (d.world.felled) Object.assign(w, { piece: d.world.piece, standing: d.world.standing, far: d.world.far, taken: d.world.taken });
   else oldWoods(sim, false); // and before anybody felled a tree: the woods of a town that always had
+  sim.beast = d.beast;
+  if (!sim.beast) oldHerds(sim, false); // and before there were animals: the herd of an old village
 }

@@ -15,6 +15,7 @@ import { spread } from './polity.ts';
 import { FORCE, SHARE } from './culture.ts';
 import { chop, errand, setOut } from './woods.ts';
 import { bread, grist, milling, millwork, shoulder, unload } from './mills.ts';
+import { mow, teamed } from './herds.ts';
 
 // ------------------------------------------------------------------ being somewhere
 function placeInside(p: Person, b: Building) {
@@ -247,7 +248,7 @@ function onArrive(sim: Simulation, p: Person, b: Building) {
       break;
     case 'raise':
       a.until = Math.min(sim.tick + (p.turn?.n ?? 0), sim.tick - (sim.tick % TICKS_PER_DAY) + DUSK);
-      sim.log(p, 'raise', { b: b.id });
+      sim.log(p, p.turn?.hay ? 'hay' : 'raise', { b: b.id });
       break;
     case 'grind':
       a.until = a.bring ? Infinity : sim.tick; // until it is ground, or home again with it
@@ -443,7 +444,7 @@ function during(sim: Simulation, p: Person) {
       } else if (b.type === 'farm' && makeshift(b, out)) {
         // no workshop to be had, or no coin for one: the day goes into tools of their own
       } else if (b.type === 'farm') {
-        const crop = 0.42 * out * skilled(p, true, cover) * run * sim.seasonMult * Math.min(1, 8 / b.employees.length);
+        const crop = mow(sim, b, out) ? 0 : 0.42 * out * skilled(p, true, cover) * run * sim.seasonMult * Math.min(1, 8 / b.employees.length) * teamed(b);
         b.stockFood += crop;
         sim.reaped += crop;
       }
