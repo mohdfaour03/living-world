@@ -48,6 +48,14 @@ function stroke(s: Pix, tool: string, up: boolean, face: number, x: number, by: 
     s.rect(x + 1 + d, by + 5, 2, 1, HAFT);
     return;
   }
+  if (tool === 'pole') { // pushing a wall upright from below, both arms up
+    const d = up ? -2 : 0;
+    s.rect(x - 1, by - 2 + d, 1, 4, c); s.set(x - 1, by - 3 + d, skin);
+    s.rect(x + w, by - 2 + d, 1, 4, cD); s.set(x + w, by - 3 + d, skin);
+    stick(s, x + w, by - 4 + d, x + w + 2, by - 15 + d, HAFT);
+    stick(s, x - 1, by - 4 + d, x - 1, by - 13 + d, WOOD[0]);
+    return;
+  }
   if (face === 0 || face === 2) { // hammering at something behind them, or in front of us
     const a = x + w; // the right arm does the work
     s.rect(x - 1, by + (face ? 0 : 1), 1, 3, c);
@@ -78,6 +86,13 @@ function carry(s: Pix, load: string, face: number, by: number, x: number, w: num
     s.rect(a, y, n, 2, WOOD[1]);
     s.rect(a, y, n, 1, WOOD[2]);
     s.rect(a, y + 1, n, 1, WOOD[0]);
+  } else if (load === 'logs') { // firewood in a bundle, corded, on the shoulder
+    const a = face ? 1 : x - 3, n = face ? 15 : w + 6;
+    s.rect(a, by - 4, n, 5, ink('#5a3f2a'));
+    s.rect(a, by - 4, n, 1, ink('#7a5838'));
+    s.rect(a, by - 2, n, 1, ink('#3d2a1f'));
+    for (const e of [a, a + n - 2]) for (const y of [by - 4, by - 1]) { s.rect(e, y, 2, 2, ink('#c79a63')); s.set(e, y, ink('#e8c78c')); }
+    s.rect(a + 4, by - 4, 1, 5, ink('#c9b78d')); s.rect(a + n - 5, by - 4, 1, 5, ink('#c9b78d'));
   } else if (load === 'bucket') {
     const a = face ? 8 + face * 3 - 2 : x + w, y = by + 5;
     s.rect(a, y, 5, 5, WOOD[0]);
@@ -111,7 +126,7 @@ function carry(s: Pix, load: string, face: number, by: number, x: number, w: num
 const cache = new Map<string, HTMLCanvasElement>();
 /** up and down are the two halves of a stroke with whatever tool they hold. */
 export type Pose = 'stand' | 'step1' | 'step2' | 'lie' | 'sit' | 'up' | 'down';
-const LOADS = ['plank', 'bucket', 'hod', 'tool', 'pack', 'shafts', 'spear'];
+const LOADS = ['logs', 'plank', 'bucket', 'hod', 'tool', 'pack', 'shafts', 'spear'];
 
 
 /** dir: 0 towards us, 1 away, 2 left, 3 right. */

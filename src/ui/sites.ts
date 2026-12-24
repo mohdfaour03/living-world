@@ -6,9 +6,9 @@ import { hash2 } from '../sim/rng.ts';
 import { Pix, crown, ink, inks, patch, speck, tone, wobbleX } from './pix.ts';
 import { BEAM, DIRT, EARTH, GRASS, LEAVES, LINE, MOSS, NEW, RIM, ROOF, SNOW, WALL, fabric, heaps, look, ruinAge, shape, stepOf, wallAt, type Look, type Shape } from './looks.ts';
 
-export type Job = 'dig' | 'hew' | 'saw' | 'nail' | 'lay' | 'haul';
+export type Job = 'dig' | 'hew' | 'saw' | 'nail' | 'lay' | 'haul' | 'lift';
 /** A place to stand and something to do there, in art pixels. Hauling goes to and fro between two places. */
-export interface Spot { x: number; y: number; dir: 0 | 1 | 2 | 3; job: Job; to?: [number, number]; load?: 'plank' | 'bucket' | 'hod' }
+export interface Spot { x: number; y: number; dir: 0 | 1 | 2 | 3; job: Job; to?: [number, number]; load?: 'plank' | 'bucket' | 'hod'; many?: boolean } // many: only when a crowd has come to help
 /** The openings of a finished building, where a hole stays until the window is put in. */
 type Hole = [number, number, number, number];
 
@@ -316,6 +316,16 @@ export function rising(g: Pix, whole: Pix, holes: Hole[], flue: [number, number]
   const load = F === 'stone' && k < 5 ? 'hod' : k === 5 && F !== 'stone' ? 'bucket' : 'plank';
   spots.push({ x: right - 3, y: s.foot + 10, dir: 2, job: 'haul', to: [s.x0 + 8, s.foot + 6], load });
   spots.push({ x: s.x1 - 9, y: k >= 4 ? s.eave + 3 : s.foot + 3, dir: 1, job: F === 'stone' && k < 5 ? 'lay' : 'nail' });
+  // a crowd: two or three with poles under the frame, two more carrying, one at the timber, one up on the wall
+  const lift = F !== 'stone' && k > 0 && k < 5, more: Spot[] = [
+    { x: s.x0 + 5, y: s.foot + 5, dir: 1, job: lift ? 'lift' : k < 2 ? 'dig' : 'lay' },
+    { x: s.mid + 2, y: s.foot + 7, dir: 1, job: lift ? 'lift' : 'hew' },
+    { x: right + 6, y: s.foot + 15, dir: 2, job: 'haul', to: [s.x0 - 4, s.foot + 13], load },
+    { x: s.x1 - 1, y: s.foot + 6, dir: 1, job: lift ? 'lift' : 'nail' },
+    { x: s.X - 8, y: s.foot + 12, dir: 3, job: 'hew' },
+    { x: s.X - 16, y: s.foot + 17, dir: 3, job: 'haul', to: [s.mid, s.foot + 16], load: 'bucket' },
+  ];
+  for (const m of more) spots.push({ ...m, many: true });
   return spots;
 }
 

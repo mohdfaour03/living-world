@@ -7,6 +7,8 @@ import { hash2 } from '../sim/rng.ts';
 import { SLOTS } from './render.ts';
 import { Pix, ink, inks } from './pix.ts';
 import { Land, ROCK, S, SEA, SEAWARD } from './land.ts';
+import { sailing } from './boats.ts';
+import { boatsIn, place, seaWay } from './given.ts';
 
 const ZOOMS = [3, 4, 5, 6, 8, 12, 16, 24];
 /** Roofs by how a house is built: thatch, slate or thatch on a frame, tiles. Light, dark. */
@@ -15,7 +17,7 @@ const WALLS = inks(['#eadfc6', '#b9a98a', '#8f8a80', '#6a655e']);
 const TIMBER = inks(['#dcb172', '#9b7044']);
 const RUBBLE = [['#7d8a55', '#8e8778', '#5f5a50'], ['#6f8249', '#8e8778', '#5f5a50'], ['#8a8a4c', '#8e8778', '#5f5a50'], ['#e6eef4', '#a7a49c', '#6b675f']].map(inks);
 /** A town as seen from far above: every second house, and every workplace, where it really stands and in the state it is in. */
-interface Mini { cv: HTMLCanvasElement; key: string; at: number; lights: [number, number][]; low: number; wide: number }
+interface Mini { cv: HTMLCanvasElement; key: string; at: number; boats: number; lights: [number, number][]; low: number; wide: number }
 const MW = 72, MH = 60; // art pixels, with the market square in the middle
 
 export const townColor = (R: Realm, i: number) => (R.root(i) < SLOTS.length ? SLOTS[R.root(i)] : '#9c9c9c');
@@ -45,6 +47,7 @@ export class WorldMap {
     this.shade = null;
     this.shadeKey = '';
     this.minis = [];
+    this.ports.clear();
     this.selected = -1;
     this.resize();
     // open with the land filling the view
@@ -85,11 +88,7 @@ export class WorldMap {
     return past;
   }
   where(p: Party): [number, number] {
-    const R = this.realm;
-    const f = (R.tick - p.start) / Math.max(1, p.end - p.start);
-    if (p.kind === 'settlers') return R.region.along(R.region.route(R.site[p.from], p.to), f);
-    // the way home retraces the way out
-    return R.region.along(R.route(p.from, p.to), f);
+    return place(this.realm, p);
   }
   pickTown(px: number, py: number): number {
     const t = this.toTile(px, py);
@@ -148,12 +147,24 @@ export class WorldMap {
     this.shade = cv;
   }
 
+  private ports = new Map<number, [number, number][]>();
+  /** Where a town's boats lie: the water nearest to it, a few tiles of it, or none if it is too far inland. */
+  private port(site: number): [number, number][] {
+    let p = this.ports.get(site);
+    if (p) return p;
+    const G = this.realm.region, s = G.sites[site], near: [number, number, number][] = [];
+    for (let y = Math.max(0, s.y - 8); y <= Math.min(G.h - 1, s.y + 8); y++) for (let x = Math.max(0, s.x - 8); x <= Math.min(G.w - 1, s.x + 8); x++) if (G.tiles[y * G.w + x] <= LAND.SHALLOW) near.push([Math.hypot(x - s.x, y - s.y), x, y]);
+    p = [];
+    for (const [, x, y] of near.sort((a, b) => a[0] - b[0])) if (p.length < 5 && p.every(([a, b]) => Math.abs(a - x) + Math.abs(b - y) > 1)) p.push([x, y]);
+    this.ports.set(site, p);
+    return p;
+  }
   private mini(i: number, season: number): Mini {
     const R = this.realm, sim = R.towns[i], W = sim.world, lost = R.ruined[i];
     const old = this.minis[i], now = performance.now();
     if (old && now - old.at < 400) return old;
     const key = `${season}/${W.version}/${lost ? 1 : 0}/${W.buildings.length}`;
-    if (old && old.key === key) { old.at = now; return old; }
+    if (old && old.key === key) { old.at = now; old.boats = lost ? 0 : boatsIn(sim); return old; }
     const g = new Pix(MW, MH, MW >> 1, (MH >> 1) + 2);
     const G = R.region, home = G.sites[R.site[i]];
     const lights: [number, number][] = [];
@@ -194,7 +205,7 @@ export class WorldMap {
       if (shell) g.set(x + ((b.id >> 1) % 2), y, WALLS[3]);
       if (house && b.residents.length && !lost) lights.push([x, y + 1]);
     }
-    const m: Mini = { cv: g.canvas(old?.cv), key, at: now, lights, low, wide };
+    const m: Mini = { cv: g.canvas(old?.cv), key, at: now, boats: lost ? 0 : boatsIn(sim), lights, low, wide };
     this.minis[i] = m;
     return m;
   }
@@ -259,6 +270,12 @@ export class WorldMap {
         g.fillStyle = '#ffd97a';
         m.lights.forEach(([lx, ly], h) => { if (hash2(i * 50 + h, 5) < 0.6) g.fillRect(x + lx * k, y + ly * k, k, k); });
       }
+      if (m.boats) this.port(R.site[i]).slice(0, m.boats).forEach(([bx, by], n) => { // drawn up or moored, sail down, and a jetty for the first of them
+        const X = Math.round(ox + (bx + 0.5) * z), Y = Math.round(oy + (by + 0.5) * z), r = (a: number, b: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(X + a * k, Y + b * k, w * k, h * k); };
+        if (!n) { const d = Math.hypot(x - X, y - Y) || 1; for (let q = -1; q < 5; q++) { g.fillStyle = q & 1 ? '#80603a' : '#b3834d'; g.fillRect(Math.round(X + ((x - X) / d) * q * k * 1.5), Math.round(Y + ((y - Y) / d) * q * k * 1.5) - 3 * k, 2 * k, 2 * k); } }
+        r(-3, 2, 8, 1, 'rgba(8,20,40,0.35)');
+        r(-3, 0, 7, 1, '#8f7257'); r(-2, 1, 5, 1, '#4a372c'); r(0, -4, 1, 4, '#4b3324'); r(-2, -2, 5, 1, '#d8ccae');
+      });
       if (!gone) {
         // the hall, once there is one, and the banner
         if (R.towns[i].world.byType.townhall.length) {
@@ -292,6 +309,17 @@ export class WorldMap {
       const X = Math.round(ox + tx * z);
       const Y = Math.round(oy + ty * z);
       const r = (ax: number, ay: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(X + ax * pk, Y + ay * pk, w * pk, h * pk); };
+      if (seaWay(p)) {
+        const [ax] = place(R, p, 1.5), [cx] = place(R, p, -1.5), end = p.kind === 'army' || !!p.group.length;
+        for (let q = 1; q < 9; q++) { // the wake opens out behind her and fades
+          const [wx, wy] = place(R, p, q * 0.42), w = Math.ceil(q / 3) * pk * 0.5, X2 = ox + wx * z, Y2 = oy + wy * z + pk;
+          g.fillStyle = `rgba(226,240,244,${(0.62 - q * 0.065).toFixed(2)})`;
+          for (const s of [-1, 1]) g.fillRect(Math.round(X2 - pk / 2), Math.round(Y2 + s * w * 1.1), pk, Math.max(1, pk / 2));
+        }
+        const cv = sailing(p.id, cx < ax, end ? 'folk' : p.food ? 'food' : p.goods ? 'goods' : ''), k2 = Math.max(1, pk * 0.5), bob = Math.round(Math.sin(now / 420 + p.id) * 0.6 * k2);
+        g.drawImage(cv, Math.round(X - 9.5 * k2), Math.round(Y - 16 * k2) + bob, 19 * k2, 19 * k2);
+        continue;
+      }
       if (p.kind === 'caravan' && TOOLS.carts && !p.cart) { // no cart to be had: a pack on the back
         r(-1, 1, 4, 1, 'rgba(0,0,0,0.35)');
         r(0, -3, 1, 1, '#e6b98f'); r(0, -2, 1, 2 + (step ? 1 : 0), '#5f7fa3'); r(-1, -2, 1, 2, p.food ? '#e3bd4b' : '#b48a5c');

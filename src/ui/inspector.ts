@@ -12,7 +12,9 @@ import { newsPhrase } from '../sim/text.ts';
 import { teachings, titheText } from '../sim/creed.ts';
 import { AXIS_NAME, HABIT_NAME, soft } from '../sim/culture.ts';
 import { rulerTitle } from '../sim/law.ts';
-import { doing, idleFor } from './now.ts';
+import { comers, doing, idleFor } from './now.ts';
+import { boatsOf, helpers } from './given.ts';
+import { benchHTML, warmthHTML } from './yard.ts';
 
 /** One row per value: which way someone leans, and how far. */
 export function valuesHTML(v: number[]): string {
@@ -239,12 +241,14 @@ function siteHTML(sim: Simulation, b: Building): string {
   const shop = w.by >= 0 ? sim.world.buildings[w.by] : null;
   const crew = w.crew.filter((id) => sim.people[id]);
   const still = `${w.wait > 1 ? `, for ${w.wait} days now` : ''}.</div>`;
-  if (w.own) h += `<div class="facts">The family is building it with its own hands, on the days nobody employs them.${w.go ? '' : ` <span class="bad">Nobody could today</span>${still}`}`;
+  if (w.own) h += `<div class="facts">The family is building it with its own hands, on the days nobody employs them.${w.go ? '' : ` <span class="bad">Nobody could today</span>${still}`}${w.go ? '</div>' : ''}`;
   else if (!shop && !crew.length) h += '<div class="facts"><span class="bad">No builders yet.</span> Every workshop that knows how has its hands full, or there is none.</div>';
   else {
     h += `<div class="facts">${shop ? `${blink(shop)} has taken it on` : 'Those who work here are doing it themselves'}${crew.length ? `. At work: ${crew.map((id) => plink(sim, id)).join(', ')}` : ''}.</div>`;
     if (!w.go) h += `<div class="facts"><span class="bad">Nothing is happening today:</span> ${idleFor(b)}${still}`;
   }
+  const come = helpers(sim, b).length;
+  if (come) h += `<div class="facts"><b>${come === 1 ? 'A neighbour has' : `${come} neighbours have`} come to help today:</b> ${comers(sim, b, (id) => plink(sim, id), 12)}. They are not paid for it.</div>`;
   return h;
 }
 
@@ -319,6 +323,7 @@ export function buildingHTML(sim: Simulation, b: Building): string {
     facts.push(n >= hands ? `tools for everyone${n > hands ? `, and ${n - hands} to spare` : ''}` : `<span class="bad">tools for ${n || 'none'} of ${hands} hands</span>`);
   }
   if (up && fit.carts !== undefined) facts.push(fit.carts >= 1 ? `${Math.floor(fit.carts)} cart${Math.floor(fit.carts) === 1 ? '' : 's'}` : 'no cart');
+  if (up && boatsOf(b)) facts.push(`${boatsOf(b)} boat${boatsOf(b) === 1 ? '' : 's'}`);
   if (b.site !== undefined && sim.world.buildings[b.site]) facts.push(`its hands are building at ${blink(sim.world.buildings[b.site])}`);
   if (b.type === 'farm' && up) facts.push(`${b.stockFood.toFixed(0)} food in the granary`);
   if (b.type === 'workshop' && up) facts.push(`${b.stockGoods.toFixed(0)} goods finished`);
@@ -328,6 +333,8 @@ export function buildingHTML(sim: Simulation, b: Building): string {
   }
   if (b.type === 'tavern' && up) facts.push(`${b.stockFood.toFixed(0)} meals in the kitchen at <b>${b.priceFood.toFixed(2)}c</b>`);
   if (facts.length) h += `<div class="facts">${facts.join(' · ')}</div>`;
+  h += benchHTML(sim, b);
+  if (b.type === 'house' && !b.gone && !(b.ruin && !b.work)) h += warmthHTML(sim, b);
   const list = (title: string, ids: number[], note?: (p: Person) => string) => {
     if (!ids.length) return '';
     let s = `<h3>${title} <span class="dim">(${ids.length})</span></h3><div class="ties">`;
