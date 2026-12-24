@@ -67,7 +67,7 @@ export function whose(sim: Simulation, b: Building): string {
   const w = b.work!;
   const shop = w.by >= 0 ? sim.world.buildings[w.by] : null;
   const n = w.crew.length;
-  if (w.own) return w.go ? 'the family is building it themselves' : w.come < w.goods * (share(b) + 0.1) - 1e-6 ? 'the family has nothing to build with today' : 'the family builds on the days it has free';
+  if (w.own) return w.go ? 'the family is building it themselves' : !w.bare && w.come < Math.min(w.goods, w.goods * (share(b) + 0.1)) - 1e-6 ? 'the family has nothing to build with today' : 'the family builds on the days it has free';
   if (w.go) return shop ? `${esc(shop.name)}, ${n} at work` : `${n} of its own people at work`;
   if (w.left < 1e-6) return 'done, handed over tomorrow';
   if (shop) return `${esc(shop.name)}, ${idleFor(b)}`;
