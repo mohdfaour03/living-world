@@ -6,7 +6,7 @@
 // come together, how many there are, which rivers are bridged, or how much made road a town can keep.
 import { COST, LAND, TRACK, TRAVEL_PER_DAY, type Region } from './region.ts';
 import type { Party, Realm } from './realm.ts';
-import { FOOD_PAR, GOODS_PAR, isPublic, type Simulation } from './sim.ts';
+import { FOOD_PAR, GOODS_PAR, SALES_TAX, isPublic, type Simulation } from './sim.ts';
 import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, type Building, type Person } from './types.ts';
 import { hash2 } from './rng.ts';
 import { borrow, grip } from './tools.ts';
@@ -191,8 +191,8 @@ function bid(dist: number, part: number, wage: number, nails: number, bread: num
 const spare = (sim: Simulation) => sim.treasury - 150 - sim.businesses.reduce((s, b) => s + (isPublic(b) ? b.wage * b.employees.length * 6 : 0), 0); // as in works.ts
 type Stuff = 'stockFood' | 'stockGoods';
 const stock = (from: Building[], key: Stuff) => from.reduce((s, b) => s + b[key], 0);
-/** Bought where it is made, and paid for there. */
-const take = (from: Building[], key: Stuff, want: number, each: number, all = stock(from, key)) => { for (const b of from) { const q = (want * b[key]) / all; b[key] -= q; b.cash += q * each; } };
+/** From each by what it has, and paid for there. */
+const take = (from: Building[], key: Stuff, want: number, each: number, all = stock(from, key)) => { if (all) for (const b of from) { const q = (want * b[key]) / all; b[key] -= q; b.cash += q * each; } };
 /** Is this crossing worth a bridge, or its bridge worth mending, to the towns that use it? Then those that can pay do, each by its use, and the nearest sends the hands. */
 function build(R: Realm, f: Ford) {
   const G = R.region, old = G.bridges!.find((b) => b.i === f.i), uses = (k: number) => f.by[R.site[k]];
@@ -209,10 +209,12 @@ function build(R: Realm, f: Ford) {
   // a carpenter, and the fittest of those without work
   const can = sim.living.filter(free(sim)), master = can.filter((q) => workshop.some((b) => b.id === q.jobId)).sort((a, b) => b.skill - a.skill)[0];
   const crew = [master, ...can.filter((q) => q !== master).sort((a, b) => +(a.jobId >= 0) - +(b.jobId >= 0) || b.health - a.health).slice(0, CREW - 1)];
-  if (!master || crew.length < CREW || stock(workshop, 'stockGoods') < p.goods || stock(farm, 'stockFood') < p.eat) return;
+  if (!master || crew.length < CREW || stock(workshop, 'stockGoods') + stock(market, 'stockGoods') < p.goods || stock(farm, 'stockFood') < p.eat) return;
   for (const k of who) R.towns[k].treasury -= owes(k);
-  take(workshop, 'stockGoods', p.goods, nails);
+  const own = Math.min(p.goods, stock(workshop, 'stockGoods')), sum = (p.goods - own) * nails;
   take(farm, 'stockFood', p.eat, bread);
+  take(workshop, 'stockGoods', own, nails);
+  take(market, 'stockGoods', p.goods - own, nails / 4), (sim.craftFund += sum * (0.75 - SALES_TAX)), (sim.treasury += sum * SALES_TAX); // shared out as any sale over that counter is
   if (!old) G.bridges!.push({ i: f.i, at: 0, of: BRIDGE.days, wear: 0, by: R.site[w] });
   const stay = 2 * d + work / crew.reduce((s, q) => s + grip(borrow(sim, q, work / CREW)), 0);
   send(R, crew, { w, i: f.i, till: R.tick + Math.max(1, Math.round(stay * TICKS_PER_DAY)), work: work / stay, fund: p.pay });
