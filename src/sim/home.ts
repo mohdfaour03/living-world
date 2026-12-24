@@ -14,11 +14,11 @@ export const HOME = { warm: true, crowd: true, cold: 1, near: 1 };
 /**
  * How much of the winter's extra danger lies between the tightest house and one no longer fit to live in. In the coldest quarter of
  * English homes winter deaths stood at 1.5 times the summer's low, in the warmest at 1.3 (Wilkinson et al. 2001, in Marmot Review
- * 2011): half as much again against a third. Later and larger studies found less than half of that gap or none, so half: a quarter of
- * the extra danger from quarter to quarter, and a third from one end of the scale to the other.
+ * 2011): 0.5 of extra danger against 0.3. Later and larger studies found half of that gap or less, so half is taken, 0.45 against 0.35.
+ * That is a quarter of the extra danger between the outer quarters, and so a third from one end of the scale to the other.
  */
 const SPREAD = 1 / 3;
-/** What a sound hut loses over a sound framed house: walls of new daub let 3.25 watts through where lath and plaster let 2.51 (Whitman et al. 2016). */
+/** What a sound hut loses over a sound framed house: walls of new daub let 3.25 watts through where lath and plaster let 2.51 (Whitman, Hacton Cruck). */
 const DAUB = 0.1;
 /** The homes of the first day, for which the numbers in chill() stand as written: wear from 0 to 0.6, and six in ten under thatch and daub. */
 export const HOME_PAR = 0.3 + 0.6 * DAUB;

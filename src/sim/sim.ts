@@ -29,7 +29,7 @@ import { firstArts, pickUp, practise, tillage } from './arts.ts';
 import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
 import { dailyTools } from './tools.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
-import { crowded, shelter } from './home.ts';
+import { crowded, firstIll, shelter } from './home.ts'; // firstIll: for startOutbreak()
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
 import { creedShares, dailyCreed } from './creed.ts';
 import { AXES, allLinks, applyValues, firstHabits, firstValues, inherit, type Links } from './culture.ts';

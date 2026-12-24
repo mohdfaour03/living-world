@@ -15,7 +15,7 @@ if (mode === 'run') {
   const from = (f) => import(new URL(`../src/sim/${f}.ts`, import.meta.url).href);
   const { HOME, HOME_PAR, crowded, draught } = await from('home'), { Realm } = await from('realm'), { hash2 } = await from('rng');
   Object.assign(HOME, WAYS[variant]);
-  const o = { seed, variant, years, winter: grid(3, 2, 4, 4), died: grid(3, 2, 4, 4), chill: grid(3, 4, 2), why: {}, py: 0, births: 0, hungry: 0, people: 0, par: HOME_PAR, first: [0, 0], cold: [], fullPy: grid(3, 4), ill: grid(3, 4), begin: [0, 0], crowd: [0, 0], outbreaks: 0, lot: [] };
+  const o = { seed, variant, years, winter: grid(3, 2, 4, 4), died: grid(3, 2, 4, 4), chill: grid(3, 4, 2), why: {}, py: 0, births: 0, hungry: 0, people: 0, par: HOME_PAR, first: [0, 0], cold: [], kinds: grid(3, 2), fullPy: grid(3, 4), ill: grid(3, 4), begin: [0, 0], crowd: [0, 0], outbreaks: 0, lot: [] };
   const home = (s, p) => { const h = s.home(p); if (!h) return [3, 3]; const d = draught(h); return [d < 0.2 ? 0 : d < 0.45 ? 1 : 2, h.made ?? 1]; };
   const hooked = new WeakSet();
   const hook = (s) => {
@@ -46,7 +46,7 @@ if (mode === 'run') {
         o.py += 1 / YEAR; o.winter[g][w][t][m] += 1 / YEAR;
         if (p.starving) o.hungry += 1 / YEAR;
         o.crowd[0]++; if (crowded(s, p)) o.crowd[1]++;
-        if (h) { o.fullPy[g][full(h.residents.length)] += 1 / YEAR; c[0]++; c[1] += draught(h); }
+        if (h) { o.fullPy[g][full(h.residents.length)] += 1 / YEAR; c[0]++; c[1] += draught(h); o.kinds[m][0]++; o.kinds[m][1] += draught(h); }
         if (w) { o.chill[g][t][0]++; o.chill[g][t][1] += s.chill(p, a) - 1; }
       }
     }
@@ -81,22 +81,25 @@ if (mode === 'run') {
     const A = by(v), mean = (g, t) => add(A, (o) => o.chill[g][t][1]) / add(A, (o) => o.chill[g][t][0]);
     console.log(`\n${v}: ${A.length} worlds, ${add(A, (o) => o.py).toFixed(0)} person-years`);
     console.log(`  (1) draught of the homes of the first day ${range(A, (B) => add(B, (o) => o.first[1]) / add(B, (o) => o.first[0]))}, where the rule takes ${A[0].par}; in later years ${[0, 4, 9, 14, 19].filter((y) => y < A[0].cold.length).map((y) => `year ${y + 1}: ${(add(A, (o) => o.cold[y]) / A.length).toFixed(2)}`).join(', ')}`);
+    const kind = (B, ms) => sum(ms.map((m) => add(B, (o) => o.kinds[m][1]))) / sum(ms.map((m) => add(B, (o) => o.kinds[m][0])));
+    console.log(`  (4) draught by kind of home, over everybody and every day: ${KIND.slice(0, 3).map((k, m) => `${k} ${kind(A, [m]).toFixed(2)}`).join(', ')}; daub and thatch over the better kinds ${range(A, (B) => kind(B, [0]) - kind(B, [1, 2]))}`);
     console.log(`  WINTER'S EXTRA DANGER as the rule sets it, by age and state of home${''.padEnd(3)}(2) the poorest homes over the tight ones, for the old: +${(mean(2, 2) - mean(2, 0)).toFixed(3)}`);
     for (const g of [0, 1, 2]) console.log(`      ${AGES[g].padEnd(9)}${STATE.map((s, t) => `${s} ${mean(g, t).toFixed(3)}`).join('   ')}`);
     console.log('  WINTER DEATHS over those of the rest of the year, everyday risk only (times), and winter deaths / person-years behind it');
     for (const g of [0, 1, 2]) for (const [name, list, pick] of [['state', STATE, (i) => [[i], all]], ['kind', KIND, (i) => [all, [i]]]]) console.log(`      ${AGES[g].padEnd(9)}${name.padEnd(6)}${list.map((s, i) => { const [t, m] = pick(i), n = (k) => add(A, (o) => sum(t.map((j) => sum(m.map((l) => o[k][g][1][j][l]))))); return n('winter') < 1 ? '' : `${s} ${range(A, (B) => ratio(B, [g], t, m), 2)} ${n('died')}/${n('winter').toFixed(0)}`; }).filter(Boolean).join('   ')}`);
     console.log(`  (3) the old: winter over the rest in poor homes, against the same in tight ones ${range(A, (B) => ratio(B, [2], [2]) / ratio(B, [2], [0]))}`);
-    console.log(`  ILLNESS, cases per 100 person-years by people in the home${''.padEnd(3)}(5) share of small children living seven or more to a house ${range(A, (B) => (100 * add(B, (o) => o.fullPy[0][3])) / add(B, (o) => sum(o.fullPy[0])), 1, '%')}`);
+    console.log(`  ILLNESS, cases per 100 person-years by people in the home${''.padEnd(3)}small children living seven or more to a house ${range(A, (B) => (100 * add(B, (o) => o.fullPy[0][3])) / add(B, (o) => sum(o.fullPy[0])), 1, '%')}`);
     for (const g of [0, 1, 2]) console.log(`      ${AGES[g].padEnd(9)}${FULL.map((s, i) => `${s}: ${((100 * add(A, (o) => o.ill[g][i])) / Math.max(1e-9, add(A, (o) => o.fullPy[g][i]))).toFixed(1)} (${add(A, (o) => o.ill[g][i])})`).join('   ')}`);
-    console.log(`  (4) BY LOT: odds of falling ill in a home where a second family moved in, against the others${''.padEnd(3)}${add(A, (o) => o.lot.length)} outbreaks`);
+    console.log(`  (6) small children seven or more to a house, against the others, times ${range(A, (B) => { const r = (is) => sum(is.map((i) => add(B, (o) => o.ill[0][i]))) / sum(is.map((i) => add(B, (o) => o.fullPy[0][i]))); return r([3]) / r([0, 1, 2]); })}`);
+    console.log(`  (5) BY LOT: odds of falling ill in a home where a second family moved in, against the others${''.padEnd(3)}${add(A, (o) => o.lot.length)} outbreaks`);
     for (const g of [0, 1, 2]) console.log(`      ${AGES[g].padEnd(9)}${range(A, (B) => { const n = (x, i) => add(B, (o) => sum(o.lot.map((c) => c[g][x][i]))), odds = (x) => n(x, 1) / (n(x, 0) - n(x, 1)); return odds(1) / odds(0); })}`);
-    console.log(`  (6) OUTBREAKS ${add(A, (o) => o.outbreaks)}. Of the first to fall ill, living in a crowded home ${range(A, (B) => (100 * add(B, (o) => o.begin[1])) / add(B, (o) => o.begin[0]), 0, '%')}; of all people ${range(A, (B) => (100 * add(B, (o) => o.crowd[1])) / add(B, (o) => o.crowd[0]), 1, '%')}`);
+    console.log(`  OUTBREAKS ${add(A, (o) => o.outbreaks)}. Of the first to fall ill, living in a crowded home ${range(A, (B) => (100 * add(B, (o) => o.begin[1])) / add(B, (o) => o.begin[0]), 0, '%')}; of all people ${range(A, (B) => (100 * add(B, (o) => o.crowd[1])) / add(B, (o) => o.crowd[0]), 1, '%')}`);
   }
   const old = by('old'); if (old.length) console.log('\nAGAINST THE OLD RULES, same seeds: change in % and its 95% range');
   const per = (f) => (A) => (1000 * add(A, f)) / add(A, (o) => o.py), causes = [...new Set(W.flatMap((w) => Object.keys(w.why)))].sort(), cases = (gs) => (o) => sum(gs.map((g) => sum(o.ill[g])));
   const winter = (g, w) => (A) => 1000 * rate(A, [g], w, all);
   const LINES = [['(7) deaths per 1,000 a year', per((o) => sum(Object.values(o.why)))], ['(7) the old in winter, everyday risk', winter(2, 1)], ['    the old in the rest of the year', winter(2, 0)], ['    small children in winter', winter(0, 1)], ['    others in winter', winter(1, 1)],
-    ['(8) cases of illness', per(cases([0, 1, 2]))], ['    cases among small children', (A) => (1000 * add(A, cases([0]))) / add(A, (o) => sum(o.fullPy[0]))], ['    outbreaks', per((o) => o.outbreaks)], ['(9) hungry', per((o) => o.hungry)], ['(9) people at the end', (A) => add(A, (o) => o.people) / A.length], ['    births', per((o) => o.births)], ...causes.map((k) => [`    ${k}`, per((o) => o.why[k] ?? 0)])];
+    ['(7) cases of illness', per(cases([0, 1, 2]))], ['    cases among small children', (A) => (1000 * add(A, cases([0]))) / add(A, (o) => sum(o.fullPy[0]))], ['    outbreaks', per((o) => o.outbreaks)], ['(8) hungry', per((o) => o.hungry)], ['(8) people at the end', (A) => add(A, (o) => o.people) / A.length], ['    births', per((o) => o.births)], ...causes.map((k) => [`    ${k}`, per((o) => o.why[k] ?? 0)])];
   for (const v of V) if (v !== 'old' && old.length) {
     const P = old.map((x) => [x, W.find((w) => w.variant === v && w.seed === x.seed)]).filter((p) => p[1]); if (!P.length) continue;
     console.log(`  ${v} (${P.length} pairs)`);
