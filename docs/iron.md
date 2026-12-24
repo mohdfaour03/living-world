@@ -100,3 +100,23 @@ noted where it bears on a number. How much ore there is was set by counting isla
    of them had no journey at all against 4. Up to the 14th day nothing that decides a journey differed, except that goods were 1.4% dearer. If the run shows fewer journeys, the cause has yet to be found.
 
 ## What it showed
+40 worlds of 40 years, six ways, commit a95b4ed, with every other rule of that day on (animals and mills too). In brackets is the 95% range over the worlds; changes against `old` are for pairs of worlds begun alike.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | 0.4 to 1.2 kilos of new iron a head and year | 0.84 (0.83 to 0.86) | held |
+| 2 | One smith's full year for every 150 to 400 people | 216 (211 to 222) | held |
+| 3 | Towns with ore within 5 km smelt in 60 to 100% of years, those 10 to 16 km away in fewer than 60%; 50 to 95% of early smelters still smelt at the end | 43% (28 to 58); 3.5%; 55% (34 to 76) | first part **missed**, second held, third cannot be told |
+| 4 | A kilo costs 1.1 to 2 times as much where nobody smelts | 1.76 times (1.60 to 1.92) | held |
+| 5 | 5 to 30% of all iron is carried by a merchant | 17% (16 to 18) | held |
+| 6 | Towns under 30 have a smith on fewer than 20% of days, towns over 60 on more than 95%; tools at most 15 points lower in the small ones | 5%; 96.4% (95.5 to 97.2); 10 points lower | held |
+| 7 | Deaths and hungry days: no change beyond chance, upper ends below +10% and +20% | deaths **+7.0% (4.1 to 10.2)**, hungry days **+57% (36 to 85)** | **missed, badly** |
+| 8 | 0.75 to 1.1 times the journeys of `old` | 0.80 times (0.74 to 0.86) | held, and at the low end as feared |
+
+**In plain words.** The iron itself behaves as the sources say: under a kilo a head, a smith for about two hundred people, dearer where there is no ore, a sixth of it carried from town to town. Only a
+sixth of what smiths use is smelted on the island, and towns sitting on ore smelt less often than I expected: buying from the traders is usually cheaper.
+
+**It costs lives, and that was not expected.** With iron about 7% more people die and hungry days rise by half. There are 7% fewer people after 40 years, and merchants make a fifth fewer journeys.
+Tools are scarcer: in towns under 30 people there are tools for 86 hands in a hundred, against 95 before. Leaving nails out (`nonails`) changes nothing; keeping tools as one set (`nokinds`) halves the
+extra deaths but not the hunger. **The cause is not known yet.** The two suspects are farms short of a plough, which then get a third as much done, and the missing journeys, which used to move grain.
+Until one of them is shown to be the cause and put right, iron is not fit to go on the live site.
