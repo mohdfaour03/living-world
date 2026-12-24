@@ -127,6 +127,7 @@ export function dailyHerds(sim: Simulation) {
   if (on('murrain') && lot() < 1 / (PLAGUE.every * YEAR)) sicken(sim);
   const plague = at.until > day ? 1 - (1 - PLAGUE.kills) ** (1 / PLAGUE.days) : 0;
   const green = grass(sim, K.reduce((a, x) => a + grown(x.h), 0));
+  for (const b of sim.world.byType.house) if (!b.herd && b.hay) b.hay = b.lean = undefined; // what is left when the last cow has gone rots
   for (const b of yards) if (b && b.herd && grown(b.herd)) {
     const want = grown(b.herd), fed = grows ? green : Math.min(1, (b.hay ?? 0) / want);
     if (!grows) b.hay = Math.max(0, (b.hay ?? 0) - want);
@@ -147,16 +148,19 @@ export function dailyHerds(sim: Simulation) {
   }
   if (on('milk')) milking(sim, K);
   fair(sim, K, doy);
-  for (const { b, p, h } of K) if (p && b && b.food < 1 && b.residents.some((id) => sim.people[id].starving)) butcher(sim, { b, p, h }, h.young ? 'young' : h.draught ? 'draught' : 'cows');
+  const empty = !sim.world.byType.market.some((m) => m.stockFood >= 1);
+  // whoever starves, and has neither bread nor the price of it, eats what nobody has bought
+  for (const x of K) if (x.p && x.b && (lacks(sim, x.b, 1) || (x.b.food < 1 && empty)) && x.b.residents.some((id) => sim.people[id].starving)) butcher(sim, x, x.h.young ? 'young' : x.h.draught ? 'draught' : 'cows');
   keepers(sim); // as it stands now, for whoever looks
   teams(sim);
   for (const p of sim.living) if (p.turn?.hay) p.turn = undefined; // yesterday's
   if (doy >= 12 && doy < AUTUMN) for (const b of sim.world.byType.house) if (b.herd) {
     let left = Math.ceil((WINTER * grown(b.herd) - (b.hay ?? 0)) / MOW);
-    for (const id of b.residents) if (left > 0 && !sim.people[id].turn && free(sim, sim.people[id])) {
-      sim.people[id].turn = { b: b.id, n: Math.min(SHIFT, left), hay: true };
-      left -= SHIFT;
-    }
+    const go = (p: Person) => { if (left > 0 && !p.turn && free(sim, p)) { p.turn = { b: b.id, n: Math.min(SHIFT, left), hay: true }; left -= SHIFT; } };
+    for (const id of b.residents) go(sim.people[id]);
+    // where all are too old, too young or ill, somebody without work does it for a day's pay (hayday)
+    if (left > 0 && (richest(sim, b)?.money ?? 0) > 5 * 9 * sim.wageLevel && !b.residents.some((id) => sim.people[id].turn || (sim.people[id].alive && sim.age(sim.people[id]) >= 14 && sim.age(sim.people[id]) <= 68 && !sim.people[id].sick)))
+      for (const p of sim.living) if (left > 0 && p.jobId < 0 && p.homeId !== b.id) go(p);
   }
 }
 
@@ -190,13 +194,14 @@ interface Lot { k: Keeper; t: Kind }
 function lots(sim: Simulation, K: Keeper[]): Lot[] {
   const out: Lot[] = [], put = (k: Keeper, t: Kind, n: number) => { for (; n >= 1; n--) out.push({ k, t }); };
   for (const k of K) {
-    const { b, p, h } = k, purse = b ? richest(sim, b)?.money ?? 0 : 0;
-    const broke = !b || (b.food < b.residents.length && purse < b.residents.length * 3 * bread(sim)); // not two days' bread, and not the price of it
+    const { b, p, h } = k;
     put(k, 'draught', p ? h.draught : h.draught - full(b!) - TEAM - 1);
-    put(k, 'cows', !p || broke ? h.cows : Math.min(h.cows, b!.herd!.cows - 2));
+    put(k, 'cows', !p || !b || lacks(sim, b, 2) ? h.cows : Math.min(h.cows, b.herd!.cows - 2));
   }
   return out;
 }
+/** Whether a household has neither bread for so many days nor the price of it. */
+const lacks = (sim: Simulation, b: Building, days: number) => (b.residents.length * 1.7 * days - b.food) * bread(sim) > (b.food < b.residents.length * 1.7 * days ? richest(sim, b)?.money ?? 0 : 0);
 function sell(sim: Simulation, { k, t }: Lot, sum: number) {
   k.h[t]--;
   if (k.p) { k.p.money += sum; sim.log(k.p, 'beast_sold', { s: t, m: sum }); } else k.b!.cash += sum;
@@ -213,8 +218,7 @@ function fair(sim: Simulation, K: Keeper[], doy: number) {
     if (p && p.money >= 2 * at.cows && at.cows <= 2 * MILK * bread(sim)) wants.push({ b: h, p, t: 'cows', purse: p.money });
   }
   for (const w of wants.sort((a, b) => b.purse - a.purse || a.b.id - b.b.id)) {
-    let i = S.findIndex((s) => s.t === w.t && s.k.b !== w.b);
-    if (i < 0 && !w.p) i = S.findIndex((s) => s.k.b !== w.b); // small farmers put cows to the yoke as well (from memory)
+    const i = S.findIndex((s) => s.t === w.t && s.k.b !== w.b);
     if (i < 0) { short[w.t]++; continue; }
     const [s] = S.splice(i, 1), sum = at[s.t];
     sell(sim, s, sum);
@@ -271,6 +275,8 @@ export function mow(sim: Simulation, b: Building, out: number): boolean {
 export function hayday(sim: Simulation, p: Person, b: Building): boolean {
   if (p.turn!.b !== b.id || p.turn!.n <= 0) return false;
   b.hay = (b.hay ?? 0) + MOW * grip(borrow(sim, p, 1 / SHIFT)) * Math.min(1, sim.weather);
+  const pays = p.homeId === b.id ? null : richest(sim, b), sum = pays ? Math.min(pays.money, (9 * sim.wageLevel) / SHIFT) : 0;
+  if (pays) { pays.money -= sum; for (const k of ['money', 'earned', 'incomeYear'] as const) p[k] += sum; }
   return --p.turn!.n > 0;
 }
 /** What today's corn left in straw, shared out by hands; and how far the dung goes, 0 to 1, for those who know to plough it in. */
