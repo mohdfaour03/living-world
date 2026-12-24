@@ -1,6 +1,6 @@
 # What is imposed by hand (24 December 2026)
 
-**389 things are written by hand in this world, and 3,542 numbers are typed on the lines that hold them.**
+**394 things are written by hand in this world, and 3,567 numbers are typed on the lines that hold them.**
 Each thing is one row of this page and is counted once. `node scripts/lore.mjs count` counts both figures again from this page and from the code.
 
 Almost everything people do in this world, and almost everything that comes of it, is written by hand. Of the 355 rows that six readers of the code
@@ -19,12 +19,12 @@ The page has five parts.
 | Two, lists and tables | 37 | 745 | 13 | 16 | 8 | 0 |
 | Three, the first morning | 38 | 560 | 1 | 22 | 11 | 4 |
 | Four, the other side | 156 | 1,476 | 27 | 73 | 33 | 23 |
-| Five, the head | 19 | 191 | 1 | 5 | 11 | 2 |
+| Five, the head | 24 | 216 | 1 | 6 | 13 | 4 |
 | The rest | 7 | 204 | 1 | 3 | 1 | 2 |
-| **All** | **389** | **3,542** | **88** | **173** | **92** | **36** |
+| **All** | **394** | **3,567** | **88** | **174** | **94** | **38** |
 
-The first round of the plan takes four rows off this number for a person who chooses by what they have learned, takes part of nine more, and puts 19
-on. The numbers that say what such a person does next fall from 199 to 101. With the switches of the head off, which is how the world is played,
+The first round of the plan takes four rows off this number for a person who chooses by what they have learned, takes part of nine more, and puts 24
+on. The numbers that say what such a person does next fall from 199 to 108. With the switches of the head off, which is how the world is played,
 nothing is taken off, and 370 of the rows are in force. The section after the fifteen worst says which rows, and how the numbers were counted.
 
 ## How this list was made, and how to read it
@@ -103,7 +103,7 @@ round is often a row of the audit that simply stays.
 and quoted text left out. Two things are not counted: 0 and 1, which mostly stand for nothing and all, and a whole number that only picks a place in a
 list. The count is made by the script and not by eye. It is a rough measure and it errs both ways. It counts a 2 that halves something, and it misses
 a rent of 1 coin. A row that names a whole function carries every number in it, so the rows of one function share their numbers, and the column adds
-up to far more than the figure at the top, which counts every line once. Of the numbers counted, 1,932 have a decimal point. By that narrower
+up to far more than the figure at the top, which counts every line once. Of the numbers counted, 1,941 have a decimal point. By that narrower
 measure the audit counted 278 in `mind.ts`, and the script counts 278.
 
 **The column "Goes with"** names the one missing mechanism that would make the row unnecessary, with the number of its step in the last section. For
@@ -224,10 +224,10 @@ point into the tables of the five parts.
 The first round of the plan gives every person a head: a list of the things they know how to do, with what they believe comes of each
 ([lore.md](lore.md)). It is behind switches, and what it changes depends on them.
 
-**With the switches off, nothing.** That is how the world is played. No person carries a head, `decide()` scores every act as before, and the 19
+**With the switches off, nothing.** That is how the world is played. No person carries a head, `decide()` scores every act as before, and the 24
 counted rows of part five apply to nobody. Of the rows at the top, 370 are in force.
 
-**With choosing on, the round takes four rows off for a person who chooses by the head, takes part of nine more, and puts 19 on.** By the count of
+**With choosing on, the round takes four rows off for a person who chooses by the head, takes part of nine more, and puts 24 on.** By the count of
 rows it adds more than it removes. The rows are not alike in weight, though. One of the four is the scoring of every act, which the audit put first
 among the fifteen worst.
 
@@ -238,46 +238,57 @@ among the fifteen worst.
 | Beg or take, by character (T1) | Gone. No "darkness" number says whether the hungry beg or take. Both are deeds, and which one is done follows what each has brought | 17 |
 | The nerve to steal, by age (O9) | Gone. No curve of age gives the nerve to steal | 9 |
 | The urge to go for wood or flour (D61) | In part. The urge to go for wood or to grind is gone. How much wood and flour a home likes to have by it stays | |
-| Where free time is spent (D68) | In part. The odds of inn, friend or park are gone, and so is the order in which a friend is picked. The length of each stay is the old one (K9) | |
+| Where free time is spent (D68) | In part. The odds of inn, friend or park are gone, and so is the order in which a friend is picked. The length of each stay is the old one (K9), and a partner who is asked out still comes (K26) | |
 | Looking for work (D69) | In part. The die and the urge for looking for work are gone. The town hall and its hours stay | |
 | The timetable (S3) | In part. The urge to go to work, 1.05 plus diligence, is gone. Opening hours and the rest day stay, as doors that are open or shut | |
 | Bedtime by the clock (S19) | In part. Nobody is sent to bed by the clock. The two clock hours stay, as the time when rest weighs more (K4) | |
 | The wish for company, by age (O10) | In part. The wish for company still runs down by a curve of age. It no longer adds to a score | |
 | The habit of working long (T12) | In part. The habit of working long still multiplies what a day's work yields. It no longer adds to the urge to go | |
 | The five habits (L21) | In part. The five habits are still copied once a year. The three that entered the scores no longer steer what a chooser does next | |
-| Birthdays that gate a life (B7) | In part. The birthdays inside the scoring are gone. Those that open and close a deed stay (K14) | |
+| Birthdays that gate a life (B7) | In part. The birthdays inside the scoring are gone. Nine that open and close a deed stay (K19). The ages for buying bread and eating out are gone | |
 
 No character number, habit or life goal is read when somebody chooses by the head: `deeds.ts` names none of them. They still act wherever part four
 says they do.
 
-**What stays a rule for somebody who chooses** is in part five, rows K9 to K17: every length of stay, every amount bought, school, a promised turn on
-a house, the under-fives, the ages, who goes for wood and flour and for whom, gaol, and, while its switch is on, the old order for the hungry who
-cannot pay. With that switch off the audit's rows D10 and D66 go as well for a chooser, and begging and taking are open to anybody at any time.
+**What stays a rule for somebody who chooses** is in part five, rows K9 to K26, one row for each thing the towns' builder reported as still a rule:
+every length of stay, every amount bought, the hours of doors, school, a promised turn on a house, the under-fives, nine birthdays, who goes for wood
+and flour and for whom, gaol, and, while its switch is on, the old order for the hungry who cannot pay. With that switch off the audit's row D10 goes
+as well for a chooser, and borrowing, leaning on a friend, begging and taking are open to anybody at any time.
 
-**What it puts on** is the 19 counted rows of part five. The head brings the form of its rules and 17 guessed numbers (H1 to H11). The towns bring
+**What it puts on** is the 24 counted rows of part five. The head brings the form of its rules and 17 guessed numbers (H1 to H11). The towns bring
 the kinds and roles a way can name, eight needs with their weights, the heavier rest at night, the chances of seeing and of trying, three years of
-watching, the worth of a place at work, and the lengths of stay, which the audit had no row for (K2 to K9).
+watching, the worth of a place at work, what counts as having come to something, how being caught is learned, and the throw for which friend is
+visited. Three more are old rules that the audit had no row for: the lengths of stay, staying home when nothing can be begun, and the two levels below
+which a body gives up what it is at (K2 to K14).
 
 **By the count of numbers.** The plan expected the hand-set numbers in choosing what to do next to fall from about 270 to between 60 and 110, and said
 that if more than 150 remained as conditions and lengths of stay, the scoring table had only been moved. This page counts as follows, by the rule
-given above, on the towns' branch as it stood at commit ef85583, with what had been changed since and not yet committed by 16:34 on 24 December.
+given above, on the towns' branch as it stood at commit 9bcbd42.
 
 | | Numbers | of them with a decimal point |
 |---|---|---|
 | `decide()` under the old rules, `mind.ts` lines 661 to 840 | 199 | 101 |
 | The same with the picking of a friend and the urges for wood and flour | 215 | 113 |
 | What a chooser runs in its place: the table of deeds, with the facts, the conditions and the lengths of stay | 49 | 3 |
-| the rules around the choice: a promised turn, school, the order for the hungry, the night, a body that cannot go on | 23 | 5 |
+| the rules around the choice: a promised turn, school, the order for the hungry, the night, a body that cannot go on | 30 | 11 |
 | the weights of the needs and the chances of the towns | 13 | 12 |
 | the guessed numbers of the head | 16 | 8 |
 | All of `deeds.ts`, with the bookkeeping of what came of a way | 182 | 29 |
 | of which only give deeds, kinds, roles and needs their numbers | 47 | 0 |
 | All of `lore.ts`, most of them sizes of lists and steps of sums | 87 | 11 |
 
-Read narrowly, the numbers that say what somebody does next fall from 199 to 101: 72 in conditions and lengths of stay, 13 in weights and chances, and
-16 in the head. That is inside the range the plan gave, and the 72 are under its mark of 150. By the decimal point the fall is from 101 to 28.
+The plan's 270 is near the count for the whole of `mind.ts` by the decimal point, which is 278. `decide()` alone holds 199 numbers by this page's
+rule, and that is the figure used here. The head has 17 guessed numbers and the four kinds a belief holds. The rule counts 16 of those 18, because two
+strengths stand at 1.
 
-Read broadly, the two new files hold 222 numbers that are more than a numbering, against the 199 of the scoring they stand in for. The 50 of
+The towns' builder counted by hand and by another rule, and came to about 94 numbers in `deeds.ts` that still stand between a chooser and what they do
+next, 82 with the conditions for the hungry off, and about 41 more inside the three old functions that the deeds ask for facts and amounts. The two
+counts differ in what they take for a number, and they agree in size.
+
+Read narrowly, the numbers that say what somebody does next fall from 199 to 108: 79 in conditions and lengths of stay, 13 in weights and chances, and
+16 in the head. That is inside the range the plan gave, and the 79 are under its mark of 150. By the decimal point the fall is from 101 to 34.
+
+Read broadly, the two new files hold 222 numbers that are more than a numbering, against the 199 of the scoring they stand in for. The 43 of
 `deeds.ts` that the table does not show apart keep the books of what came of a way, and most of `lore.ts` is the size of a list or a step of a sum.
 None of them scores an act.
 
@@ -1072,23 +1083,32 @@ this part names them. A table of deeds or of needs is still a table.
 
 | No. | What is imposed | Where | Numbers | How strongly | What instead | Goes with |
 |---|---|---|---|---|---|---|
-| (K1) | There are 22 deeds, one for each kind of act the old rules had, and a table says for each what it is done for and at which places it may be done. A deed is begun by the old rule for beginning that act. What has no deed cannot be done, known or tried. It is row L1, which stays. | deeds.ts DEED, DEEDS | 69 | Fixes the outcome | A few physical moves that work on things and people (the audit's step 3). The plan has no stage for it. | no stage |
+| (K1) | There are 22 deeds, one for each kind of act the old rules had, and a table says for each what it is done for and at which places it may be done: 35 pairs of deed and place in all. A deed is begun by the old rule for beginning that act. What has no deed cannot be done, known or tried, and no deed can be done at a place that is not in its list. It is row L1, which stays. | deeds.ts DEED, DEEDS | 69 | Fixes the outcome | A few physical moves that work on things and people (the audit's step 3). The plan has no stage for it. | no stage |
 | K2 | A way can name five kinds of stuff (bread, flour, firewood, coin and a place at work) and sixteen roles (home, their work, the market, the tavern, the park, the square, a friend's house, the town hall, the school, the clinic, the house they said they would work on, the mill, their parents' hearth, a hearth that pays, the lenders, their partner). Nobody can know a way to anything else, or to one particular house or person. | deeds.ts STUFF, ROLE | 20 | Shapes it strongly | Things and places with properties of their own, as stage 2 gives the bands. For the towns it is stage 3 at the earliest. | plan stage 3 |
-| K3 | People have eight needs and a weight for each. Six are the old ones (L14), weighed as mood weighs them (O33): hunger 0.20, rest 0.21, company 0.20, fun 0.15, health 0.12, comfort 0.06. Two are new and read off other people: how those in one's care are, at 0.16, and standing, at 0.06. Both weights are guesses, and so is taking the mean of all one's children under sixteen for the first. | deeds.ts WEIGHTS, NEED, careOf(), levelsOf() | 17 | Shapes it strongly | The list of needs stays written by hand in every plan. The weights are to be halved and doubled before a result is believed, which the first run does not do. | stays by hand |
-| K4 | At a person's own night, rest weighs 4.2 times as much. The figure is the 1.1 against 0.26 that the old scoring had for sleep. Whether it is their night is the old rule's two clock hours, moved by the body clock of S19. | deeds.ts NIGHT, ownNight, weightsOf() | 2 | A guess inside a real mechanism | A need for rest whose level alone says when to sleep, with dark and cold as facts. No stage of the plan names it. | no stage |
+| K3 | People have eight needs and a weight for each. Six are the old ones (L14), weighed as mood weighs them (O33): hunger 0.20, rest 0.21, company 0.20, fun 0.15, health 0.12, comfort 0.06. Two are new and read off other people: how those in one's care are, at 0.16, and standing, at 0.06. Both weights are guesses. Those in one's care are one's own children under sixteen who are in town, by the mean of their hunger and health, also a guess. No deed is ever credited with moving that level, since a child eats by its own doing, so in this round it changes nothing in what a carer chooses, except that a worse-off carer tries new things more often. Health is read with the illness counted in, by the numbers of the body rule. | deeds.ts WEIGHTS, NEED, careOf(), wellness(), levelsOf() | 22 | Shapes it strongly | The list of needs stays written by hand in every plan. The weights are to be halved and doubled before a result is believed, which the first run does not do. | stays by hand |
+| K4 | At a person's own night, rest weighs 4.2 times as much. The figure is the 1.1 against 0.26 that the old scoring had for sleep. The night is from 21.4 to 5.5 by the clock, moved by their body clock by between 2 hours earlier and 2.3 later, and by 0.6 of that in the morning. | deeds.ts NIGHT, ownNight(), weightsOf() | 7 | A guess inside a real mechanism | A need for rest whose level alone says when to sleep, with dark and cold as facts. No stage of the plan names it. | no stage |
 | K5 | Whoever is in the building when somebody finishes a way sees it with a chance of 0.05, the chance a worker now has of picking up an idea from a workmate. | deeds.ts SEEN | 1 | A guess inside a real mechanism | It stays a guess until seeing depends on who is looking at whom. | stays by hand |
-| K6 | Once a day, with a chance of 0.02 times how far the best they know falls short, somebody who chooses tries a way they know at another place or in another part of the day. Nothing else about a way can be changed in the towns, and the day has six parts of four hours. | deeds.ts NEW, PARTS, daily() | 6 | A guess inside a real mechanism | It stays a guess. What can be changed grows when things are made in the towns (plan, stage 3). | plan stage 3 |
-| K7 | Nobody chooses by their head until it has watched them for three years under the old rules, and no child under five ever does. So everything people know when they begin to choose is what the old scoring made them do. Which share of the people choose is a number of the switches. | deeds.ts LORE.from, LORE.share, chooses() | 4 | Shapes it strongly | A recorded tradition of how people live after 150 years of the new way, so that a new world does not begin with the old rules (plan, stage 4). | plan stage 4 |
-| K8 | A place at work is counted as a thing held, because what it pays comes later. It is worth what a day with it has brought more than a day without, times the days such a place has usually lasted that person. Those without one hear it from those with one. | deeds.ts daily() | 1 | A guess inside a real mechanism | An open account for everything begun that pays later (plan, stage 5). | plan stage 5 |
-| K9 | How long anybody stays at anything is the old length, typed in for each deed, with the old dice on some of them. Somebody who can begin nothing they know stays home for one to two and a half hours. People may set out for work an hour and a quarter early. | deeds.ts DEEDS, pick() | 61 | Shapes it strongly | A stay ends when going on is no longer the best thing the person knows (plan, stage 4). | plan stage 4 |
-| (K10) | While the switch for it is on, only somebody who is hungry and cannot pay may borrow, lean on a friend, beg or take, and whoever would beg or take asks the lenders first and then their friends. The test of who is hungry and cannot pay is the old one with its eleven numbers. A loan is 25 coins and a friend gives the price of three loaves. It is row D10, which stays. | deeds.ts pinched(), pick() | 23 | Fixes the outcome | Asking and giving as one dealing that both sides learn from (plan, stage 4). The run tries the world without this rule. | plan stage 4 |
-| (K11) | Children under sixteen are sent to school on its days, in the old hours. Nobody chooses it. It is row O6, which stays. | deeds.ts pick() | 12 | Fixes the outcome | No stage of the plan takes it on. | no stage |
-| (K12) | A turn somebody promised on a house is kept while there is light and the body holds out, before anything is chosen. It is row D54, which stays. | deeds.ts pick() | 12 | Shapes it strongly | What one owes as something one weighs (plan, stage 4). | plan stage 4 |
-| (K13) | A child under five does not choose. The old rule keeps it at home and feeds it. It is row S24, which stays. | deeds.ts chooses() | 3 | Minor | No stage of the plan takes it on. | no stage |
-| (K14) | Fixed birthdays still open and close deeds: play under fourteen and company from then on, the inn from sixteen, a job from sixteen, the lenders from eighteen, taking from fourteen, buying and eating out alone from twelve. It is row B7, which stays. | deeds.ts DEEDS, pinched() | 60 | Shapes it strongly | No stage of the plan takes it on. | no stage |
-| (K15) | How much is bought at a time is the old rule's. The head decides whether to go and buy, and not how much. It is row D11, which stays. | deeds.ts DEEDS | 49 | Fixes the outcome | How much to keep by, learned from the days one went without (plan, stage 4). | plan stage 4 |
-| (K16) | Who goes for wood or to the mill, and for whom, is still the old rule. Only the urge to go is the head's now. It is row D26, which stays. | deeds.ts wood, corn, hearth | 0 | Shapes it strongly | Asking and giving as one dealing (plan, stage 4). | plan stage 4 |
-| (K17) | Whoever is to sit in gaol goes there, whatever their head says. It is row R4, which stays. | deeds.ts onward() | 1 | Shapes it strongly | A penalty that a town sets (the audit's step 6). The plan has no stage for it. | no stage |
+| K6 | Once a day, with a chance of 0.02 times how far the best they know falls short, somebody who chooses tries a way they know at another place or in another part of the day. Nothing else about a way can be changed in the towns. The places are those in the deed's own list, and the day has six parts of four hours. | deeds.ts NEW, PARTS, daily() | 6 | A guess inside a real mechanism | It stays a guess. What can be changed grows when things are made in the towns (plan, stage 3). | plan stage 3 |
+| K7 | Nobody chooses by their head until it has watched them for three years under the old rules, and no child under five ever does. So everything people know when they begin to choose is what the old scoring made them do. A head brought from another town counts as having watched, and a stranger who arrives without one watches for three years first. Which share of the people choose is a number of the switches. | deeds.ts LORE.from, LORE.share, chooses() | 4 | Shapes it strongly | A recorded tradition of how people live after 150 years of the new way, so that a new world does not begin with the old rules (plan, stage 4). | plan stage 4 |
+| K8 | A place at work is counted as a thing held, because what it pays comes later. It is worth what a day with it has brought more than a day without, times the days such a place has usually lasted that person, by plain means over all their days. Those without one hear it from those with one. | deeds.ts daily() | 1 | A guess inside a real mechanism | An open account for everything begun that pays later (plan, stage 5). | plan stage 5 |
+| K9 | How long anybody stays at anything is the old length, typed in for each deed, some with the old dice. In ticks of ten minutes: a meal at home 3 and at the inn 4, staying home 6 to 15, company 8 to 17 or 6 to 13 at a friend's house, ease 6 to 13, play 8 to 15, courting 10 to 15, looking for work 5, the clinic 6, buying 3, a festival 18 to 29, a protest 18 to 31, begging 10, taking 2. Work and school last until the place closes, sleep as long as the old rule for tiredness and dawn says, wood and flour as long as the old errand takes. | deeds.ts DEEDS | 49 | Shapes it strongly | A stay ends when going on is no longer the best thing the person knows (plan, stage 4). | plan stage 4 |
+| K10 | Somebody who can begin nothing they know in this part of the day stays where they live for 6 to 16 ticks, as the old scoring had it when nothing scored. | deeds.ts pick() | 12 | Minor | With more deeds and places known there is always something to begin. No stage of the plan names it. | no stage |
+| K11 | What counts as "it came to something" is written by hand for ten deeds: eating stilled hunger, buying brought bread or comfort, taking brought bread, wood reached a stack, flour was ground, work, borrowing, leaning on a friend and begging brought coin, looking for work brought a place, the clinic made them better. Every other deed always counts as having come to something. | deeds.ts close(), onTheSpot() | 12 | Shapes it strongly | One measure of how badly off somebody is, before and after, with no list of what each deed is for. The plan keeps the list for now. | no stage |
+| K12 | A thief who is caught gets nothing, so the try counts as one that came to nothing, and the head does not look at what a failed try cost. What the fine and the gaol take is therefore learned only as the time gaol lasts. Being caught less often shows in a person's head as a larger share of tries that come to something. | deeds.ts close(), onward() | 11 | A guess inside a real mechanism | Let a failed try teach what it cost. The head's builder names it as a reading of the brief that may be wrong. | plan stage 1 |
+| K13 | Which friend is visited is thrown with the head's dice, each friend who is at home and awake as likely as another. The old order in which a friend was picked is not used. | deeds.ts friend() | 0 | Minor | A friend's house as a way of its own, one for each friend, once a way may name a person. | no stage |
+| K14 | Below hunger 0.08 or rest 0.04 whatever somebody is at ends at once, unless it is eating, buying, sleeping, begging or taking, so no other deed can be begun then. It is a rule of the old code that the audit had no row for. | deeds.ts up() | 2 | A guess inside a real mechanism | A body that slows as it weakens, so that the act is worth less and is given up for that reason (the audit's step 8). | no stage |
+| (K15) | A child under five does not choose. The old rule feeds it, puts it to bed and keeps it at home. It is row S24, which stays. | deeds.ts chooses() | 3 | Minor | No stage of the plan takes it on. | no stage |
+| (K16) | Children under sixteen are sent to school, not on the sixth day, from a quarter past seven to one, if the body holds out. Nobody chooses it. It is row O6, which stays. | deeds.ts pick() | 12 | Fixes the outcome | No stage of the plan takes it on. | no stage |
+| (K17) | A turn somebody promised on a house is kept from half past six to half past six in the evening, if the body holds out, before anything is chosen. Nobody chooses it. It is row D54, which stays. | deeds.ts pick() | 12 | Shapes it strongly | What one owes as something one weighs (plan, stage 4). | plan stage 4 |
+| (K18) | Whoever is to sit in gaol goes there, whatever their head says. Gaol counts as part of the way that led to it. It is row R4, which stays. | deeds.ts onward() | 1 | Shapes it strongly | A penalty that a town sets (the audit's step 6). The plan has no stage for it. | no stage |
+| (K19) | Nine birthdays still open and close deeds: company from fourteen and play before it, the inn from sixteen, a job from sixteen, the lenders from eighteen, taking from fourteen, and school and the under-fives as above. The ages for buying bread and eating out are gone for a chooser: a child with coins may buy. It is row B7, which stays. | deeds.ts DEEDS | 49 | Shapes it strongly | No stage of the plan takes it on. | no stage |
+| (K20) | The hours of doors stay, as facts somebody typed: a door is open in the building's own hours and not on its day of rest, the kitchen of the inn serves from six, a festival runs from three to ten and a protest from nine to five. People may set out for work an hour and a quarter early, and where a place never closes each worker rests one day in six. The hours for seeking work, the clinic, visiting, courting, the evening and the siesta are gone: a way carries its own part of the day. It is row S3, which stays. | deeds.ts open(), DEEDS | 50 | Fixes the outcome | Hours that worker and keeper agree and change (the audit's step 2). | plan stage 9 |
+| (K21) | A rested body wakes at once by day, and a starving one at any hour, so sleep cannot be begun then. How long a sleep lasts is the old rule's, by tiredness and dawn. It is row S19, which stays. | deeds.ts DEEDS | 49 | A guess inside a real mechanism | As for the night (K4). | no stage |
+| (K22) | While its switch is on, only somebody the old order would have sent may borrow, lean on a friend, beg or take: hungry below 0.45, with nothing to eat at home and no meal to be had for their coins at the inn or the market, and either under twelve, or with less than the price of two loaves, or hungry below 0.15 by day. Whoever would beg or take is first made to ask the lenders and then their friends, and each of those is noted in their head as a doing of their own although the rule sent them. With the switch off the four deeds are open to anybody. It is row D10, which stays. | deeds.ts pinched(), pick() | 23 | Fixes the outcome | Asking and giving as one dealing that both sides learn from (plan, stage 4). The run tries the world without this rule. | plan stage 4 |
+| (K23) | The sums are the old ones. A loan is 25 coins at a time, for somebody with fewer than 3. A friend is asked for the price of three loaves, or 5 coins where there is no market. A drink asks for 3 coins in the purse and costs 2. Who lends and who gives is the other side's to say, by the old rules. It is row D66, which stays. | deeds.ts DEEDS | 49 | A guess inside a real mechanism | As for the order of the hungry (K22). | plan stage 4 |
+| (K24) | How much is bought at a time is the old rule's, and so is when a lunch or a bite is eaten: up to five meals a head with four fifths of the purse, a good below comfort 0.65 with 25 coins and 6 a head to spare, a bite below hunger 0.4 and a lunch below 0.3. The head decides whether to go and buy, and not how much. It is row D11, which stays. | deeds.ts DEEDS | 49 | Fixes the outcome | How much to keep by, learned from the days one went without (plan, stage 4). | plan stage 4 |
+| (K25) | Who goes for wood or to the mill, for whom, when, with what and with whose sacks is still the old rule, with about 27 numbers in the two functions. Only the urge to go is the head's now. It is row D26, which stays. | deeds.ts wood(), corn(), hearth() | 0 | Shapes it strongly | Asking and giving as one dealing (plan, stage 4). | plan stage 4 |
+| (K26) | A partner who is asked out comes, as before, and their own way is cut short there. It is row D68, which stays. | deeds.ts calledAway() | 0 | Minor | A meeting that both choose. No stage of the plan names it. | no stage |
 
 ## The rest: the observer, the clock and the labels
 Seven rows of the audit belong to none of the five parts. They are about the hand of the person watching, a side effect of the clock, and how the

@@ -54,7 +54,13 @@ were joined. The same head is used by the bands of the experiment with materials
   the morning's rules move, such as profit shares, rent, tax, welfare and interest, is left out.
 - **Needs.** Eight. Six are the ones the code had (hunger, rest, company, fun, health, comfort), with the weights mood already gave them. Two
   are read off other people: the hunger and health of those in one's care, and standing. At a person's own night, rest weighs 4.2 times as
-  much.
+  much. The need for those in one's care is felt and does nothing yet: no deed is credited with easing it, because a child eats by its own
+  doing. A parent whose children fare badly only tries new things more often.
+- **What counts as having come to something** is written for ten deeds: eating stilled hunger, buying brought bread or comfort, work brought
+  coin, looking for work brought a place, and so on. Every other deed always counts as having come to something.
+- **Being caught.** A thief who is caught gets nothing, so that try counts as one that came to nothing. The head does not look at what a
+  failed try cost. What the fine and the gaol take is therefore learned only as time lost, and being caught less often shows as a larger
+  share of tries that come to something.
 - **What pays later.** Somebody who counted only what an act brings at once would never look for work. A place at work therefore counts as a
   thing held. It is worth what a day with it has brought more than a day without, times the days such a place has usually lasted that
   person, and those without one hear this from those with one.
@@ -62,8 +68,11 @@ were joined. The same head is used by the bands of the experiment with materials
   picking up an idea from a workmate. In a talk each tells the other one way, the likelier to a child in their care. With a chance of 0.02 a day, times how far the best they know falls short, a
   person tries a way they know at another place or in another part of the day.
 - **What stays a rule.** Children under five are fed as before. Children of school age are sent to school. A promised turn on a house is
-  kept. With `gates` on, somebody hungry who cannot pay borrows first, then leans on friends, then begs or takes. Every length of stay and
-  every amount bought is the old one. [by-hand.md](by-hand.md), part five, lists each of these with its place in the code.
+  kept, and whoever is to sit in gaol goes there. With `gates` on, only somebody hungry who cannot pay may borrow, lean on a friend, beg or
+  take, and whoever would beg or take is first made to ask the lenders and then friends. Every length of stay and every amount bought is the
+  old one. The hours of doors stay, and nine birthdays still open and close deeds. Somebody who can begin nothing they know stays home. The
+  towns' builder counts about 94 numbers in `deeds.ts` that still stand between a chooser and what they do next, and about 41 more inside
+  the old functions it asks. [by-hand.md](by-hand.md), part five, has a row for each.
 - **The first beliefs come from the old rules.** For three years everybody does what the scoring tells them and learns what it brought. What
   people know when they begin to choose is therefore what the old rules made them do. A way the old rules never sent anybody on is known to
   nobody, until somebody tries it as something new.
@@ -134,7 +143,8 @@ script prints.
 4. **It costs little time.** A simulated year takes 0.9 to 1.3 times as long as under the old rules [4].
 5. **People answer to something the old rules cannot answer to.** After a thief is caught half as often, thefts over the next five years are
    1.2 to 3 times those of the same worlds left alone. Under the old rules that figure is 0.9 to 1.15, because the chance of being caught
-   plays no part in the old choosing [5].
+   plays no part in the old choosing [5]. The towns leave taking open only to the hungry who cannot pay while `gates` is on, so the rise, if
+   there is one, comes from them.
 6. **People can be wrong.** At year 20 at least one adult in ten holds as bad a way that pays others like them better than what they do [6].
 7. **Towns can differ.** The spread between towns in hours worked by a grown person is at least 1.5 times that under the old rules [7].
 8. **An expected bad result.** Without the conditions for the hungry (`nogates`), begging is among the three best-paid deeds by the hour in
