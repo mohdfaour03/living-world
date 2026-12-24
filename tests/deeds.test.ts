@@ -180,8 +180,9 @@ test('a world saved with the switches on, with somebody on the road, is loaded a
 
 // What this test holds is the mechanics: nobody chooses while watching, and decide() is never asked about a chooser of five or more.
 // Whether the towns live is a finding and not a rule of the code, so it is printed and not demanded. The plan's mark is that each
-// town ends with between half and twice the people it has on the old rules. On 24 December 2026 it held on the seed fen (0.81 and
-// 1.22) and failed on the seed gorse (0.41 and 0.52), where 74 of some 175 people died in the first year of choosing.
+// town ends with between half and twice the people it has on the old rules. On 24 December 2026, with the head at 5c34339, it
+// failed on both seeds tried: fen 0.49 and 1.49, gorse 0.30 and 0.58. In gorse 71 of some 175 people died in the first year of
+// choosing. With the head's file of two hours earlier fen had held (0.81 and 1.22): the outcome hangs on details of the head.
 test('two towns of 60 over three years of watching and five of choosing: decide() is never asked about a chooser', { skip: EMPTY && 'the head has no bodies yet: copy the real src/sim/lore.ts in' }, (t) => {
   off();
   const a = make('fen');
