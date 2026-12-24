@@ -110,7 +110,8 @@ export interface Outcome {
   came: number;
   /** Ticks it took, whether or not it came to anything. */
   ticks: number;
-  /** The kinds that changed, each kind once: need(j) for a need, the caller's number for a kind of stuff. As many as there are. */
+  /** The kinds that changed, each kind once: need(j) for a need, the caller's number for a kind of stuff. As many as there are;
+   *  a kind that did not change may be left out or stand there with 0. */
   kinds: number[];
   /** How much each changed, in step with `kinds`. For a need: the rise of its level, with the body's own running down added back.
    *  For stuff: the units gained, with a minus for what went in. Not looked at when `came` is 0. */
@@ -161,7 +162,8 @@ export interface Vary {
   /**
    * What a slot of a way may be changed to. Asked with the parent's number and SLOT.deed, SLOT.what, SLOT.with or SLOT.part; answers
    * the numbers that slot may take, or null or an empty list when that slot is not to be changed. Asked with way -1 when the head
-   * knows no way at all: then a first way is drawn, every slot from its options, and a slot without options is 0.
+   * knows no way at all: then a first way is drawn, every slot from its options. Without options for the deed no way is drawn;
+   * another slot without options is 0. way(-1) is nothing, so look at the number before taking the parent apart.
    */
   options: (way: number, slot: number) => ArrayLike<number> | null;
   /** The properties of a kind of stuff, always the same count and order (the `props` of born()), or null for a role. Given: a thing
