@@ -157,6 +157,7 @@ export function dailyMills(sim: Simulation) {
   }
   if (!milled()) return;
   for (const b of B) if (b.craft === 'mill' && !b.closed && !b.gone) { if (!b.ruin) keep(sim, b); else if (b.employees.length) sim.closeDown(b); }
+  for (const w of sim.world.byType.workshop) if (w.stockFood && w.craft !== 'mill') { sim.world.byType.market[0].stockFood += w.stockFood; w.stockFood = 0; } // the last toll of a mill that was given up (closeDown in sim.ts)
   if (sim.day % 12 === 7) invest(sim);
 }
 // What there is to see to at a mill. Its owner pays for the building (works.ts), for new stones and gear when the old are half gone, and the miller
