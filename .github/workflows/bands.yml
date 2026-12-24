@@ -1,0 +1,55 @@
+# Bands with bare hands, on the old rules, with the old search against the head's (docs/frontier.md). 100 bands of 6,000 years, nine ways.
+# Started by hand: Actions, Bands, Run workflow. Or, before this file is on main, by pushing the commit to a branch called bands-run.
+name: Bands
+on:
+  workflow_dispatch:
+    inputs:
+      kinds:
+        description: which ways to run, as a JSON list; a way may carry switches, as in "head tries=2"
+        default: '["old","head","nolikeness","notelling","noneed","head tries=0.5","head tries=2","head heed=0.5","head heed=2"]'
+      years:
+        description: years a band (teachall cannot be run for more than about 1,000)
+        default: '6000'
+      name:
+        description: name of the set of bands; the same name gives the same bands
+        default: 'round5'
+  push: { branches: [bands-run] }
+permissions:
+  contents: read
+jobs:
+  bands:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(inputs.kinds || '["old","head","nolikeness","notelling","noneed","head tries=0.5","head tries=2","head heed=0.5","head heed=2"]') }}
+        from: [0, 25, 50, 75] # four lots of 25 bands, so that no one process holds a hundred bands' worth of recipes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run 25 bands one way
+        env:
+          KIND: ${{ matrix.kind }}
+          FROM: ${{ matrix.from }}
+          YEARS: ${{ inputs.years || '6000' }}
+          NAME: ${{ inputs.name || 'round5' }}
+        run: |
+          mkdir out
+          slug=$(echo "$KIND" | tr ' =.' '___')
+          node --max-old-space-size=6000 scripts/bands.ts $KIND "out/$slug-$FROM.json" 25 "$YEARS" "$NAME" "$FROM"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'bands-${{ strategy.job-index }}', path: out }
+  report:
+    needs: bands
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: "{ echo '```'; node scripts/bands.ts report out/*.json; echo '```'; } | tee -a \"$GITHUB_STEP_SUMMARY\""

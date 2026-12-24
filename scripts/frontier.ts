@@ -1,5 +1,5 @@
 // How far can anybody ever get on a page about nature? Everything its deeds allow, breadth first by depth, each thing counted once.
-//   node scripts/frontier.ts [nature file] [fault | nofault] [plain] [md] [depth=N] [things=N] [crowd=1.5] [skip=a,b] [json=out.json]
+//   node scripts/frontier.ts [nature file] [fault | nofault] [strict] [plain] [md] [depth=N] [things=N] [crowd=1.5] [skip=a,b] [json=out.json]
 // The file must have the shape of src/sim/matter.ts: LAND (the raw things), DEEDS (what hands can do: functions of the thing worked
 // on and the thing worked with), make(deed, a, t) and NEEDS (what a thing does: functions of the thing). Where it also has
 // cost(x, kit, crowd, seen), food is reckoned as the bands reckoned it: NEEDS.food for an hour of work with the best tools of that depth.
@@ -19,6 +19,8 @@ export interface Nature {
 export interface How {
   /** Leave the known fault of the old file in: a joined thing may be the second part of another joining, so heads get tied onto heads. */
   fault: boolean;
+  /** Without the fault, also let no joined thing be the first part of another joining (a finished tool, hollowed, tied to a second handle). */
+  strict: boolean;
   /** Try every deed on every pair, one by one. Slow, and the yardstick for the quick way. */
   plain: boolean;
   /** Stop after this depth, or once there are more different things than `things`. */
@@ -72,7 +74,7 @@ interface Deed { name: string; fn: (a: Thing, t: Thing) => unknown; sigA: string
 interface Made { deed: string; x: Thing; to: number; a: number; t: Group; rep: number; wa: number; wt: number; own: number }
 
 export function count(nature: Nature, how: Partial<How> = {}): Count {
-  const o: How = { fault: false, plain: false, depth: 99, things: Infinity, crowd: 1.5, skip: ['hours', 'depth'], ...how };
+  const o: How = { fault: false, strict: false, plain: false, depth: 99, things: Infinity, crowd: 1.5, skip: ['hours', 'depth'], ...how };
   const { LAND, DEEDS, make, NEEDS } = nature, needs = Object.keys(NEEDS), raw = Object.values(LAND), began = Date.now();
   const props = Object.keys(raw[0]).filter((k) => typeof raw[0][k] === 'number' && !o.skip.includes(k));
   const nodes: Node[] = [], byKey = new Map<string, Node>(), kinds = new Map<string, number>(), named = new Map<string, number>(), made: Made[] = [], reads = new Set<string>();
@@ -100,7 +102,7 @@ export function count(nature: Nature, how: Partial<How> = {}): Count {
     const x = make(deed, a.x, t.x);
     if (!x) return false; // the file's own limit on how deep a recipe may be
     const twice = x.from.filter((p: Thing) => p === t.x).length, joined = twice > (t === a ? 1 : 0);
-    if (!o.fault && joined && t.tied) return false; // the fault: a finished tool is not a handle
+    if (!o.fault && joined && (t.tied || (o.strict && a.tied))) return false; // the fault: a finished tool is not a handle
     const to = add(x, joined || a.tied);
     if (tg) made.push({ deed, x, to: to.id, a: a.id, t: tg, rep: t.id, wa: 0, wt: 0, own: 0 });
     return true;
@@ -250,7 +252,7 @@ export function tell(c: Count, md = false): string {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2), flag = (f: string) => args.includes(f), val = (k: string) => args.find((q) => q.startsWith(`${k}=`))?.slice(k.length + 1);
   const file = args.find((q) => /\.[cm]?[jt]s$/.test(q)) ?? 'src/sim/matter.ts', nature = (await import(pathToFileURL(resolve(file)).href)) as Nature;
-  const how: Partial<How> = { plain: flag('plain'), crowd: Number(val('crowd') ?? 1.5) };
+  const how: Partial<How> = { plain: flag('plain'), strict: flag('strict'), crowd: Number(val('crowd') ?? 1.5) };
   if (val('depth')) how.depth = Number(val('depth'));
   if (val('skip')) how.skip = val('skip')!.split(',');
   console.log(`THE COUNT ON ${file}: everything its deeds allow, breadth first, a band of ${Math.round((how.crowd! - 1) * 100)} sharing the wild\n`);

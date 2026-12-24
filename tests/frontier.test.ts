@@ -1,10 +1,12 @@
 // How far the old experiment's rules can ever go: the exact count, set against the figures that were worked out by hand before it
 // was run (the plan of 24 December 2026). Where the count disagrees with a hand figure the test holds the count and names the
-// figure that was wrong. Run with: npm test
+// figure that was wrong. Below that: the band rebuilt on the head. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as matter from '../src/sim/matter.ts';
+import * as lore from '../src/sim/lore.ts';
 import { count, tell, type Count, type Nature } from '../scripts/frontier.ts';
+import { band, built, report, switches, type Lore } from '../scripts/bands.ts';
 
 const OLD = matter as unknown as Nature, { LAND, NEEDS, make } = matter;
 const two = (v: number) => Math.round(v * 100) / 100;
@@ -124,4 +126,62 @@ test('the count knows no material and no deed by name: a made-up page about natu
   assert.match(tell(count(tiny, { fault: true })), /NOT ONLY NAME AND WILD/);
   // without the fault a stack is no base for another stack: 1 on 1, 1 on 2, 2 on 1 and 2 on 2 are all there is
   assert.deepEqual(count(tiny).things, [2, 4]);
+});
+
+test('a finished tool, hollowed, can still be tied to a second handle: forbidding that too changes no best value', () => {
+  const strict = count(OLD, { strict: true });
+  assert.ok(strict.closed);
+  assert.deepEqual([strict.depth, strict.things[strict.depth]], [9, 959]);
+  for (const n of strict.needs) assert.equal(strict.best[n][strict.depth].value, mended.best[n][mended.depth].value, n);
+  assert.deepEqual(strict.steps, mended.steps);
+});
+
+// The band. `plain` is the old band as it was, and these are figures of the old script itself for one band of 250 years:
+// node scripts/invent.ts raised out.json 1 250 round3, on the branch open-invention at 732056e.
+test('the plain band is the band of the old script: the same name gives the same band', () => {
+  const b = band(null, 'round3-0', { on: 'plain' }, 250);
+  assert.equal(b.on, 'plain');
+  assert.equal(b.first.length, 10);
+  assert.deepEqual(b.first.slice(0, 5), [[1, 'ground granite', 'cut+dig', 1], [1, 'fire of wood', 'warm', 1], [4, 'sharp flint', 'cut+dig', 1], [14, 'hollowed wood', 'hold', 2], [17, 'hollowed green stone', 'hold', 2]]);
+  assert.deepEqual(b.first.at(-1), [211, 'sewn hide', 'warm', 2]);
+  assert.deepEqual([b.way.tries, b.way.nothing, b.way.again, b.way.known, b.way.coal, b.way.wall], [12081, 11600, 45, 333709, 0, 1101]);
+  assert.deepEqual(b.curve.map((c) => c.map((v) => +v.toFixed(6))), [[1.188571, 0.557143, 0.686, 0.392, 929.192952, 0.15], [1.188571, 0.557143, 0.7, 0.4, 946.366009, 0.5]]);
+  assert.deepEqual(b.steps, { charcoal: { made: 1, year: 105, kept: 1 } });
+});
+
+test('while the head has no bodies the old band stands in for old, and head cannot be run', () => {
+  const empty = { ...lore, keep: () => -1, learn: () => false, see: () => false, hear: () => false, tell: () => -1, vary: () => -1, raise: () => 0 } as Lore;
+  assert.ok(!built(empty));
+  const { on, ...stood } = band(empty, 'round3-0', { on: 'old' }, 40), { on: _plain, ...plain } = band(null, 'round3-0', { on: 'plain' }, 40);
+  assert.equal(on, 'plain');
+  assert.deepEqual(stood, plain);
+  assert.throws(() => band(empty, 'round3-0', { on: 'head' }, 40), /no bodies/);
+});
+
+test('on the head, both searches run, the same name gives the same band twice, and another name another band', (t) => {
+  if (!built(lore)) return t.skip('src/sim/lore.ts has empty bodies here');
+  for (const on of ['old', 'head'] as const) {
+    const a = band(lore, 'twice-1', { on }, 60), b = band(lore, 'twice-1', { on }, 60), c = band(lore, 'twice-2', { on }, 60);
+    assert.equal(a.on, on);
+    assert.deepEqual(a, b);
+    assert.notDeepEqual(a.first, c.first);
+    assert.ok(a.way.tries > 1000 && a.first.length >= 3, `${on}: ${a.way.tries} tries and ${a.first.length} useful things in 60 years`);
+    // the head never tries a way it knows, so it never makes again what it has; the old search does now and then
+    if (on === 'head') assert.equal(a.way.again, 0);
+  }
+});
+
+test('children are taught what their carers have by them: taught every way, a head fills with what does not work', (t) => {
+  if (!built(lore)) return t.skip('src/sim/lore.ts has empty bodies here');
+  const ways = (b: ReturnType<typeof band>) => b.way.ways / b.way.people, held = band(lore, 'taught-1', {}, 200), all = band(lore, 'taught-1', { all: true }, 200);
+  assert.ok(ways(held) < 150, `${ways(held).toFixed(0)} ways a head`);
+  assert.ok(ways(all) > 3 * ways(held), `${ways(all).toFixed(0)} against ${ways(held).toFixed(0)} ways a head`);
+  assert.ok(all.way.nogood / all.way.ways > 0.9);
+});
+
+test('the report puts the files of one kind together and reads a file of the old script', () => {
+  const b = band(null, 'round3-0', { on: 'plain' }, 100), file = (kind: string) => ({ kind, years: 100, on: 'plain', how: switches('plain'), guesses: null, bands: [b] });
+  const text = report([file('plain'), file('plain'), { kind: 'raised', years: 100, bands: [b] } as never]);
+  assert.match(text, /BANDS: plain 2 of 100 years, raised 1 of 100 years/);
+  assert.match(text, /PUT TO USE AT LEAST ONCE/);
 });
