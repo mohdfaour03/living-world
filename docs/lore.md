@@ -8,8 +8,9 @@ they can choose what to do next by it. All of that is behind switches that are o
 the old rules. **Nothing large has been run.** This page says what the rules are, what in them is still written by hand, and what is expected.
 
 ## What the rules say
-The list in a person's head is `src/sim/lore.ts`, called the head. What the towns do with it is `src/sim/deeds.ts`. The same head is used by the
-bands of the experiment with materials, which this page leaves out.
+The list in a person's head is `src/sim/lore.ts`, called the head. What the towns do with it is `src/sim/deeds.ts`. This page describes the
+two as they stood on 24 December on their own branches, the head at commit 6ddaec3 and the towns at 9bcbd42, before the parts of the round
+were joined. The same head is used by the bands of the experiment with materials, which this page leaves out.
 
 **The head**
 - **A way.** What somebody knows how to do is a way, and a way is five things: a deed, what it is done to, with what or where or with whom,
@@ -33,7 +34,10 @@ bands of the experiment with materials, which this page leaves out.
 - **Something new.** Now and then a person tries a way they know with one thing changed. In the towns that is the place or the part of the
   day. The new way starts at half of what its parent is believed to bring, with next to no evidence. "Tried, no good" stays in the head and is
   told like anything else.
-- **Lost.** A way that only one person knew is gone when they die.
+- **What things are worth.** What a kind of stuff is worth to somebody is learned where it goes in: bread from eating it, coin from buying
+  with it. What a tick of their time is worth is what their ticks have usually brought.
+- **Lost.** A way that only one person knew is gone when they die. Nobody forgets a way they know. It is only weighed less as its evidence
+  fades.
 
 **The towns**
 - **Switches.** `watch`: every head records what its owner did under the old rules and what came of it, and nothing else changes. `choose`:
@@ -64,7 +68,11 @@ bands of the experiment with materials, which this page leaves out.
   people know when they begin to choose is therefore what the old rules made them do. A way the old rules never sent anybody on is known to
   nobody, until somebody tries it as something new.
 
-**Known weak points.** A learner finds every weak point in what the world answers. Three are known before any run. Alms come by a fixed
+**Known weak points.** Stuff that only ever comes in has no worth to the head. Firewood is such stuff, since the house burns it by a daily
+rule, and the head's own notes say that nobody who chooses by it will fetch wood unless the towns give wood a worth. The towns give one to a
+place at work and to nothing else. Whether choosers keep their homes warm has to be looked at in the first run.
+
+A learner also finds every weak point in what the world answers. Three are known before any run. Alms come by a fixed
 chance and fill the stomach without bread being bought, so begging may pay better than work. A debt that cannot be paid is written off. A
 jail feeds its prisoners. None of the three is mended in this round. They are answers of the world, and the plan mends them at the cause,
 which for alms is its fourth stage.
@@ -99,6 +107,7 @@ through a place at work. What people know of shelves, prices and doors is exact 
 | An odd way is told three times as readily, and a child in one's care is told three times as readily | Guesses |
 | A new way starts at half its parent's belief, with a tenth of a doing as evidence | Guesses |
 | A belief holds four kinds of outcome | A guess, set by the room a head takes |
+| Keeping a thing by costs a hundredth of its worth a day | What a pantry loses in a day. Nobody uses it in this round |
 | The chance of 0.05 of seeing a way finished | The chance that a worker picks up an idea from a workmate in the old rules (`arts.ts`), itself typed in |
 | A try at something new with a chance of 0.02 a day | The plan's figure, which is the rate of tinkering in the experiment with materials. A guess |
 | A place at work is worth the difference of a day, times the days it lasted | A reckoning of this round. No source |
@@ -114,7 +123,8 @@ run thirteen ways: `old`, `watch`, `choose`, `nogates`, `half`, `from1`, `from6`
 
 The ranges are the plan's. Its author had run nothing and says so: they come from reading the code, and those without a source are marked.
 Not blind: to test the script, small worlds of two towns of 60 people had been run for three and five years, and their output had been seen.
-What they showed is under the list. Nothing below was moved to fit them. The numbers in square brackets are those the script prints.
+What they showed is under the list, and it is not good. Nothing below was moved to fit them. The numbers in square brackets are those the
+script prints.
 
 1. **Nobody dies of it.** Deaths per 1,000 people a year with choosing are 0.85 to 1.3 times those under the old rules, with the whole 95%
    range inside [1].
@@ -154,11 +164,28 @@ strengths and other years of watching. If they do not, a guess decides the answe
 - 8 ranks deeds and not single ways, since the ways of begging differ only by place and part of the day.
 - 9 counts a check as held when it holds in at least half of the towns of 60 people or more.
 
-**What the small worlds had shown.** Two towns of 60 people on the old rules, three and five years: the script ran and its hours of the day
-added up to 24. One such world on an unfinished copy of the towns' rules, with a stand-in for the head: the script ran with `choose` and with
-`half`. In that one world the people who chose went hungry far more often than under the old rules, and nearly every adult was counted under
-6, also with the tighter reading. One small world on unfinished rules shows nothing about hunger or deaths, and nothing is claimed from it.
-It is a reason to look at the table of the best-paid ways first when the large run is in.
+**What the small worlds had shown.** Small worlds were run only to see that the script works. A few worlds of 120 people show nothing
+about deaths or hunger, and nothing is claimed from them. They are told here because they were seen before this page was finished.
+
+On the old rules, two towns of 60 people for three and five years: the script ran, and its hours of the day added up to 24.
+
+With choosing, two such worlds of five years, the head and the towns as named at the top put together in a scratch folder, each beside the
+same world on the old rules. People chose from the fourth year on, so three of the five years are the old rules in both columns. In both
+worlds the two years of choosing went badly:
+
+| | Old rules | Choosing |
+|---|---|---|
+| Deaths a thousand people and year | 15.3 | 64.6 |
+| Share of people starving on a day | 0.5% | 7.8% |
+| Hours of work in a grown person's day | 5.82 | 4.15 |
+| Hours begging in a grown person's day, with the conditions for the hungry on | 0.07 | 0.65 |
+| Pattern checks that hold in a town, of 14 | 7.00 | 5.25 |
+| Seconds for a simulated year | 3.0 | 5.8 |
+
+Begging was among the three best-paid deeds in both worlds, mood no longer followed the clock in most towns, and nearly every adult was
+counted under 6, also with the margin of two. Grinding at home paid best by the hour, and people believed looking for work to pay seventy
+times what it paid. If the large run shows the same, expectations 1 to 4 and 9 fail and choosing stays off. The table of the best-paid ways
+is then the place to look first, before any number is changed.
 
 ## What it showed
 Nothing yet. No large run has been made.
