@@ -300,6 +300,7 @@ function handOver(sim: Simulation, s: Building, o: Order) {
   }
   if (o.is !== 'tools') {
     at[YARD[o.is]] = (at[YARD[o.is]] ?? 0) + (o.wood ? BARE_WHEELS : 1);
+    if (o.wood && o.is === 'cart') rust(at, -BARE_WHEELS, 'cart'); // bare wheels leave no old iron, as with what is carved
     sim.note(o.is, { b: at.id });
   } else if (o.wood) carve(at);
   else add(at, 1, s.type === 'workshop' && s.employees.some((id) => (sim.people[id].arts >> EDGE) & 1) ? 1 : 0, to);

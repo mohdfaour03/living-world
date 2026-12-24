@@ -91,8 +91,9 @@ noted where it bears on a number. How much ore there is was set by counting isla
    50 to 95% still do at the end. The rest have lost the people who knew how, and it does not come back by itself.
 4. **Iron is dearer without ore.** A kilo costs 1.1 to 2 times as much where nobody smelts. Small worlds: 1.0 to 2.3.
 5. **Some of it travels.** 5 to 30% of all iron is carried by a merchant from one town to another. Small worlds: 14 to 21%. The range is mine.
-6. **Small places have no smith.** Towns under 45 people have one on fewer than 30% of days, towns over 80 on more than 95%. Tools for their hands: the small ones at most 15 points below the big ones. If it is
-   more, the smith's rounds do not do what they are there for.
+6. **Small places have no smith.** Towns under 30 people have one on fewer than 20% of days, towns over 60 on more than 95%. Tools for their hands: the small ones at most 15 points below the big ones. If it is
+   more, the smith's rounds do not do what they are there for. (Corrected before the run: it said 45 and 80, and that was wrong. On the first day none of 16 villages of about 25 had a smith, 15 of 24 of 30 to 45 had one, and all of
+   24 above 50. A village of 40 with its own smith is more than the sources would give, one to 150 or more, but here he makes other goods as well.)
 7. **Nobody dies or goes hungry of it.** The change in deaths against `old` has a 95% range that includes none, with an upper end below +10%. The same for days gone hungry, with an upper end below +20%.
 8. **Trade between towns.** 0.75 to 1.1 times the journeys of `old`. This one is open. In 40 small worlds of 24 days there were 7.9 against 10.0, a difference of -2.1 with a 95% range of -4.5 to +0.3, and 12
    of them had no journey at all against 4. Up to the 14th day nothing that decides a journey differed, except that goods were 1.4% dearer. If the run shows fewer journeys, the cause has yet to be found.

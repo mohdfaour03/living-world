@@ -63,7 +63,7 @@ if (mode === 'run') {
     line('[4] price of a kilo where nobody smelts, against where somebody does', G.map((r) => { const p = (f) => { const L = r.rows.filter(f); return add(L, (q) => q.price) / add(L, () => YEAR); }; return p((q) => !q.blooms) / p((q) => q.blooms > 0); }));
     line('[5] kilos carried by merchants, for each kilo made or bought', G.map((r) => r.s.carried / got(r)));
     line('    share of journeys with iron among the load', G.map((r) => r.s.trips / r.caravans / 2));
-    for (const [n, lo, hi] of [['under 45', 0, 45], ['45 to 80', 45, 80], ['over 80', 80, 1e9]]) { const L = (r) => r.rows.filter((q) => q.pop > lo && q.pop <= hi); line(`[6] share of days with a smith in towns of ${n}`, G.map((r) => add(L(r), (q) => q.smith) / (YEAR * L(r).length))); line('    tools for their hands', G.map((r) => add(L(r), (q) => q.cover) / add(L(r), (q) => q.hands))); }
+    for (const [n, lo, hi] of [['under 30', 0, 30], ['30 to 60', 30, 60], ['over 60', 60, 1e9]]) { const L = (r) => r.rows.filter((q) => q.pop > lo && q.pop <= hi); line(`[6] share of days with a smith in towns of ${n}`, G.map((r) => add(L(r), (q) => q.smith) / (YEAR * L(r).length))); line('    tools for their hands', G.map((r) => add(L(r), (q) => q.cover) / add(L(r), (q) => q.hands))); }
     line('    sets carved without iron, of all sets', G.map((r) => add(r.rows, (q) => q.carved) / add(r.rows, (q) => q.sets)));
     line('    cubic metres of wood felled, a head and year', G.map((r) => (r.felled * YEAR) / r.s.heads));
     line('[7] deaths a thousand and year', G.map((r) => (1000 * YEAR * r.deaths) / r.s.heads));
