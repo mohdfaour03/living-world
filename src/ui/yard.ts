@@ -8,7 +8,7 @@ import { TILE } from '../sim/world.ts';
 import { draught } from '../sim/home.ts';
 import { isPublic } from '../sim/sim.ts';
 import { esc } from '../sim/text.ts';
-import { SAPLINGS, STUMPS, WINTER, boatsKnown, boatsOf, bridges, cartsOf, cleared, cold, logs, lost, onStocks, roadsMade } from './given.ts';
+import { SAPLINGS, STUMPS, boatsKnown, boatsOf, bridges, cartsOf, cleared, cold, logs, lost, onStocks, roadsMade, wanted } from './given.ts';
 
 const some = (n: number, one: string, many = `${one}s`) => `${n || 'no'} ${n === 1 ? one : many}`;
 const days = (n: number) => (n < 1 ? 'less than a day' : some(Math.floor(n), 'day'));
@@ -21,9 +21,9 @@ export function warmthHTML(sim: Simulation, b: Building): string {
   const n = logs(b);
   if (n === undefined) return '';
   const tight = 1 - draught(b);
-  let h = `<h3>Wood and warmth</h3><div class="bars">${bar('Firewood', n / WINTER, n < 0.05 ? 'none' : `${days(n)}' worth`.replace("day' worth", "day's worth"))}${b.work?.is === 'new' ? '' : bar('Keeps cold out', tight, tight > 0.85 ? 'well' : tight > 0.55 ? 'fairly' : 'badly')}</div>`;
+  let h = `<h3>Wood and warmth</h3><div class="bars">${bar('Firewood', n / wanted(b), n < 0.05 ? 'none' : `${days(n)}' worth`.replace("day' worth", "day's worth"))}${b.work?.is === 'new' ? '' : bar('Keeps cold out', tight, tight > 0.85 ? 'well' : tight > 0.55 ? 'fairly' : 'badly')}</div>`;
   if (cold(b) && b.residents.length) h += `<div class="facts">${bad('Nothing to burn today:')} the hearth is cold.</div>`;
-  else if (b.residents.length) h += `<div class="facts dim">${n >= WINTER ? 'As much as an ordinary home burns in a winter.' : `A winter takes an ordinary home ${WINTER} days' worth.`}</div>`;
+  else if (b.residents.length) h += `<div class="facts dim">${n >= wanted(b) ? 'As much as they like to have by them.' : `They like to have ${days(wanted(b))}' worth by them.`}</div>`;
   return h;
 }
 

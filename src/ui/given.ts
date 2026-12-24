@@ -18,8 +18,8 @@ export function fetching(p: Person): { cutting: boolean; load: boolean; cart: bo
   const a = p.act as Person['act'] & { load?: number; cart?: boolean };
   return (a.kind as string) === 'wood' ? { cutting: a.arrived && a.load === undefined, load: (a.load ?? 0) > 0, cart: !!a.cart } : null;
 }
-/** What an ordinary home burns in the twelve days of a winter: one and a half times as much a day as over the year (woods.ts). */
-export const WINTER = 18;
+/** As much as they like to have by them there; failing that what an ordinary home burns in the twelve days of a winter, at one and a half times what it takes over the year (woods.ts). */
+export const wanted = (b: Building) => Math.max(1, (b as Building & { keep?: number }).keep || 18);
 /**
  * How big the stack looks, 0 to 5, a cubic metre to a step: low by the door, along the wall, on both sides, and a lean-to beside the house.
  * A day's fire is 3 tonnes a year / 48, at 0.65 tonnes a cubic metre (woods.ts), and seven tenths of a stack are wood (a GUESS): 0.14 cubic metres.
