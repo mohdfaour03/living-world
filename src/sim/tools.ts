@@ -116,11 +116,12 @@ export function kit(b: Building) {
 }
 /** What this person has in hand at work: an axe on a building site, else what the place is for. */
 function using(sim: Simulation, p: Person, job: Building): Tool {
-  const w = sim.world.buildings[p.act.dest]?.work;
+  const w = p.act.dest === job.id && !job.work ? undefined : sim.world.buildings[p.act.dest]?.work;
   return w?.go && w.crew.includes(p.id) ? 'axe' : main(job);
 }
 function rub(b: Building, k: Tool, days: number, hard: number) {
   const K = kit(b), n = Math.min(K[k], days / (LIFE[k] * TOOLS.life * hard));
+  if (!n) return;
   K[k] -= n;
   total(b);
   rust(b, n * WORTH[k]);
@@ -235,7 +236,7 @@ function first(sim: Simulation, places: Building[], going: Building[]) {
     if (TOOLS.tools) b.keen ??= 0;
     if (TOOLS.carts) b.carts ??= 0;
     if (TOOLS.carts) b.asked ??= 0;
-    if (smithing()) b.iron ??= 0;
+    if (smithing()) { b.iron ??= 0; b.old ??= 0; }
     b.making ??= [];
   }
   if (!tools && !carts && !iron) return;
