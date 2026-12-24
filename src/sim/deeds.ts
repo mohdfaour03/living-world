@@ -110,11 +110,11 @@ interface Note {
   lv: number[]; // the eight levels then
   add: number[]; // to be added back to each need: what the body ran down by itself, and what the morning's rules moved
   rest: number; // what rest weighed then
-  coin: number; // their coins then, moved along by what the morning's rules gave or took
   pack: number; // the bread in their bag then
   bread: number; logs: number; flour: number; // what their own hands have put into a house, or taken out of it, since
+  coins: number; // the coins their own hands have taken in or paid out since, and their pay
   job: boolean; // whether they had a place at work then
-  eve: number[] | null; // health, comfort, care, standing and coin on the last tick of the day
+  eve: number[] | null; // health, comfort, care and standing on the last tick of the day
 }
 /** What days with a place at work have brought somebody, and days without, and how long their places have lasted. */
 interface Days { day: number; job: boolean; sum: number; with: number; nWith: number; without: number; nWithout: number; got: number; kept: number; nKept: number }
@@ -152,9 +152,14 @@ export function restore(sim: Simulation, d?: { dice: number; tick: number; notes
 }
 
 // ------------------------------------------------------------------ who chooses
-/** Whether this person chooses by their head now: old enough, with a head that has watched long enough, and of the share that does. */
+/**
+ * Whether this person chooses by their head now: five or older, in a world that is LORE.from years old, with a head that has
+ * watched as long, and of the share that does. A head brought along from another town counts as having watched: somebody who
+ * moves in the middle of their own three years chooses a little early.
+ */
 function chooses(S: Town, sim: Simulation, p: Person, age: number): boolean {
-  return LORE.choose && age >= 5 && !!p.head && sim.day - (S.since[p.id] ?? -1e9) >= LORE.from * DAYS_PER_YEAR && hash2(p.key, 9001) < LORE.share;
+  const from = LORE.from * DAYS_PER_YEAR;
+  return LORE.choose && age >= 5 && !!p.head && sim.day >= from && sim.day - (S.since[p.id] ?? -1e9) >= from && hash2(p.key, 9001) < LORE.share;
 }
 /** For scripts and the panel: does this person choose by the head now? */
 export const chooser = (sim: Simulation, p: Person) => chooses(town(sim), sim, p, sim.age(p));
@@ -168,15 +173,19 @@ function old(S: Town, sim: Simulation, p: Person, age: number): void {
 // ------------------------------------------------------------------ ten minutes of a life, with the note kept
 let ME: Person | null = null; // whose ten minutes these are
 let NEXT: Note | null = null; // the note of what ME is about to begin, while it is being begun
-let HOME: Building | null = null, HEARTH: Building | null = null, F0 = 0, G0 = 0, L0 = 0; // their pantry and the stack they carry wood to, and what was there before they did anything
+let HOME: Building | null = null, HEARTH: Building | null = null, F0 = 0, G0 = 0, L0 = 0, M0 = 0; // their pantry, the stack they carry wood to and their purse, as they were before they did anything
 const NOW: number[] = [], THEIRS: number[] = [], W_THEN: number[] = [], W_NOW: number[] = [];
 const OUT: lore.Outcome = { came: 1, ticks: 0, kinds: [], amounts: [] };
 
-/** What their own hands did to pantry and stack since it was last looked at goes to the way they are at. */
-function pour(n: Note | undefined): void {
-  const f = HOME ? HOME.food : 0, g = HOME ? HOME.flour ?? 0 : 0, l = HEARTH ? HEARTH.logs ?? 0 : 0;
-  if (n) { n.bread += f - F0; n.flour += (g - G0) * BREAD; n.logs += l - L0; }
-  F0 = f; G0 = g; L0 = l;
+/**
+ * What their own hands did to pantry, stack and purse since it was last looked at goes to the way they are at. Only that: what
+ * others at home ate meanwhile is not theirs, and neither are the coins somebody begged off them or the rent that was taken, or a
+ * way would seem to have cost what it never asked for.
+ */
+function pour(n: Note | null | undefined): void {
+  const f = HOME ? HOME.food : 0, g = HOME ? HOME.flour ?? 0 : 0, l = HEARTH ? HEARTH.logs ?? 0 : 0, m = ME ? ME.money : 0;
+  if (n) { n.bread += f - F0; n.flour += (g - G0) * BREAD; n.logs += l - L0; n.coins += m - M0; }
+  F0 = f; G0 = g; L0 = l; M0 = m;
 }
 
 /** updatePerson of mind.ts while a switch is on: the same two steps, runDown and carryOn, and the note of what each of them moved. */
@@ -189,32 +198,31 @@ export function lived(sim: Simulation, p: Person): void {
     if (n && n.eve) morning(sim, p, n);
     if (p.head) daily(S, sim, p, p.head);
   }
+  // pay arrives at closing time, before anybody is looked at (payroll in sim.ts), while the work is still going on: it is the work's
+  if (n) for (let i = p.journal.length - 1; i >= 0 && p.journal[i].t === tick; i--) if (p.journal[i].c === 'paid' || p.journal[i].c === 'underpaid') n.coins += p.journal[i].n ?? 0;
   const h0 = p.hunger, e0 = p.energy, c0 = p.social, f0 = p.fun;
   runDown(sim, p);
   if (n) { n.add[0] += h0 - p.hunger; n.add[1] += e0 - p.energy; n.add[2] += c0 - p.social; n.add[3] += f0 - p.fun; }
   ME = p; HOME = sim.home(p); HEARTH = p.act.kind === 'wood' ? sim.world.buildings[p.act.dest] : HOME;
-  F0 = HOME ? HOME.food : 0; G0 = HOME ? HOME.flour ?? 0 : 0; L0 = HEARTH ? HEARTH.logs ?? 0 : 0;
+  F0 = HOME ? HOME.food : 0; G0 = HOME ? HOME.flour ?? 0 : 0; L0 = HEARTH ? HEARTH.logs ?? 0 : 0; M0 = p.money;
   carryOn(sim, p);
   n = S.notes[p.id];
   if (n) {
     pour(n);
     n.seen = tick;
-    if (tod === TICKS_PER_DAY - 1) { const lv = levelsOf(sim, p, NOW); n.eve = [lv[4], lv[5], lv[6], lv[7], p.money]; }
+    if (tod === TICKS_PER_DAY - 1) { const lv = levelsOf(sim, p, NOW); n.eve = [lv[4], lv[5], lv[6], lv[7]]; }
   }
   ME = null;
 }
 
 /**
  * The first tick of a day: what the morning's rules moved since the last tick of the day before is no part of what a way brought.
- * That is profit shares, rent, tax, welfare and interest in coin, and what a night does to health, comfort and standing. Pay that
- * falls on this tick (an inn closes at midnight) is the way's.
+ * For the needs that is what a night does to health, comfort and standing. Coins need no such care: profit shares, rent, tax,
+ * welfare and interest are not moved by the person's own hands, so they are never counted (see pour()).
  */
 function morning(sim: Simulation, p: Person, n: Note): void {
   const lv = levelsOf(sim, p, NOW), eve = n.eve!;
   for (let j = 4; j < NEEDS; j++) n.add[j] += eve[j - 4] - lv[j];
-  let paid = 0;
-  for (let i = p.journal.length - 1; i >= 0 && p.journal[i].t === sim.tick; i--) if (p.journal[i].c === 'paid' || p.journal[i].c === 'underpaid') paid += p.journal[i].n ?? 0;
-  n.coin += p.money - eve[4] - paid;
   n.eve = null;
 }
 
@@ -255,7 +263,7 @@ function daily(S: Town, sim: Simulation, p: Person, h: lore.Head): void {
 /** How they stand now, before anything is begun. The way is written in when it is known. */
 function note(sim: Simulation, p: Person, age: number, hour: number): Note {
   const lv = levelsOf(sim, p);
-  return { deed: -1, what: 0, wth: 0, part: (hour / 4) | 0, tick: sim.tick, seen: sim.tick, lv, add: [0, 0, 0, 0, 0, 0, 0, 0], rest: WEIGHTS[1] * (ownNight(p, age, hour) ? NIGHT : 1), coin: p.money, pack: p.pack, bread: 0, logs: 0, flour: 0, job: p.jobId >= 0, eve: null };
+  return { deed: -1, what: 0, wth: 0, part: (hour / 4) | 0, tick: sim.tick, seen: sim.tick, lv, add: [0, 0, 0, 0, 0, 0, 0, 0], rest: WEIGHTS[1] * (ownNight(p, age, hour) ? NIGHT : 1), pack: p.pack, bread: 0, logs: 0, flour: 0, coins: 0, job: p.jobId >= 0, eve: null };
 }
 function file(S: Town, p: Person, n: Note, deed: number, where: number): void {
   n.deed = deed; n.what = DEEDS[deed].what; n.wth = where;
@@ -277,9 +285,9 @@ function learnt(S: Town, sim: Simulation, p: Person, h: lore.Head, n: Note): voi
 
 /**
  * What came of the way this person was at, now that it is over: every need by how its level moved, with what the body ran down by
- * itself and what the morning's rules moved added back; coin, with pay, which arrives at closing time while the work is still going
- * on; and bread, firewood and flour by what their own hands put into the house or took out of it, so that what others at home ate
- * meanwhile is not theirs. It came to something when it brought what the deed is done for.
+ * itself and what the morning's rules moved added back; and coin, bread, firewood and flour by what their own hands took in or
+ * gave out, with their pay, which arrives at closing time while the work is still going on. It came to something when it brought
+ * what the deed is done for.
  */
 function close(S: Town, sim: Simulation, p: Person): void {
   const n = S.notes[p.id], h = p.head;
@@ -291,7 +299,7 @@ function close(S: Town, sim: Simulation, p: Person): void {
   K.length = A.length = 0;
   const put = (kind: number, d: number) => { if (d > 1e-9 || d < -1e-9) { K.push(kind); A.push(d); } };
   for (let j = 0; j < NEEDS; j++) if (j !== NEED.care) put(lore.need(j), (rose[j] = lv[j] - n.lv[j] + n.add[j])); // how the children fare is their own doing
-  const coin = p.money - n.coin, bread = n.bread + p.pack - n.pack, place = n.deed === DEED.seek && !n.job && p.jobId >= 0 ? 1 : 0;
+  const coin = n.coins, bread = n.bread + p.pack - n.pack, place = n.deed === DEED.seek && !n.job && p.jobId >= 0 ? 1 : 0;
   put(STUFF.coin, coin); put(STUFF.bread, bread); put(STUFF.flour, n.flour); put(STUFF.place, place);
   if (n.deed !== DEED.wood || n.wth === ROLE.home) put(STUFF.wood, n.logs); // wood carried to another hearth is not theirs
   const d = n.deed;
@@ -326,6 +334,7 @@ export function bite(sim: Simulation, p: Person, lunch: (sim: Simulation, p: Per
   lunch(sim, p);
   pour(m);
   const bread = m.bread + p.pack - m.pack, ate = p.hunger - m.lv[0];
+  n.coins += m.coins;
   if (!(bread < -1e-9)) { n.bread += m.bread; n.flour += m.flour; return; } // nothing eaten, or bought: it stays with the work
   m.deed = DEED.eat; m.what = STUFF.bread; m.wth = p.act.kind === 'raise' ? ROLE.site : p.act.kind === 'shop' ? ROLE.market : ROLE.job;
   const K = OUT.kinds, A = OUT.amounts;
@@ -346,7 +355,7 @@ export function bite(sim: Simulation, p: Person, lunch: (sim: Simulation, p: Per
 function fedSmall(S: Town, sim: Simulation, p: Person, h: lore.Head, n: Note): void {
   const ate = p.hunger - n.lv[0];
   if (!(ate > 1e-9) || ME !== p) return;
-  const m: Note = { ...n, lv: n.lv.slice(), add: n.add.slice(), bread: 0, logs: 0, flour: 0 };
+  const m: Note = { ...n, lv: n.lv.slice(), add: n.add.slice(), bread: 0, logs: 0, flour: 0, coins: 0 };
   pour(m);
   const bread = m.bread + p.pack - n.pack;
   n.lv[0] = p.hunger; n.pack = p.pack;
@@ -420,7 +429,7 @@ export function onward(sim: Simulation, p: Person): void {
     const e = p.journal[i];
     if (e.c !== 'borrowed' && e.c !== 'helped_out') continue;
     onTheSpot(S, sim, p, h, n, e.c === 'borrowed' ? DEED.borrow : DEED.lean, e.c === 'borrowed' ? ROLE.lender : ROLE.friend, e.m ?? 0);
-    n.coin += e.m ?? 0;
+    n.coins -= e.m ?? 0; // their own hands took these coins, but for the borrowing and not for what follows
   }
   if (!read(S, sim, p, n)) return;
   if (p.act.kind === 'date') calledAway(S, sim, sim.people[p.act.with], n.wth);
@@ -640,12 +649,13 @@ function pick(S: Town, sim: Simulation, p: Person, h: lore.Head, age: number): v
       else if (!(C.tried & 2)) { deed = DEED.lean; at = ROLE.friend; }
     }
     NEXT = n;
-    const began = DEEDS[deed].begin(at);
+    const purse = p.money, began = DEEDS[deed].begin(at);
     NEXT = null;
     if (began) return file(S, p, n, deed, at);
     // done on the spot: that was a doing of its own, and they choose again as they stand now
     C.tried |= deed === DEED.borrow ? 1 : 2;
-    onTheSpot(S, sim, p, h, n, deed, at, p.money - n.coin);
+    onTheSpot(S, sim, p, h, n, deed, at, p.money - purse);
+    pour(null);
     C.pinch = undefined;
     n = note(sim, p, age, C.hour);
   }
