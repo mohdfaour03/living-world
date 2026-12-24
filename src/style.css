@@ -357,4 +357,8 @@ a[data-town]:hover { text-decoration: underline; }
   .grid4 { grid-template-columns: repeat(2, 1fr); }
   .kinds { gap: 5px; font-size: 10.5px; }
   .kinds small { display: none; }
+  #inspector .bar.say { grid-template-columns: 1fr auto; }
+  #inspector .bar.say .track { grid-column: 1 / -1; grid-row: 2; }
+  .tie, .owners .tie { grid-template-columns: 1fr 60px; gap: 0 8px; padding: 2px 0; } /* the name on a line of its own: beside the rest there was no room left for it */
+  .tie .who, .tie .what.wide, .owners .what.wide { grid-column: 1 / -1; }
 }
