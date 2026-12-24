@@ -84,6 +84,11 @@ export interface Building extends Rect {
   iron?: number; // kilos of bar iron lying here
   old?: number; // and of worn-out iron, waiting for the smith
   kit?: { axe: number; plough: number; saw: number }; // what the sets in `tools` are made up of: how many hands each kind is enough for
+  // mills.ts
+  flour?: number; // days of flour at a home, for an ordinary one of three people: the part of `food` that has been ground
+  power?: 'wind' | 'water'; // what turns the mill; it belongs to `landlord`, and `ownerId` is the miller
+  stones?: number; // what is left of its stones and gear: 1 new, 0 worn out
+  atMill?: number; // meals of this home's grain that somebody has taken to the mill
 }
 
 export interface Traits {
@@ -150,7 +155,8 @@ export type ActKind =
   | 'jailed'
   | 'away'
   | 'raise' // working on a house, for oneself or for a neighbour
-  | 'wood'; // fetching firewood
+  | 'wood' // fetching firewood
+  | 'grind'; // at the quern at home, or at the mill, or on the way there and back
 
 export interface Action {
   kind: ActKind;
@@ -166,6 +172,8 @@ export interface Action {
   due?: number; // what they are paid for it, if it is for others
   cart?: boolean; // they have a cart with them
   yard?: number; // whose it is
+  // grinding (mills.ts): `bring` is the grain they have to grind or took along, `due` how much of it the mill has done, `load` the flour they take home, all in meals
+  sacks?: [number, number][]; // and whose it is: homes, and how much of each
 }
 
 /** Compact event record. Turned into prose only when someone looks at it. */

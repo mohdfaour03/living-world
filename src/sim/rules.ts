@@ -5,12 +5,13 @@ import { CARE } from './care.ts';
 import { HOME } from './home.ts';
 import { MENDED } from './mended.ts';
 import { IRON } from './iron.ts';
+import { MILLS } from './mills.ts';
 import { TOOLS } from './tools.ts';
 import { WAYS } from './ways.ts';
 import { WOODS } from './woods.ts';
 import { WORKS } from './works.ts';
 
-export const RULES: Record<string, Record<string, boolean | number>> = { CARE, WORKS, TOOLS, HOME, WOODS, WAYS, BOATS, MENDED, IRON };
+export const RULES: Record<string, Record<string, boolean | number>> = { CARE, WORKS, TOOLS, HOME, WOODS, WAYS, BOATS, MENDED, IRON, MILLS };
 /** Switch off these sets of rules, or all of them. Strengths are left as they are. */
 export function without(...names: string[]) {
   for (const n of names.length ? names : Object.keys(RULES)) for (const k in RULES[n]) if (typeof RULES[n][k] === 'boolean') RULES[n][k] = false;

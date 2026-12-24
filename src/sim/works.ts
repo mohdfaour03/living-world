@@ -131,10 +131,10 @@ function kept(sim: Simulation) {
   if (WORKS.need) for (const b of sim.businesses) if (isPublic(b)) s += b.wage * b.employees.length * 6;
   return s;
 }
-const mine = (b: Building) => b.type !== 'house' && b.ownerId >= 0; // a business somebody runs, who pays out of its till and then out of their own pocket
+const mine = (b: Building) => b.type !== 'house' && b.ownerId >= 0 && b.craft !== 'mill'; // a business somebody runs, who pays out of its till and then out of their own pocket
 const townPays = (b: Building) => (b.type === 'house' ? b.work?.who === undefined && b.landlord < 0 : isPublic(b) || b.ownerId < 0);
 const payer = (sim: Simulation, b: Building): Person | null => {
-  const id = b.type === 'house' ? b.work?.who ?? b.landlord : b.ownerId;
+  const id = b.type === 'house' ? b.work?.who ?? b.landlord : b.craft === 'mill' && b.landlord >= 0 ? b.landlord : b.ownerId; // whose mill it is pays for it (mills.ts)
   return id >= 0 ? sim.people[id] : null;
 };
 /** What whoever pays for this building could put into it, over what they cannot do without: for a business, a week's wages and its owner's keep. */
