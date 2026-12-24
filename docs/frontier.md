@@ -250,11 +250,14 @@ branch `dyn-head`. Percentages are of bands.
 - **The head's search, so far.** 89.5% of its tries come to nothing (expectation 3: 86 to 93), 10.5% make something against 4.5%
   (expectation 4: at least twice), a hot charcoal fire is made in half as many bands (expectation 6), and a head holds 61 ways
   (expectation 12). These are 1,000 years. The expectations are about 6,000 and are not judged here.
-- **Not expected: the head's search is slower at the first things.** The middle band has its first tool on a handle in year 134, against
-  year 56 with the old search, and its first cooked food in year 214 against 89. My reading, not tested: the head changes one thing of a
-  known way at a time. Tying a head to a handle needs the deed, the head and the handle all three to be right, and no way that people
-  already know is one change away from it, except through ways that do not work. The old search draws all three at once. The remedy, if
-  one is wanted, belongs in the head and not in this script.
+- **Not expected: the head's search is slow to the first thing of a kind, and quick after it.** The middle band has its first tool on a
+  handle in year 134, against year 56 with the old search, and its first cooked food in year 214 against 89. Counted on 16 bands of 400
+  years: the head's search ties something to something in 4.9% of its tries and the old search in 6.2%, and of those tries a head and a
+  handle are in the right places in 2.1% against 1.1%. So over 400 years the head's search gets it right more often. But the first time
+  comes in year 109 in the middle band, against year 46, and in 5 bands of 16 not at all. The head changes one thing of a known way at a
+  time. Before anybody knows a way of tying that works, the deed, the head and the handle all have to come right by way of ways that do
+  not work. Once one such way is known, changing one thing of it finds the next quickly. The old search draws all three at once, every
+  time. If a remedy is wanted, it belongs in the head and not in this script.
 - **The head is still moving, and this look moves with it.** On its first working state (`6ddaec3`) the same 40 bands gave a tool on a
   handle in 85% of bands, fire in 80%, a fired pot in 25%, and the first tool on a handle in year 288. Between the two states the head
   changed when a way counts as having surprised somebody, and such ways are told three times as often. So what is told matters a great
