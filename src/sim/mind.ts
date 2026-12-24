@@ -260,13 +260,25 @@ function onArrive(sim: Simulation, p: Person, b: Building) {
   }
 }
 
-/** Whose bag they eat from. A family without a roof has one between them, and a parent carries it. */
+/** Whose bag they eat from. A family without a roof shares what it carries: a child eats from its parents' bags, man and wife from each other's. */
 function bagOf(sim: Simulation, p: Person): Person {
-  if (WORKS.need && p.homeId < 0 && p.pack < 1 && sim.age(p) < 16) for (const id of p.parents) {
+  if (WORKS.need && p.homeId < 0 && p.pack < 1) for (const id of sim.age(p) < 16 ? p.parents : p.married ? [p.partnerId] : []) {
     const q = sim.people[id];
-    if (q.alive && !q.away && q.homeId < 0 && q.pack >= 1) return q;
+    if (q && q.alive && !q.away && q.homeId < 0 && q.pack >= 1) return q;
   }
   return p;
+}
+
+/** What there is to eat at home and for how many. Without a roof that is the bags of man and wife, for them and their children. */
+function larder(sim: Simulation, p: Person, home: Building | null): { food: number; size: number } {
+  if (home) return { food: home.food, size: home.residents.length };
+  let food = p.pack, size = 1;
+  if (WORKS.need) {
+    const mate = p.married && p.partnerId >= 0 ? sim.people[p.partnerId] : null;
+    if (mate && mate.alive && !mate.away && mate.homeId < 0) { food += mate.pack; size++; }
+    for (const id of p.children) if (sim.people[id].alive && sim.people[id].homeId < 0 && sim.age(sim.people[id]) < 16) size++;
+  }
+  return { food, size };
 }
 
 function eatHere(sim: Simulation, p: Person, b: Building) {
@@ -303,9 +315,7 @@ function eatHere(sim: Simulation, p: Person, b: Building) {
 
 function shopAt(sim: Simulation, p: Person, b: Building) {
   const home = sim.home(p);
-  let size = home ? home.residents.length : 1;
-  if (WORKS.need && !home) for (const id of p.children) if (sim.people[id].alive && sim.people[id].homeId < 0 && sim.age(sim.people[id]) < 16) size++;
-  const have = home ? home.food : p.pack;
+  const { food: have, size } = larder(sim, p, home);
   const price = b.priceFood;
   const q = Math.max(0, Math.min(Math.ceil(size * 5 - have), Math.floor(b.stockFood), Math.floor((p.money * 0.8) / price)));
   if (q > 0) {
@@ -657,8 +667,9 @@ export function decide(sim: Simulation, p: Person) {
   }
   // People stock up when they have the price of a few loaves. An empty pantry is reason enough with the price of one, hungry or not:
   // it is parents who go short so that children eat (McIntyre et al. 2003), and the smallest cannot go to the shop themselves.
-  if (age >= 14 && marketOpen && home && market!.stockFood >= 2 && home.food < home.residents.length * 2 && (p.money >= market!.priceFood * 3 || (home.food < 1 && p.money * 0.8 >= market!.priceFood))) {
-    consider('shop', 0.75 + (home.food < 1 ? 0.35 : 0));
+  const { food, size } = larder(sim, p, home);
+  if (age >= 14 && marketOpen && (home || size > 1) && market!.stockFood >= 2 && food < size * 2 && (p.money >= market!.priceFood * 3 || (food < 1 && p.money * 0.8 >= market!.priceFood))) {
+    consider('shop', 0.75 + (food < 1 ? 0.35 : 0));
   } else if (age >= 16 && marketOpen && market!.stockGoods >= 1 && p.comfort < 0.4 && p.money > market!.priceGoods + 30) {
     consider('shop', 0.5);
   }
