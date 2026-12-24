@@ -67,6 +67,7 @@ if (mode === 'run') {
     line('    sets carved without iron, of all sets', G.map((r) => add(r.rows, (q) => q.carved) / add(r.rows, (q) => q.sets)));
     line('    cubic metres of wood felled, a head and year', G.map((r) => (r.felled * YEAR) / r.s.heads));
     line('[7] deaths a thousand and year', G.map((r) => (1000 * YEAR * r.deaths) / r.s.heads));
-    line('[8] share of days gone hungry', G.map((r) => r.s.hungry / r.s.heads));
+    line('    share of days gone hungry', G.map((r) => r.s.hungry / r.s.heads));
+    line('[8] journeys of merchants, a town and year', G.map((r) => r.caravans / r.rows.length));
   }
 } else console.log('see the top of this file');
