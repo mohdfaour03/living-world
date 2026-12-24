@@ -91,16 +91,22 @@ if (mode === 'run') {
     return avg(by[2]) / avg(by[0]);
   };
   /** A turn is returned when somebody of the house that was helped later works for the house that helped. Each return counts once. */
-  const returned = (W) => {
+  const tallied = new WeakMap(); // counted once a world: the ranges draw the same worlds a thousand times
+  const tally = (w) => {
+    let m = tallied.get(w);
+    if (m) return m;
     let given = 0, back = 0;
-    for (const w of W) { const used = new Set(); w.gifts.forEach(([d, t, g, r], i) => {
+    const used = new Set();
+    w.gifts.forEach(([d, t, g, r], i) => {
       if (d + 4 * YEAR > w.day) return;
       given++;
       const k = w.gifts.findIndex(([e, u, h, s], j) => j > i && !used.has(j) && u === t && e <= d + 4 * YEAR && h.some((x) => r.includes(x)) && s.some((x) => g.includes(x)));
       if (k >= 0) { used.add(k); back++; }
-    }); }
-    return back / given;
+    });
+    tallied.set(w, (m = [given, back]));
+    return m;
   };
+  const returned = (W) => { let given = 0, back = 0; for (const w of W) { const [g, b] = tally(w); given += g; back += b; } return back / given; };
   /** Years from a third of the houses with frames to two thirds, for towns that began near a third and got there. */
   const climb = (F) => { const a = F.findIndex((x) => x >= 1 / 3), b = F.findIndex((x) => x >= 2 / 3); return a < 0 || F[0] > 0.45 ? null : { a, b, rate: (F[F.length - 1] - F[a]) / Math.max(1, F.length - 1 - a) }; };
   const villages = (W) => W.flatMap((w) => w.towns.filter((t) => !t.fresh).map((t) => climb(t.frames)).filter(Boolean));

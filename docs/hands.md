@@ -71,4 +71,26 @@ No number was moved because of them. Where a range below is mine and not from a 
 8. **A market within the year.** In at least eight new towns out of ten the market stands within a year. The number is mine.
 
 ## What it showed
-Not run yet.
+40 worlds of 40 years, six ways, commit 255dceb, with all the other rules of that day on. 4,181 houses were put up by those who live in them, 2,953 of them in 119 new towns. In brackets is the 95% range over the worlds.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | A family in a tent gives 15 to 50% of its working days to the house | 25.8% (24.3 to 27.4) | held |
+| 2 | Neighbours do 10 to 30% of the work, and I expected new towns to fall short | 3.2% in old towns (2.7 to 3.9), 3.3% in new ones | **missed** everywhere |
+| 3 | The third with most friends get their roof in at most 0.9 of the time of the third with fewest | 1.38 times as long (1.31 to 1.48) | **missed, the other way round** |
+| 4 | Newcomers get less than two thirds of the neighbours' days others get | 0.16 (0.12 to 0.22) | held |
+| 5 | 20 to 50% of turns given are returned within four years | 1.6% (1.5 to 1.7) of 73,544 turns | **missed** |
+| 6 | From a third of the houses framed to two thirds takes 30 to 80 years | 25 years in the middle village, against 14 under the old rules; 165 of 198 villages got there | just short in years, inside the range as a yearly rate |
+| 7 | No more settlers starve in the first year than with `stay` off, give or take two in a hundred | 1.6% against 0.8% | held |
+| 8 | The market of a new town stands within a year in eight towns of ten | 97.5% (94 to 100) | held |
+
+Five held, three missed.
+
+**In plain words.** What gets a family its roof is the days it takes off work, a quarter of them, and not its neighbours. Neighbours do about a thirtieth of the work, where real villages
+had a tenth to a third. Hardly any help is ever returned. Newcomers do get much less of it, as expected. Villages now take 25 years to go from a third of their houses framed to two thirds, where they took 14:
+nearer the 40 to 70 of real ones, and not there yet. Nobody starves for it and nobody is worse off.
+
+**The three misses belong together, and they are the rule's fault.** People are asked for the one day in six they have off, and say yes by a chance I wrote. With so little time on offer, help cannot be a large
+part of a house, and since few are ever asked twice by the same family, nothing comes back. That families with many friends wait *longer* for their roof was already so before neighbours helped at all (1.21 times),
+so it has another cause, which was not looked for: such families may simply be the larger ones with more to build, or spend their own days at other people's houses. In short, a hand-written rule about asking and
+saying yes did not produce what real villages did. It is one of the rules that a general way of deciding should replace ([by-hand.md](by-hand.md)).
