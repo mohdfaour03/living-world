@@ -38,8 +38,8 @@ without tools gets less than half as much done, and a merchant without a cart ca
 
 There are three kinds of house, and builders use the best their town knows and the owner can pay for. How good a town's houses get, how
 many stand empty and whether a shrinking town loses houses is not written down anywhere. What *is* written by hand, and which numbers are guesses, is
-in [docs/houses.md](docs/houses.md). This is new and has not been measured on many worlds yet. In the first small ones food and goods became dearer,
-and in most of them more people died, so part of it may still be wrong.
+in [docs/houses.md](docs/houses.md). In 160 worlds towns lost houses when people left and built when they came, which never happened before. It has a price: bread is a tenth
+dearer and a sixth more people die, about 23 in 1,000 a year against 20. Real villages, which had to pay for their houses too, had about 30. Houses still improve too fast.
 
 ## Where it is going
 The goal is a whole world. Today it is one island of about six towns and 1,000 people, who start out as settled farmers. Still to come:

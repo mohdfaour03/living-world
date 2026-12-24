@@ -14,7 +14,7 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
 
 ## Since version 22, not yet given a version number
 - **Things have to be built, and wear out**: houses, farms, workshops, the town's buildings, tools and carts. Settlers come to bare ground. The rules, the
-  guesses and what to expect are in [houses.md](houses.md). Nothing has been concluded from a large run yet.
+  guesses and what 160 worlds showed are in [houses.md](houses.md). Towns now lose houses as well as gain them. Deaths rose from 19.8 to 23.1 per 1,000 a year.
 - **Small children live on other people** ([small-children.md](small-children.md)).
 
 ## What changed in version 22
@@ -75,7 +75,8 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
 6. A new sealed exam by an independent examiner who does not read the rules.
 7. Speed. 40 worlds ran for 80 years in 10 to 16 minutes each on GitHub's machines, about 10 s a year. Longer is untested, and 100,000 years is out of
    reach without a much faster, coarser mode.
-8. Settle whether building, tools and carts cost lives they should not, and why (number 16 in [houses.md](houses.md)).
+8. Houses improve too fast, new towns grow too fast, and owners build worse than landlords (numbers 10, 11 and 21 in [houses.md](houses.md)).
+9. Deaths of small children follow the price of bread about four times as closely as they did in southern Sweden ([small-children.md](small-children.md)). A first cause has been found and is being measured.
 
 ## Working rule
 Always fix the root cause. Never tune numbers until the world shows what we want. Measure the cause first, write predictions

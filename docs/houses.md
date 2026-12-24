@@ -173,3 +173,50 @@ answered, and 21 whether bare ground is a fair start or a death trap. In the one
 a year, and a single farm did not feed them. In another, 26 settlers were 35 people after three years.
 
 ## What it showed
+Two runs on 24 December, both of the rules as they stood in commit 9d6a367. `houses.mjs`: 160 worlds of 20 years, not the 40 of 80 years that were planned, because an effect of a tenth
+cannot be seen in 40 worlds. `villages.mjs`: 40 worlds of 40 years. In brackets is the 95% range, found by drawing whole worlds again. *Held* or *missed* means the whole
+range lies on one side of the line, *cannot tell* that it lies on both.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | Building takes 4 to 12% of craft work | 7.4% (7.2 to 7.6) | held |
+| 2 | Upkeep costs 1.5 to 4% a year of what the houses cost | 3.98% (3.83 to 4.11) | cannot tell |
+| 3 | and less than 10% of the rent | 9.6% (9.2 to 10.0) | cannot tell |
+| 4 | A shrunken town has lost at least a tenth of its houses | 19% (18 to 20) | held |
+| 5 | It loses 0.3 to 2.2% of them a year | 1.85% (1.62 to 2.07) | held |
+| 6 | and no more than a quarter stand empty there | 30.0% (29.2 to 30.8) | **missed** |
+| 7 | Nine new houses in ten are done within a year | 94.8%, half of them in 9 days | held |
+| 8 | Of 100 framed houses 1 to 2 a year fall in or are replaced | 1.71 (1.56 to 1.87) | held |
+| 9 | Nobody lived in at least half of those that fell in | 96.7% (96.4 to 97.0) | held |
+| 10 | Owners build better, at least 1.2 times as often | 0.69 times (0.67 to 0.70) | **missed** |
+| 11 | At least 40 years until half of a town is brick | 32 of 753 towns got there, in 8 to 16 years | cannot tell, 20 years are too few. It points the wrong way |
+| 12 | Hunger does not change | +54% (39 to 72), from 0.7 to 1.1% of people on a given day | **missed** |
+| 13 | Tools and carts take 2 to 6% of craft work | 4.4% (4.3 to 4.4) | held |
+| 14 | Farms pay 3 to 8% of their wages for them | 4.6% (4.5 to 4.6) | held |
+| 15 | Nine hands in ten have a set of tools | 98.0% (98.0 to 98.1) | held |
+| 16 | Deaths rise by less than a tenth | +16.5% (14.1 to 19.3) | **missed** |
+| | and stay between 20 and 30 per 1,000 a year | 23.1, against 19.8 before | held |
+| 17 | The usual change of a town in ten years is 9 to 21% | 32% (29 to 35) | **missed** |
+| | and 40 to 60% of the changes are falls | 51% (48 to 55) | held |
+| 18 | Of 1,000 houses 2 to 10 a year disappear | 10.3 (9.9 to 10.8), and none before | cannot tell; the figure is just outside |
+| 19 | 45 to 60% of grown people are still in town after ten years | 49% (47 to 51) | held |
+| | and of the rest more have moved than died | 25.8% against 25.0% | cannot tell |
+| 20 | 0.5 to 2.5 new towns in a world | 3.0 | **missed** |
+| 21 | 60 to 95% of new towns are there after ten years | 92% (87 to 96) | cannot tell |
+| | and the middle one has less than twice the people who set out | 81 people from 35 | **missed** |
+| 22 | At most 0.3% of town-years end a town | 0.10% (0.05 to 0.17) | held |
+
+**Towns now grow and shrink where you can see it.** Before, not one town in 40 worlds ever had fewer houses than the year before. Now that is so in a quarter of all years. When people leave, their houses
+fall in and grass grows over them. When they come, somebody has to build. Over ten years 46% of towns grow by more than a tenth and 27% shrink by more than a tenth.
+
+**Houses get better with time, but too fast.** On the first day two in three are posts and thatch. After 20 years one in three is, half are framed and 15% are brick. English regions took 40 to 70 years for that kind of change.
+
+**It costs lives, and not only at the start.** From the sixth to the twentieth year deaths are 19% higher (16 to 22). Of the 3.3 extra deaths per 1,000 people a year 1.8 are the
+everyday risk of worn bodies, 1.0 is violence and 0.5 is hunger. Bread is 10% dearer, people own fewer comforts, and there are 4% fewer births. Before, houses and tools were free, so the old figure was no measure of
+what is right. 23.1 is nearer to real villages (29.9 in north-eastern Japan). That is a reason to accept it and no proof that each part of it is right.
+
+**Draughty and crowded homes make no difference to all deaths together** (23.1 with that rule, 23.2 without), as it was meant to be ([homes.md](homes.md)). Who dies, and when, was not looked at.
+
+**What is wrong, then.** Owners build worse than landlords (10), which goes against the source. In four worlds looked at house by house, 86% of the 85 houses that private landlords
+had built were framed or brick, and 58% of the 347 that owners had built to live in. It looks as if the well-off build to let and the poor put up their own huts, so this
+compares rich with poor and not owners with tenants. Buenos Aires compared families who were equally poor. New towns fill up all eight places on the map (20) and grow too fast (21). Towns swing half as much again as they should (17), as they did before.
