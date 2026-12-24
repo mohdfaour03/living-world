@@ -167,7 +167,6 @@ export class Simulation {
     this.seedAcquaintances();
     for (const p of this.people) if (this.age(p) >= 16) setGoal(this, p, true);
     initProperty(this);
-    oldHouses(this, !!opts.empty);
     const pop = this.people.length;
     const markets = this.world.byType.market;
     for (const m of markets) {
@@ -181,6 +180,7 @@ export class Simulation {
       this.treasury = 0;
       for (const b of this.businesses) b.cash = b.stockFood = b.stockGoods = 0;
     }
+    oldHouses(this, !!opts.empty); // once every chest is filled, so that who could pay for repairs can be asked
     this.living = this.people.slice();
     this.seasonMult = SEASON_YIELD[this.season];
     if (!opts.empty) this.note('founded', { n: pop });
@@ -370,6 +370,7 @@ export class Simulation {
       since: 0,
       pregnant: 0,
       lastBirth: -999,
+      nurse: 0,
       desiredKids: clamp(Math.round(r.normal(3.1, 1.2) + (t.agree - 0.5)), 0, 6),
       parents: [],
       children: [],
@@ -1287,7 +1288,7 @@ export class Simulation {
     lifestyle(this, p);
     dailyDebt(this, p);
     if (age >= 20 && (p.id + day) % 12 === 0) maybeBuyHome(this, p);
-    if (p.homeId < 0 && age >= 18 && p.money > 20) rehouse(this, p);
+    if (p.homeId < 0 && age >= 18 && (p.money > 20 || WORKS.need)) rehouse(this, p);
 
   }
 
@@ -1391,7 +1392,7 @@ export class Simulation {
     // however it came about, no child is left to keep house alone for long
     if (age < 16) {
       const h = this.home(p);
-      if (!h || !h.residents.some((id) => this.age(this.people[id]) >= 18)) this.findGuardian(p, h);
+      if (h ? !h.residents.some((id) => this.age(this.people[id]) >= 18) : !this.kept(p)) this.findGuardian(p, h);
     }
 
     // leaving the nest
@@ -1755,8 +1756,16 @@ export class Simulation {
     for (const k of kids) {
       if (this.age(k) >= 16) continue;
       const cared = k.parents.some((pid) => this.people[pid].alive && this.people[pid].homeId === k.homeId && k.homeId >= 0);
-      if (!cared) this.findGuardian(k, home);
+      if (!cared && !this.kept(k)) this.findGuardian(k, home);
     }
+  }
+
+  /** A family that has lost its roof, or has yet to find one, is still a family: nobody takes a child from a parent who is there. */
+  private kept(child: Person): boolean {
+    return WORKS.need && child.parents.some((id) => {
+      const q = this.people[id];
+      return q.alive && !q.away && q.homeId === child.homeId && q.jailUntil <= this.tick;
+    });
   }
 
   private findGuardian(child: Person, oldHome: Building | null) {
@@ -1805,7 +1814,7 @@ export class Simulation {
 
   private arrive() {
     const v = this.vacantHouse();
-    if (!v && !WORKS.need) return;
+    if (!v && (!WORKS.need || this.world.full)) return; // no house to be had, and no ground to put one on
     const k = this.rng.next();
     const group = this.household(k < 0.4 ? 0.3 : k < 0.9 ? 0.6 : 0.8, v);
     for (const p of group) {

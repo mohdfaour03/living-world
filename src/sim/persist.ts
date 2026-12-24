@@ -8,7 +8,7 @@
 import type { Simulation } from './sim.ts';
 import { Realm } from './realm.ts';
 import type { Building, Person, Rel } from './types.ts';
-import { standing } from './works.ts';
+import { oldHouses, standing } from './works.ts';
 
 const FORMAT = 7;
 const JOURNAL = 60; // entries of each living person's daily journal worth keeping
@@ -103,7 +103,7 @@ export function saveRealm(R: Realm): string {
 }
 
 /** What people have been given since older worlds were saved. */
-const sinceThen = <T extends { key?: number; id: number; birthDay: number; wear?: number; close?: number; ache?: number; early?: number; drink?: number; arts?: number }>(p: T) => ({ ...p, key: p.key ?? Math.abs(p.birthDay) * 7919 + p.id + 1, wear: p.wear ?? 0.15, close: p.close ?? 3, ache: p.ache ?? 0, early: p.early ?? 0, drink: p.drink ?? 0, arts: p.arts ?? 0x0707 });
+const sinceThen = <T extends { key?: number; id: number; birthDay: number; wear?: number; close?: number; ache?: number; early?: number; drink?: number; arts?: number; nurse?: number }>(p: T) => ({ ...p, key: p.key ?? Math.abs(p.birthDay) * 7919 + p.id + 1, wear: p.wear ?? 0.15, close: p.close ?? 3, ache: p.ache ?? 0, early: p.early ?? 0, drink: p.drink ?? 0, arts: p.arts ?? 0x0707, nurse: p.nurse ?? 0 });
 
 export function loadRealm(json: string): Realm {
   let d: any;
@@ -207,4 +207,6 @@ function unpackTown(sim: Simulation, d: any) {
     moodHours: Int32Array.from(d.obs.moodHours),
   };
   sim.fx = [];
+  // saved before buildings had an age: they get one, as when a world begins, or every roof in the place would give way at once
+  if (!w.buildings.some((b) => b.made !== undefined)) oldHouses(sim, false);
 }

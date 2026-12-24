@@ -14,7 +14,7 @@ import { creedShares, witness } from './creed.ts';
 import { AXES, FORCE, OWN, RULE, SHARE, allLinks, hawk as warlike, near, type Links } from './culture.ts';
 import { chooseCharter, install, seat, under } from './law.ts';
 import { spread, townMedian } from './polity.ts';
-import { HOUSE_PRICE } from './economy.ts';
+import { worth } from './economy.ts';
 import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 
@@ -34,6 +34,8 @@ export interface Party {
   coin: number;
   war: number;
   cart?: { b: number; life: number }; // whose cart it is, and what will be left of it when it is home again
+  tools?: number; // sets of tools that settlers have with them, and the share of them with hardened edges
+  keen?: number;
 }
 export interface Tie {
   v: number; // -100 (hatred) .. 100 (friendship)
@@ -612,8 +614,14 @@ export class Realm {
     for (const p of g) {
       if (p.partnerId >= 0 && !g.includes(sim.people[p.partnerId])) sim.breakup(p, sim.people[p.partnerId], p.married ? 'divorced' : 'breakup');
       const heir = p.children.map((id) => sim.people[id]).find((c) => c.alive && !g.includes(c) && sim.age(c) >= 18) ?? null;
+      const h = sim.home(p);
+      if (WORKS.land && h) { // whoever leaves takes their share of what is in the house
+        const share = h.food / h.residents.length;
+        h.food -= share;
+        p.pack += share;
+      }
       if (!heir) for (const h of sim.world.byType.house) if (h.landlord === p.id) {
-        const pay = Math.min(HOUSE_PRICE * sim.wageLevel * 0.8, sim.treasury * 0.25);
+        const pay = Math.min(worth(sim, h) * 0.8, sim.treasury * 0.25);
         sim.treasury -= pay;
         p.money += pay;
       }
@@ -631,6 +639,7 @@ export class Realm {
         beliefs: p.beliefs.map((b) => ({ ...b })),
       };
       p.money = 0;
+      if (WORKS.land) p.pack = 0;
       out.push(c);
     }
     return out;
@@ -685,7 +694,8 @@ export class Realm {
       sim.bond(a, b, a.partnerId === b.id ? 0.75 : rl);
       if (a.partnerId === b.id) sim.rel(a, b.id).rom = sim.rel(b, a.id).rom = 0.7;
     }
-    if (house) house.food = Math.max(house.food, group.length * 3);
+    if (house && !WORKS.land) house.food = Math.max(house.food, group.length * 3);
+    else if (house) for (const c of group) { house.food += c.pack; c.pack = 0; } // what they brought, and nothing else
     for (const c of group) {
       this.mingle(sim, c, sim, 2);
       const age = sim.age(c);
@@ -735,12 +745,13 @@ export class Realm {
       if (picked.length < 20) continue;
       // nobody takes children into the wild on an empty cart: if the barns or their purses cannot fill it they stay
       if (WORKS.land && !this.outfit(sim, picked, groups.length, at.d, Math.min(1200, sim.treasury * 0.4), false)) continue;
+      const kit = WORKS.land ? this.packTools(sim, picked, at.d) : {};
       const group = groups.flatMap((g) => this.uproot(sim, g, 'the frontier'));
       this.event('settlers', i, { n: group.length, p: { w: i, id: group[0].id } });
       sim.note('settlers', { o: group[0].id, n: group.length });
       const grant = Math.min(1200, sim.treasury * 0.4);
       sim.treasury -= grant;
-      this.send({ kind: 'settlers', from: i, to: at.k, people: [], group, ...((WORKS.land && this.outfit(sim, group, groups.length, at.d, grant, true)) || { food: 200, goods: 0, coin: grant }) }, at.d);
+      this.send({ kind: 'settlers', from: i, to: at.k, people: [], group, ...kit, ...((WORKS.land && this.outfit(sim, group, groups.length, at.d, grant, true)) || { food: 200, goods: 0, coin: grant }) }, at.d);
       return;
     }
   }
@@ -777,6 +788,41 @@ export class Realm {
     if (own > 0) for (const p of group) p.money -= (p.money * 0.5 * paid) / own;
     return { food, goods, coin: Math.max(0, left - own) };
   }
+  /** Whoever worked on a farm or at a bench takes the tools they worked with, and one cart goes to carry the lot. The town has that much less. */
+  private packTools(sim: Simulation, group: Person[], days: number): Partial<Party> {
+    const kit: Partial<Party> = {};
+    if (TOOLS.tools) {
+      let n = 0, keen = 0;
+      const gone = new Map<Building, number>();
+      for (const p of group) {
+        const b = p.jobId >= 0 ? sim.world.buildings[p.jobId] : null;
+        if (!b?.tools) continue;
+        const each = Math.min(1, b.tools / b.employees.length);
+        gone.set(b, (gone.get(b) ?? 0) + each);
+        n += each;
+        keen += each * (b.keen ?? 0);
+      }
+      for (const [b, q] of gone) b.tools = Math.max(0, b.tools! - q);
+      kit.tools = n;
+      kit.keen = n > 0 ? keen / n : 0;
+    }
+    const at = TOOLS.carts ? cartAt(sim) : null;
+    if (at) kit.cart = { b: -1, life: Math.max(0, lend(at) - roadWear(days) / 2) }; // one way
+    return kit;
+  }
+  /** What they brought goes to the places they are putting up, as far as there are hands for it. From here on they have to make their own. */
+  private unpackTools(p: Party, places: Building[]) {
+    let left = p.tools ?? 0;
+    for (const b of places) {
+      if (TOOLS.tools) {
+        b.tools = Math.min(left, b.employees.length);
+        b.keen = p.keen ?? 0;
+        left -= b.tools;
+      }
+      if (TOOLS.carts) b.carts = b === places[0] ? p.cart?.life ?? 0 : 0;
+    }
+    if (TOOLS.tools && places.length) places[0].tools! += left;
+  }
   private plant(p: Party) {
     const sim = this.addTown(p.to, 110, true);
     this.region.connect(this.live().map((k) => this.site[k]));
@@ -803,15 +849,20 @@ export class Realm {
       if (h) h.food += share;
       else head.pack += share;
     }
+    const places: Building[] = [];
     if (WORKS.land) {
       for (const m of sim.world.byType.market) m.stockGoods += kit / sim.world.byType.market.length;
       // Before anything else they need a field; four pairs of hands on one feed about 25 people through a winter. And a forge.
       const nerve = (q: Person) => q.money * (q.goal === 'wealth' || q.goal === 'standing' ? 2 : 1) * Math.exp(q.h[3]);
       const bold = sim.living.filter((q) => sim.age(q) >= 20 && sim.age(q) < 60).sort((a, b) => nerve(b) - nerve(a));
       const farms = Math.max(1, Math.round(p.group.length / 25));
-      bold.slice(0, farms + 1).forEach((q, k) => sim.found(k < farms ? 'farm' : 'workshop', q));
+      bold.slice(0, farms + 1).forEach((q, k) => {
+        const b = sim.found(k < farms ? 'farm' : 'workshop', q);
+        if (b) places.push(b);
+      });
     }
     for (const q of sim.living) if (sim.age(q) >= 18 && q.jobId < 0) sim.tryHire(q);
+    this.unpackTools(p, places);
     for (const q of sim.living) sim.known |= q.arts; // what they set out knowing is no news to them
     // a new place, and nobody to say how it must be run
     const adults = sim.living.filter((q) => sim.age(q) >= 18);

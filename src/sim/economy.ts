@@ -11,7 +11,7 @@ import type { Building, Person } from './types.ts';
 import { remember } from './psyche.ts';
 import { spread } from './polity.ts';
 import { under } from './law.ts';
-import { WORKS } from './works.ts';
+import { WORKS, price as costOf } from './works.ts';
 
 export const RENT = 3; // a tenant's daily rent to a private landlord
 export const TOWN_RENT = 2; // rent on a house the town owns
@@ -110,11 +110,22 @@ function evict(sim: Simulation, h: Building, lord: Person) {
   sim.note('eviction', { o: ids[0], x: lord.id, b: h.id });
 }
 
+/**
+ * What a house changes hands for: what it would cost to put up another like it, less what mending this one would cost. While
+ * houses came out of nowhere one price did for all; now nobody gives twice the price of a new hut for an old one.
+ */
+export function worth(sim: Simulation, h: Building): number {
+  if (!WORKS.build || !WORKS.wear) return HOUSE_PRICE * sim.wageLevel;
+  const wear = h.wear ?? 0;
+  return costOf(sim, h.made ?? 1) * (1 - wear * (0.3 + 0.5 * wear)); // the bill for repairs, as in works.ts
+}
+
 /** Called now and then for each adult: buy the roof over your head once you can afford it. */
 export function maybeBuyHome(sim: Simulation, p: Person) {
   const h = sim.home(p);
-  const price = HOUSE_PRICE * sim.wageLevel;
-  if (!h || h.landlord === p.id || p.money < price * 1.5) return;
+  if (!h || h.landlord === p.id) return;
+  const price = worth(sim, h);
+  if (p.money < price * 1.5) return;
   const lord = h.landlord >= 0 ? sim.people[h.landlord] : null;
   if (lord && lord.homeId === h.id) return; // lives with the owner: family home
   if (under(sim, p, 'noown')) return;
@@ -127,13 +138,20 @@ export function maybeBuyHome(sim: Simulation, p: Person) {
   remember(sim, p, 'bought_home', -1, 0.9, 5);
 }
 
-/** A homeless adult with a little money takes any empty house going, and brings their children. */
+/** A homeless adult with a little money takes any empty house going, and brings their children, and whoever they are married to. */
 export function rehouse(sim: Simulation, p: Person) {
-  const v = sim.vacantHouse();
+  const o = WORKS.need && p.married && p.partnerId >= 0 ? sim.people[p.partnerId] : null;
+  const mate = o && o.alive && !o.away ? o : null;
+  // husband and wife do not take a house each: if one of them has a roof the other goes there
+  const v = mate && mate.homeId >= 0 ? sim.home(mate) : Math.max(p.money, mate ? mate.money : 0) > 20 ? sim.vacantHouse() : null;
   if (!v) return;
-  for (const id of p.children) {
+  for (const id of mate ? [...p.children, ...mate.children] : p.children) {
     const k = sim.people[id];
     if (k.alive && k.homeId < 0 && sim.age(k) < 18) sim.setHome(k, v);
+  }
+  if (mate && mate.homeId < 0) {
+    sim.setHome(mate, v);
+    sim.milestone(mate, 'moved', { b: v.id });
   }
   sim.setHome(p, v);
   sim.milestone(p, 'moved', { b: v.id });

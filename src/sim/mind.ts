@@ -7,7 +7,7 @@ import { SALES_TAX } from './sim.ts';
 import { maybeInteract } from './social.ts';
 import { holds, remember } from './psyche.ts';
 import { borrow } from './economy.ts';
-import { labour, siteOf } from './works.ts';
+import { WORKS, labour, siteOf } from './works.ts';
 import { craft, grip, makeshift, skilled, takeUp } from './tools.ts';
 import { spread } from './polity.ts';
 import { FORCE, SHARE } from './culture.ts';
@@ -260,6 +260,27 @@ function onArrive(sim: Simulation, p: Person, b: Building) {
   }
 }
 
+/** Whose bag they eat from. A family without a roof shares what it carries: a child eats from its parents' bags, man and wife from each other's. */
+function bagOf(sim: Simulation, p: Person): Person {
+  if (WORKS.need && p.homeId < 0 && p.pack < 1) for (const id of sim.age(p) < 16 ? p.parents : p.married ? [p.partnerId] : []) {
+    const q = sim.people[id];
+    if (q && q.alive && !q.away && q.homeId < 0 && q.pack >= 1) return q;
+  }
+  return p;
+}
+
+/** What there is to eat at home and for how many. Without a roof that is the bags of man and wife, for them and their children. */
+function larder(sim: Simulation, p: Person, home: Building | null): { food: number; size: number } {
+  if (home) return { food: home.food, size: home.residents.length };
+  let food = p.pack, size = 1;
+  if (WORKS.need) {
+    const mate = p.married && p.partnerId >= 0 ? sim.people[p.partnerId] : null;
+    if (mate && mate.alive && !mate.away && mate.homeId < 0) { food += mate.pack; size++; }
+    for (const id of p.children) if (sim.people[id].alive && sim.people[id].homeId < 0 && sim.age(sim.people[id]) < 16) size++;
+  }
+  return { food, size };
+}
+
 function eatHere(sim: Simulation, p: Person, b: Building) {
   if (b.type === 'tavern') {
     const price = b.priceFood;
@@ -281,8 +302,9 @@ function eatHere(sim: Simulation, p: Person, b: Building) {
     sim.log(p, 'eat_home');
     return;
   }
-  if (p.pack >= 1) {
-    p.pack -= 1;
+  const bag = bagOf(sim, p);
+  if (bag.pack >= 1) {
+    bag.pack -= 1;
     p.hunger = Math.min(1, p.hunger + 0.55);
     sim.log(p, 'eat_pack');
     return;
@@ -293,8 +315,7 @@ function eatHere(sim: Simulation, p: Person, b: Building) {
 
 function shopAt(sim: Simulation, p: Person, b: Building) {
   const home = sim.home(p);
-  const size = home ? home.residents.length : 1;
-  const have = home ? home.food : p.pack;
+  const { food: have, size } = larder(sim, p, home);
   const price = b.priceFood;
   const q = Math.max(0, Math.min(Math.ceil(size * 5 - have), Math.floor(b.stockFood), Math.floor((p.money * 0.8) / price)));
   if (q > 0) {
@@ -622,7 +643,7 @@ export function decide(sim: Simulation, p: Person) {
   const marketOpen = !!market && hour >= 7 && hour < 19;
   const tavernOpen = !!tavern && hour >= 15;
   const kitchenOpen = !!tavern && hour >= 6; // meals are served all day, the evening crowd comes later
-  const pantry = home ? home.food : p.pack;
+  const pantry = home ? home.food : bagOf(sim, p).pack;
   // the nerve for it comes in the teens and leaves as judgement catches up with appetite (Steinberg 2008)
   const nerve = !sim.links.given ? 0 : age < 25 ? 0.3 * clamp((age - 11) / 5, 0, 1) * clamp((27 - age) / 8, 0, 1) : -clamp((age - 30) * 0.008, 0, 0.3);
   const dark = ((1 - p.t.agree) * 0.6 + (1 - p.t.consc) * 0.4 + (holds(p, 'unfair') ? 0.2 : 0) + p.h[4] * 0.2 + p.v[FORCE] * 0.08 + nerve) * sim.params.aggression * p.mods.aggression;
@@ -646,8 +667,9 @@ export function decide(sim: Simulation, p: Person) {
   }
   // People stock up when they have the price of a few loaves. An empty pantry is reason enough with the price of one, hungry or not:
   // it is parents who go short so that children eat (McIntyre et al. 2003), and the smallest cannot go to the shop themselves.
-  if (age >= 14 && marketOpen && home && market!.stockFood >= 2 && home.food < home.residents.length * 2 && (p.money >= market!.priceFood * 3 || (home.food < 1 && p.money * 0.8 >= market!.priceFood))) {
-    consider('shop', 0.75 + (home.food < 1 ? 0.35 : 0));
+  const { food, size } = larder(sim, p, home);
+  if (age >= 14 && marketOpen && (home || size > 1) && market!.stockFood >= 2 && food < size * 2 && (p.money >= market!.priceFood * 3 || (food < 1 && p.money * 0.8 >= market!.priceFood))) {
+    consider('shop', 0.75 + (food < 1 ? 0.35 : 0));
   } else if (age >= 16 && marketOpen && market!.stockGoods >= 1 && p.comfort < 0.4 && p.money > market!.priceGoods + 30) {
     consider('shop', 0.5);
   }
