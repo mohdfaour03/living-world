@@ -168,7 +168,8 @@ export function venture(R: Realm, i: number, o: Offer, purse = Infinity): Ventur
 }
 /**
  * The merchant takes the water when it leaves more than the road would, if there is a boat and somebody to sail it with. Owner and
- * merchant share the difference. When only the boat is missing the town remembers what it would have earned.
+ * merchant share the difference. When only the boat is missing, or the only one is in its last year, the town remembers what another
+ * would have earned.
  */
 export function embark(R: Realm, i: number, m: Person, v: Venture, road: number): { q: number; by: Passage } | null {
   const sim = R.towns[i], w = venture(R, i, v, m.money * 0.75), more = w.gain - Math.max(0, road);
@@ -176,11 +177,11 @@ export function embark(R: Realm, i: number, m: Person, v: Venture, road: number)
   const owner = cartAt(sim, 'boat'), hands = crew(sim, CREW - 1, m), Q = R.quays[i];
   const each = pay(R, i, v.way) / v.ease, fee = hire(sim, v.way) + more * SHARE;
   if (!hands) return null;
-  if (owner || R.day >= Q.till) Q.worth += fee;
-  if (!owner) {
-    if (R.day >= Q.till) Q.till = R.day + 2 * v.way.days; // the boat they do not have could not be in two places either
-    return null;
+  if ((!owner || owner.boats! < 1 / LASTS) && R.day >= Q.till) {
+    Q.worth += fee;
+    Q.till = R.day + 2 * v.way.days; // a boat they do not have cannot be in two places either
   }
+  if (!owner) return null;
   return { q: w.q, by: { way: v.way, owner, lead: m, crew: hands, pay: each, fee: Math.min(fee, m.money - w.q * v.here * 0.65 - hands.length * each) } };
 }
 
@@ -189,19 +190,12 @@ export function embark(R: Realm, i: number, m: Person, v: Venture, road: number)
 export function dailyBoats(R: Realm) {
   if (!afloat()) return;
   const rot = 1 / (LASTS * DAYS_PER_YEAR);
-  const own = new Array<number>(R.towns.length).fill(0);
-  for (const p of R.parties) if (p.boat) {
-    p.boat.life = Math.max(0, p.boat.life - rot);
-    if (p.boat.b >= 0) own[p.back ? p.to : p.from] += p.boat.life;
-  }
+  for (const p of R.parties) if (p.boat) p.boat.life = Math.max(0, p.boat.life - rot);
   for (const i of R.live()) {
     const sim = R.towns[i], Q = R.quays[i];
-    for (const b of sim.world.buildings) if (b.boats) {
-      b.boats = Math.max(0, b.boats - Math.ceil(b.boats) * rot);
-      if (!b.closed) own[i] += b.boats;
-    }
+    for (const b of sim.world.buildings) if (b.boats) b.boats = Math.max(0, b.boats - Math.ceil(b.boats) * rot);
     Q.worth *= 1 - 1 / DAYS_PER_YEAR; // what the last year or so has shown
-    if (Q.worth >= upkeep(sim) * MARGIN * (1 + own[i])) askCart(sim, 'boat');
+    if (Q.worth >= upkeep(sim) * MARGIN && askCart(sim, 'boat')) Q.worth = 0; // with a boat on its way none of that will be missed again
   }
   if (!BOATS.storms) return;
   const out = R.parties.filter((p) => p.sea && chart(R.region).deep[p.sea.path[Math.floor(Math.min(1, (R.tick - p.start) / (p.end - p.start)) * (p.sea.path.length - 1))]] === 1);

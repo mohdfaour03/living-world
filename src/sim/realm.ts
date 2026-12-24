@@ -108,7 +108,7 @@ export class Realm {
   /** Weather over the island: a few broad waves whose heights are drawn afresh each spring, so neighbours share a good or bad year. */
   sky = { waves: [] as { x: number; y: number; at: number }[], h: [] as number[] };
   helped: number[] = []; // day before which no more relief is sent to a town
-  quays: { worth: number; till: number }[] = []; // per town: what one more boat would have earned its owner in the last year, and until when the one they do not have is out
+  quays: { worth: number; till: number }[] = []; // per town: what one more boat would have earned its owner in the last year, and until when that boat would be out
   seq = 1;
   /** Recording for the realm-level pattern checks. Feeds nothing back. */
   obs = { moves: [] as { a: number; b: number; day: number; age: number }[], trade: [] as { a: number; b: number; v: number }[], popDays: [] as number[], ageDays: new Float64Array(8) };

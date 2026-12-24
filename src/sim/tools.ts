@@ -294,14 +294,15 @@ export const roadWear = (days: number) => (2 * days) / (ROAD * TOOLS.life);
 export const hire = (sim: Simulation, days: number) => roadWear(days) * cartPrice(sim) * MARGIN;
 
 /** A merchant had more to sell than one back can carry and found no cart, or lost by having no boat (boats.ts), and asks whoever could best afford to have one made. */
-export function askCart(sim: Simulation, is: Craft = 'cart') {
+export function askCart(sim: Simulation, is: Craft = 'cart'): boolean {
   const need = costOf[is](sim);
   let best: Building | null = null;
   for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) {
-    if (b.asked || b.making?.some((o) => o.is === is)) return; // one is on its way
+    if (b.asked || b.making?.some((o) => o.is === is)) return false; // one is on its way
     if (b.cash >= need + b.employees.length * b.wage * 3 && b.cash > (best?.cash ?? 0)) best = b;
   }
   if (best) best.asked = is === 'boat' ? 2 : 1;
+  return !!best;
 }
 function order(sim: Simulation, b: Building, is: Craft) {
   const each = costOf[is](sim), k = YARD[is];
