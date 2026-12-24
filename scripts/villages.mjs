@@ -78,7 +78,7 @@ if (mode === 'run') {
   // worlds, not towns or years, are the independent things, so every range comes from drawing whole worlds again
   let q = 7; const draw = () => ((q = (q * 48271) % 2147483647) / 2147483647);
   const spread = (n, f, show) => { const r = []; for (let k = 0; k < 1000; k++) { const v = f(Array.from({ length: n }, () => Math.floor(draw() * n))); if (Number.isFinite(v)) r.push(v); } r.sort((a, b) => a - b); return n > 1 && r.length ? `(${show(at(r, 0.025))} to ${show(at(r, 0.975))})` : ''; };
-  const range = (A, f, show = pc) => { const v = f(A); return Number.isFinite(v) ? `${show(v)} ${spread(A.length, (d) => f(d.map((i) => A[i])), show)}` : 'none'; };
+  const range = (A, f, show = pc) => { const v = f(A); return Number.isFinite(v) ? `${show(v)} ${spread(A.length, (d) => f(d.map((i) => A[i])), show)}`.trim() : 'none'; };
 
   const towns = (A) => A.flatMap((w) => w.towns), later = (A, k) => towns(A).flatMap((t) => (t[k] ?? []).slice(1)), per = (a, b) => (A) => sum(later(A, a)) / sum(later(A, b));
   const windows = (A, k) => towns(A).flatMap((t) => { const r = []; for (let y = 0; y + k < t.pop.length; y += k) if (t.pop[y] >= 20) r.push([t.pop[y], t.pop[y + k] / t.pop[y] - 1]); return r; });

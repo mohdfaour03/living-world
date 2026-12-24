@@ -11,7 +11,7 @@ on:
         description: years,towns,people per town
         default: '20,5,150'
       variants:
-        description: which what-ifs to run
+        description: which what-ifs to run (villages has base and old, houses has old, new, noshops, notools and more)
         default: 'base nodrought barns roads'
       worlds:
         description: name of the set of worlds
