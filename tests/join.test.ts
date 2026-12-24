@@ -50,7 +50,7 @@ function ledger(R: Realm, tools = true) {
   };
   /** Movers find three meals a head in the cupboard. See the last test here. */
   const admit = inside.admit.bind(R);
-  inside.admit = (q, from, to) => { const d = around(() => admit(q, from, to)); m += d[1]; seen.moved += d[1]; };
+  inside.admit = (q, from, to) => { const own = sum(q, (p) => p.pack), d = around(() => admit(q, from, to)); m += d[1] - own; seen.moved += d[1] - own; };
   const listen = () => {
     for (const T of R.towns) if (!heard.has(T)) {
       heard.add(T);
@@ -187,6 +187,9 @@ for (const state of ['in ruins', 'only pegged out'] as const) test(`a town whose
   T.treasury = 0; // nothing to build them with
   T.nextElection = T.day + 2;
   T.startOutbreak();
+  const [thief, sot] = here(T).filter((p) => T.age(p) > 25 && !p.owner);
+  thief.jailUntil = T.tick + 3 * DAY; // in a town without a lock-up
+  thief.act.until = T.tick;
   const B = ledger(R);
   for (let d = 0; d < 14; d++) { // past a week of councils, an election and a feast day
     T.treasury = Math.min(T.treasury, 100);
@@ -195,6 +198,9 @@ for (const state of ['in ruins', 'only pegged out'] as const) test(`a town whose
   }
   assert.ok(lost.every((b) => !standing(b)), 'one of them came back by itself');
   assert.ok(here(T).some((p) => p.jobId >= 0));
+  Object.assign(sot, { drink: 0.8, drinker: true, money: 200 }); // without an inn: where the coins go is one of the last tests
+  days(R, 2);
+  assert.deepEqual(impossible(T).slice(0, 5), []);
 });
 
 // ---------------------------------------------------------------- new ground
@@ -274,6 +280,15 @@ test('settlers work with what they brought from home', { todo: 'tools.ts, first(
   const now = gear(R); // the same midnight
   assert.ok(now[0] - was[0] < made + 1e-6, `${(now[0] - was[0] - made).toFixed(1)} sets of tools from nowhere`);
   assert.ok(now[1] - was[1] < made + 1e-6, `${(now[1] - was[1] - made).toFixed(1)} carts from nowhere`);
+});
+
+test('what a drinker spends in a town without an inn goes to somebody', { todo: 'sim.ts, bottle(): the coins leave the purse, and with no inn to take them they are gone, a coin or so a day for each drinker in a planted town' }, () => {
+  const R = make('hall', 1, 80), T = R.towns[0];
+  days(R, 1);
+  vacate(T, T.world.byType.tavern[0]);
+  const p = Object.assign(here(T)[0], { drink: 0.8, drinker: true, money: 200 }), was = coins(R);
+  (T as unknown as { bottle(p: Person): void }).bottle(p);
+  assert.ok(Math.abs(coins(R) - was) < 1e-6, `${(was - coins(R)).toFixed(2)} coins drunk, and nobody was paid`);
 });
 
 test('a town that had to stop halfway through its school builds one when it can pay again', { todo: 'works.ts, site(): after 24 days without money the half-built school is left to rot, and nothing ever begins another one, for a hall, a clinic or an inn no more than for a school' }, () => {
