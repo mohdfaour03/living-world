@@ -74,23 +74,24 @@ export const LAW = {
   hv: 3.25, // hardness as pressure: this times the cube of the Mohs number, kilos on a square thousandth of a metre [my fit to five minerals]
   rubs: 0.3, // friction of one dry thing on another [0.2 to 0.5; memory]
   blunt: 0.5, // the keenness of what has no edge [GUESS]
-  fine: 0.5, // the keenest edge a stuff holds is 1 + fine / (coarse + grain) [GUESS]
+  fine: 0.5, // the keenest edge a stuff holds is 1 + fine / (coarse + grain + flaw times holes) [GUESS]
   coarse: 0.12, // see fine [GUESS]
+  holes: 3, // thousandths of a metre: the holes in a thing that is all flaw, which count as grains [1 to 5; GUESS]
   dull: 2, // time lost to a worn edge, for each time the work is as hard as the edge [GUESS; wear goes with hardness, Archard]
   chip: 9.1e-4, // time lost to a chipped edge: this times keenness to the fourth, times the hardness of the work as pressure, over toughness [pinned: a blade of tough fine rock chops best at 60 degrees; memory of ground blades, 50 to 80]
   life: 100, // hours of work in a thing, over the two shares above [GUESS]
-  kerf: 26.7, // how many times the bare work of the new face a cut takes [pinned: 1.1 tonnes of firing cut in a day, Warde]
+  kerf: 26.7, // how many times the bare work of the new face a cut takes [pinned: 1.1 tonnes of fuel cut, split and tied in a day, Warde]
   billet: 1, // metres between two cuts in that reckoning [GUESS]
-  lumps: 0.275, // the share of broken ground that has to be sheared [pinned: 50 days to dig a hectare, French study]
+  lumps: 0.357, // the share of broken ground that has to be sheared [pinned: 50 days to dig a hectare, French study]
   deep: 0.15, // metres deep a digger breaks the ground in that reckoning [0.1 to 0.25; GUESS]
   blade: 0.1, // metres of breadth at which a digging thing does half of what a broad one does [GUESS]
-  crush: 3820, // joules to rub a kilo to meal, for each unit of its hardness as pressure [pinned: 3 kilos an hour by hand, Hora and others]
+  crush: 3810, // joules to rub a kilo to meal, for each unit of its hardness as pressure [pinned: 3 kilos an hour by hand, Hora and others]
   over: 2, // how much harder on the scale of Mohs a rubbing thing has to be [GUESS]
   grit: 0.3, // the grain at which a rubbing face does half of what a rough one does [GUESS]
   press: 5, // kilos at which a rubbing thing does half of what a heavy one does [GUESS]
   fro: 0.4, // what to and fro does beside turning [0.2 to 0.6; GUESS]
   rolls: 0.8, // the roundness from which a thing turns on its pin [GUESS]
-  back: 0.51, // what carrying a kilo on the body costs, as friction [pinned: 18 kilos over 30 km in a day, Rodrigue]
+  back: 0.509, // what carrying a kilo on the body costs, as friction [pinned: 18 kilos over 30 km in a day, Rodrigue]
   drag: 0.4, // friction of a thing dragged over ground [0.3 to 0.6; memory]
   roll: 0.06, // what rolling asks at one metre across, as friction; it goes with one over the root of the width [0.04 to 0.15; memory]
   bump: 0.2, // friction added for each part of roundness that is missing [GUESS]
@@ -113,7 +114,7 @@ export const LAW = {
   airKg: 1.2, // kilos of air in a cubic metre
   pot: 0.14, // the share of an open fire's heat that goes into what stands on it [pinned: 0.09 to 0.29 in boiling tests, Jetter and others 0.14]
   oven: 0.4, // the share more behind a very thick wall [the best stove of those tests gave 0.53]
-  c: 1, // kJ to warm a kilo of dry stuff by a degree [0.8 to 1.3 for rock and baked earth; memory]
+  c: 1, // kJ to warm a kilo of dry stuff by a degree [0.8 to 1.3 for rock and for what is baked; memory]
   wet: 4.19, // the same for a liquid
   boils: 100, // degrees
   kindle: 300, // degrees at which dry stems catch [250 to 300; memory]
@@ -121,7 +122,7 @@ export const LAW = {
   red: 750, // degrees of red heat [730 to 780; memory]
   reducing: 0.5, // the share of carbon in the fuel from which a fire takes and gives carbon [GUESS]
   simmer: 1, // hours of boiling that free what boiling frees [0.5 to 2; GUESS]
-  vitrify: 600, // degrees above sintering at which baked earth is as hard and tight as it gets [GUESS, as on the old page]
+  vitrify: 600, // degrees above sintering at which what is baked is as hard and tight as it gets [GUESS, as on the old page]
   baked: 3, // hardness just baked [GUESS, as on the old page]
   glassy: 6, // hardness baked hottest [GUESS, as on the old page]
   bakedTough: 0.02, // toughness just baked; it gains half as much again when baked hottest [0.01 to 0.03; memory]
@@ -274,7 +275,7 @@ const limp = (x: Stuff) => x.stiff > 0 && x.thick > 0 && Math.sqrt(sound(x) / (1
 const loose = (x: Stuff) => x.long <= LAW.loose;
 const strand = (x: Stuff) => limp(x) && x.wide <= LAW.cord && x.long >= LAW.handle;
 const sheet = (x: Stuff) => limp(x) && x.wide >= LAW.span;
-const keenest = (x: Stuff) => 1 + LAW.fine / (LAW.coarse + x.grain); // no edge is finer than the grains it is made of
+const keenest = (x: Stuff) => 1 + LAW.fine / (LAW.coarse + x.grain + x.flaw * LAW.holes); // no edge is finer than the grains it is made of, or the holes in it
 const match = (q: number) => (4 * q) / (1 + q) ** 2; // 1 where a load suits what drives it, less on either side
 const hand = (x: Stuff & { kg: number }) => match((x.kg * (LAW.arm + x.long) ** 2) / LAW.heft); // how well a body puts its power into a thing it swings
 const bite = (x: Stuff) => { const k = LAW.rubs * (x.edge > 0 ? x.keen : LAW.blunt); return k / (1 + k); }; // a blunt wedge goes less deep at each blow
