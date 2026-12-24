@@ -18,6 +18,12 @@ import { remember } from './psyche.ts';
  */
 export const WORKS = { build: true, wear: true, need: true, lanes: true, land: true, shops: true, life: 1, days: 1 };
 
+/** What-ifs for finding out why goods got dearer. Not part of any rule. */
+export const TRY = { two: false, bench: false, sound: false, lure: false, idle: false, hold: false };
+export const FLOW = new WeakMap<Simulation, Record<string, number>>();
+export const tally = (sim: Simulation, k: string, n: number) => { let f = FLOW.get(sim); if (!f) FLOW.set(sim, (f = {})); f[k] = (f[k] ?? 0) + n; };
+/** What a day of ordinary work is charged at: a master's margin on the wage, or in the what-if what those hands would have brought in at the bench. */
+export const dayPrice = (sim: Simulation) => { const w = wage(sim) * MARGIN; return TRY.bench ? Math.max(w, 0.045 * 48 * sim.craft * 0.65 * goodsPrice(sim)) : w; };
 const YEAR = 48;
 const JOINTS = 10, KILN = 11; // what framing a house and burning brick call for, in arts.ts
 /**
@@ -125,6 +131,7 @@ function pay(sim: Simulation, b: Building, sum: number): number {
   } else if (mine(b)) {
     got = Math.min(sum, Math.max(0, b.cash));
     b.cash -= got;
+    if (b.type === 'workshop') tally(sim, 'ownWalls', got);
     const rest = rising(b) ? 0 : Math.min(sum - got, p.money);
     p.money -= rest;
     got += rest;
@@ -136,7 +143,7 @@ function pay(sim: Simulation, b: Building, sum: number): number {
 }
 const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s = 0; for (const w of W) s += w.wage; return W.length ? s / W.length : 9 * sim.wageLevel; };
 const goodsPrice = (sim: Simulation) => sim.world.byType.market[0]?.priceGoods ?? 14;
-export const price = (sim: Simulation, to: number, part = 1) => part * (KINDS[to].days * WORKS.days * wage(sim) * MARGIN + KINDS[to].goods * goodsPrice(sim));
+export const price = (sim: Simulation, to: number, part = 1) => part * (KINDS[to].days * WORKS.days * dayPrice(sim) + KINDS[to].goods * goodsPrice(sim));
 
 /** Timber, nails and tiles: from the shelves of the workshop on the job, then the others', then what is on sale in the market. */
 function supply(sim: Simulation, b: Building, want: number, first: Building | null) {
@@ -147,6 +154,7 @@ function supply(sim: Simulation, b: Building, want: number, first: Building | nu
     s.stockGoods -= q;
     const paid = pay(sim, b, q * each); // on its own line: a workshop mending itself pays out of the till it pays into
     s.cash += paid;
+    if (s !== b) tally(sim, 'toSites', paid); tally(sim, 'siteGoods', q);
     w.come += q;
     want -= q;
   }
@@ -155,6 +163,7 @@ function supply(sim: Simulation, b: Building, want: number, first: Building | nu
     if (!(q > 1e-9)) continue;
     m.stockGoods -= q;
     const paid = pay(sim, b, q * each); // shared out as any sale over that counter is
+    tally(sim, 'siteGoods', q);
     m.cash += paid * 0.25;
     sim.craftFund += paid * 0.65;
     sim.treasury += paid * 0.1;
@@ -248,16 +257,19 @@ export function toil(b: Building, out: number, shift: number) {
   w.left -= d;
   w.done += d;
 }
+export const simOf: { now: Simulation | null; wait: boolean } = { now: null, wait: false };
 /** Whether an hour's work at `b` went into the building itself, and not into what is made there. */
 export function labour(p: Person, b: Building, out: number): boolean {
   const w = b.work;
+  simOf.wait = false;
   if (w?.go && w.crew.includes(p.id)) {
     const d = Math.min(w.left, out / 48);
     w.left -= d;
+    tally(simOf.now!, p.jobId === b.id ? 'ownDays' : 'siteDays', 1 / 48);
     if (p.jobId !== b.id) w.done += d; // those who work here have their wages already
     return true;
   }
-  // builders whose job is finished wait for the evening; and nothing is made in a house, or in half a barn
+  if (p.jobId !== b.id) { tally(simOf.now!, 'waiting', 1 / 48); simOf.wait = TRY.idle; }
   return b.type === 'house' || rising(b) || (WORKS.shops && p.jobId !== b.id);
 }
 
@@ -283,7 +295,8 @@ function moveIn(sim: Simulation, g: Person[], h: Building) {
 function reckon(sim: Simulation, b: Building) {
   const w = b.work!;
   if (w.done > 0 && w.by >= 0) {
-    const paid = pay(sim, b, w.done * wage(sim) * MARGIN);
+    const paid = pay(sim, b, w.done * dayPrice(sim));
+    tally(sim, 'crew', paid); tally(sim, 'crewDays', w.done);
     sim.world.buildings[w.by].cash += paid;
   }
   w.done = 0;
@@ -432,7 +445,7 @@ function site(sim: Simulation, b: Building) {
     if (can && want > 0) supply(sim, b, want, shop);
     if (can) makeDo();
     if (shop) for (const id of shop.employees) if (w.crew.length < Math.min(CREW, shop.employees.length - 1) && fit(sim, sim.people[id])) w.crew.push(id);
-    if (purse(sim, b) < w.crew.length * wage(sim) * MARGIN) w.crew.length = 0;
+    if (purse(sim, b) < w.crew.length * dayPrice(sim)) w.crew.length = 0;
     if (can) w.crew.push(...ours.slice(0, w.is === 'new' ? ours.length : Math.min(CREW, Math.max(1, ours.length - 1))));
     w.go = w.crew.length > 0 && stuff();
     if (!can && w.wait === 12 && w.to > best(sim)) { // nobody left who knows how: it will have to be something plainer
@@ -507,7 +520,7 @@ function upkeep(sim: Simulation, h: Building, day: number) {
   if (h.work) return;
   // Somebody with money to spare who lives in a house of their own wants a better one, however sound the old one is. Whoever
   // only lets it out gets the same rent for either, and waits until it has to be seen to anyway.
-  if (WORKS.need && h.landlord >= 0 && h.residents.includes(h.landlord) && !((day + h.id) % 6)) {
+  if (WORKS.need && !TRY.sound && h.landlord >= 0 && h.residents.includes(h.landlord) && !((day + h.id) % 6)) {
     for (let k = best(sim), money = purse(sim, h); k > made; k--) if (money > price(sim, k) * 2) return void start(h, 'again', k);
   }
   if (h.wear! < 0.3) return;

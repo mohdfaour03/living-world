@@ -26,7 +26,7 @@ import {
 import { enterBuilding, leaveBuilding, updatePerson } from './mind.ts';
 import { holds, remember, setGoal, yearEnd } from './psyche.ts';
 import { firstArts, pickUp, practise, tillage } from './arts.ts';
-import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
+import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs, tally, TRY } from './works.ts';
 import { dailyTools } from './tools.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
@@ -735,6 +735,7 @@ export class Simulation {
       if (total <= 0) return fund;
       for (const m of makers) {
         m.cash += (fund * m.consigned) / total;
+        if (m.type === 'workshop') tally(this, 'market', (fund * m.consigned) / total);
         m.consigned = 0;
       }
       for (const d of traders) {
@@ -815,9 +816,10 @@ export class Simulation {
       for (let i = 0; i < markets.length; i++) markets[i].stockGoods += gneeds[i] * fill;
     }
     for (const w of W.workshop) {
-      const keepG = w.slots * (this.realm ? 2 : 3);
+      const keepG = TRY.hold ? Infinity : w.slots * (this.realm ? 2 : 3);
       if (w.stockGoods > keepG) {
         w.cash += (w.stockGoods - keepG) * exportGoods;
+        tally(this, 'export', (w.stockGoods - keepG) * exportGoods); tally(this, 'dumped', w.stockGoods - keepG);
         w.stockGoods = keepG;
       }
     }
@@ -837,7 +839,8 @@ export class Simulation {
     // most who strike out on their own are pushed by a slack town; a few go because they want to
     const pushed = seekers / Math.max(1, working) >= 0.14 && this.businesses.every((b) => b.employees.length >= b.slots);
     // and dear bread is an invitation to anyone who thinks they can grow it
-    const lure = Math.max(0, Math.log((this.world.byType.market[0]?.priceFood ?? 1.5) / this.usualBread));
+    let lure = Math.max(0, Math.log((this.world.byType.market[0]?.priceFood ?? 1.5) / this.usualBread));
+    if (TRY.lure) lure = Math.max(lure, Math.log((this.world.byType.market[0]?.priceGoods ?? 14) / 12.6)); // dear goods as well as dear bread
     if (!pushed && !r.chance(0.012 + 0.08 * lure)) return;
     let founder: Person | null = null;
     for (let i = 0; i < 30; i++) {
@@ -910,6 +913,7 @@ export class Simulation {
       this.treasury += tax;
       if (pub) this.treasury -= gross;
       else b.cash -= gross;
+      if (b.type === 'workshop') tally(this, 'wages', gross);
       if (e.debt > 0) repay(this, e, (gross - tax) * 0.25);
       if (ratio < 0.6) {
         e.moodMod -= 0.03;
@@ -1001,6 +1005,7 @@ export class Simulation {
       if (owner && owner.alive && b.cash > reserve && b.work?.is !== 'new') {
         const d = (b.cash - reserve) * 0.2;
         b.cash -= d;
+        if (b.type === 'workshop') tally(this, 'drawn', d);
         owner.money += d;
         owner.earned += d;
         owner.incomeYear += d;
@@ -1023,13 +1028,13 @@ export class Simulation {
         continue;
       }
       // the last farm and the last workshop are never given up: too much else takes one of each for granted
-      if ((b.type !== 'farm' && b.type !== 'workshop') || this.world.byType[b.type].length <= (WORKS.need ? 1 : 2)) continue;
+      if ((b.type !== 'farm' && b.type !== 'workshop') || this.world.byType[b.type].length <= (WORKS.need && !TRY.two ? 1 : 2)) continue;
       // a place with an empty till that pays less than others in its trade is living on borrowed time
       const trade = this.world.byType[b.type];
       const usual = trade.reduce((s, x) => s + x.wage, 0) / trade.length;
       const sound = Math.min(1, b.cash / (b.slots * b.wage * 7)) * (b.wage / usual);
       b.strain = sound < 0.6 ? (b.strain ?? 0) + (0.6 - sound) * 2 : Math.max(0, (b.strain ?? 0) - 0.4);
-      if (!b.employees.length ? r.chance(0.08) : b.strain > 8 && r.chance(0.06)) this.closeDown(b);
+      if (!b.employees.length ? r.chance(0.08) : b.strain > 8 && r.chance(0.06)) { tally(this, (b.employees.length ? 'broke ' : 'left ') + b.type, 1); this.closeDown(b); }
     }
     let workingAge = 0;
     for (const p of this.living) {
@@ -1261,6 +1266,7 @@ export class Simulation {
     const strain = (0.9 * Math.max(0, 0.6 - p.hunger) + 1.3 * Math.max(0, 0.3 * p.ache - p.moodMod) + 0.5 * Math.max(0, 0.5 - p.social) + 0.3 * (1 - p.comfort) +
       (p.homeId < 0 ? 0.3 : 0) + (p.debt > 40 ? 0.15 : 0) + (p.drink > 0.5 ? 0.35 * p.drink : 0)) * (1.5 - 0.09 * (this.links.given ? Math.min(10, p.close) : 4));
     p.wear = clamp01(p.wear + (strain - p.wear) / (strain > p.wear ? 25 : 70));
+    if (age >= 16) { tally(this, 'S n', 1); tally(this, 'S hunger', 0.9 * Math.max(0, 0.6 - p.hunger)); tally(this, 'S mood', 1.3 * Math.max(0, 0.3 * p.ache - p.moodMod)); tally(this, 'S lonely', 0.5 * Math.max(0, 0.5 - p.social)); tally(this, 'S comfort', 0.3 * (1 - p.comfort)); tally(this, 'S roof', p.homeId < 0 ? 0.3 : 0); tally(this, 'S debt', p.debt > 40 ? 0.15 : 0); tally(this, 'S drink', p.drink > 0.5 ? 0.35 * p.drink : 0); tally(this, 'S all', strain); }
     // the first year is the most dangerous until old age, the next few less so
     const small = (age < 1 ? 0.045 : age < 5 ? 0.009 : 0) * (age < 2 ? unprotected(this, p, ageDays) : 1);
     const hazard = ((small + 0.0001 * Math.exp(0.085 * age)) / DAYS_PER_YEAR) * (this.params.mortality / p.mods.longevity) * (1 + (1 - p.health) * 3) * Math.exp(2 * (p.wear - WEAR_PAR) + 0.6 * Math.min(1, p.early)) * this.chill(p, age);

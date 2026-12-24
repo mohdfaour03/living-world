@@ -8,6 +8,7 @@ import type { Simulation } from './sim.ts';
 import type { Building, Person } from './types.ts';
 import { bits, knowHow } from './arts.ts';
 import { hash2 } from './rng.ts';
+import { dayPrice, tally } from './works.ts';
 import { SALES_TAX } from './sim.ts';
 
 /** Switches, as in works.ts. With both off the world is the one it was before this file. `life` stretches how long things last. */
@@ -58,7 +59,7 @@ export interface Order {
 }
 
 const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s = 0; for (const w of W) s += w.wage; return W.length ? s / W.length : 9 * sim.wageLevel; };
-const price = (sim: Simulation, k: typeof SET) => k.days * wage(sim) * MARGIN + k.goods * (sim.world.byType.market[0]?.priceGoods ?? 14);
+const price = (sim: Simulation, k: typeof SET) => k.days * dayPrice(sim) + k.goods * (sim.world.byType.market[0]?.priceGoods ?? 14);
 export const setPrice = (sim: Simulation) => price(sim, SET);
 export const cartPrice = (sim: Simulation) => price(sim, CART);
 const KIND = { tools: SET, cart: CART };
@@ -149,11 +150,13 @@ function bring(old: Simulation, places: Building[], tools: boolean, carts: boole
 function supply(sim: Simulation, s: Building, o: Order) {
   const own = Math.min(o.goods, s.stockGoods);
   s.stockGoods -= own;
+  tally(sim, 'toolGoods', own);
   o.goods -= own;
   for (const m of sim.world.byType.market) {
     const q = Math.min(o.goods, m.stockGoods, s.cash / m.priceGoods);
     if (q <= 0) continue;
     const sum = q * m.priceGoods;
+    tally(sim, 'stuff', sum); tally(sim, 'toolGoods', q);
     s.cash -= sum; // shared out as whatever is sold over the counter, see shopAt in mind.ts
     m.cash += sum * 0.25;
     sim.craftFund += sum * 0.65;
@@ -172,6 +175,7 @@ function handOver(sim: Simulation, s: Building, o: Order) {
   if (to !== s && !to.closed && to.cash >= sum) {
     to.cash -= sum;
     s.cash += sum;
+    tally(sim, 'toolsSold', sum); tally(sim, 'toolDays', o.is === 'cart' ? CART.days : SET.days);
     at = to;
   }
   if (o.is === 'cart') {

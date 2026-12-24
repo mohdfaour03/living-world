@@ -6,7 +6,7 @@ on:
       script:
         description: famine, crime, knowhow, villages, houses or cradle
         type: choice
-        options: [famine, crime, knowhow, villages, houses, cradle]
+        options: [famine, crime, knowhow, villages, houses, cradle, trades]
       size:
         description: years,towns,people per town
         default: '20,5,150'
