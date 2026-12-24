@@ -232,18 +232,18 @@ export class Region {
     const idx = (k: number) => S[k].y * this.w + S[k].x;
     this.road.fill(0);
     const cost = (_i: number, j: number) => COST[this.tiles[j]] * (this.road[j] ? TRACK : this.bump(j));
-    const gap = (a: number, b: number) => Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y);
-    const pairs: [number, number][] = [];
-    for (const a of live) for (const b of live) if (a < b) {
-      // two towns are neighbours if no third lies between them
-      if (!live.some((c) => c !== a && c !== b && Math.max(gap(a, c), gap(b, c)) < gap(a, b))) pairs.push([a, b]);
-    }
-    pairs.sort((p, q) => gap(...p) - gap(...q));
-    for (const [a, b] of pairs) {
+    for (const [a, b] of this.neighbours(live)) {
       const f = this.flood(cost, (i) => i === idx(a));
       for (const i of this.trace(f.prev, idx(a), idx(b))) this.road[i] = 1;
     }
     this.chart(live, cost);
+  }
+  /** Two towns are neighbours if no third lies between them. The nearest first. */
+  neighbours(live: number[]): [number, number][] {
+    const S = this.sites, pairs: [number, number][] = [];
+    const gap = (a: number, b: number) => Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y);
+    for (const a of live) for (const b of live) if (a < b && !live.some((c) => c !== a && c !== b && Math.max(gap(a, c), gap(b, c)) < gap(a, b))) pairs.push([a, b]);
+    return pairs.sort((p, q) => gap(...p) - gap(...q));
   }
   /** Uneven ground makes roads bend the way real ones do, instead of running along the grid. */
   bump(j: number) {
@@ -276,6 +276,31 @@ export class Region {
     const n = Math.max(1, Math.ceil(Math.hypot(S[b].x - S[a].x, S[b].y - S[a].y)));
     const path = Array.from({ length: n + 1 }, (_, k) => Math.round(S[a].y + ((S[b].y - S[a].y) * k) / n) * this.w + Math.round(S[a].x + ((S[b].x - S[a].x) * k) / n));
     return { path, cost: n * 1.6, days: Math.max(0.2, (n * 1.6) / TRAVEL_PER_DAY) };
+  }
+  /** Days from a site to a tile, along the road it lies on; never, if none leads there. */
+  reach(site: number, i: number): number {
+    let d = Infinity;
+    for (let b = 0; b < this.sites.length; b++) {
+      const r = b === site ? undefined : this.routes.get(site * 100 + b), k = r ? r.path.indexOf(i) : -1;
+      if (k > 0) d = Math.min(d, (r!.days * k) / (r!.path.length - 1));
+    }
+    return d;
+  }
+  /** What ways.ts has to have back. The routes too: they are those of the last survey, and the ground has been trodden since. */
+  saveWays() {
+    if (!WAYS.worn || !this.worn) return undefined;
+    const few = (a: ArrayLike<number>) => { const out: number[] = []; for (let i = 0; i < a.length; i++) if (a[i]) out.push(i, a[i]); return out; };
+    const { fords, bridges, paved, gangs, season, routes } = this;
+    return { worn: few(this.worn), use: few(this.use!), road: few(this.road), fords, bridges, paved, gangs, season, routes: [...routes] };
+  }
+  /** False when there was nothing to load: then ways are worn in between the towns there are, as when a world begins. */
+  loadWays(d: any): boolean {
+    this.worn = undefined;
+    if (!WAYS.worn || !d) return false;
+    const many = <T extends Float32Array | Uint8Array>(a: number[], to: T): T => { to.fill(0); for (let k = 0; k < a.length; k += 2) to[a[k]] = a[k + 1]; return to; };
+    const n = this.tiles.length;
+    Object.assign(this, d, { worn: many(d.worn, new Float32Array(n)), use: many(d.use, new Float32Array(n)), road: many(d.road, this.road), paved: d.paved, routes: new Map(d.routes) });
+    return true;
   }
   /** Where a party is, in tiles, a fraction of the way along a route. */
   along(r: Route, f: number): [number, number] {
