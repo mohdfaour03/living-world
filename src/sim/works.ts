@@ -41,6 +41,7 @@ const kind = (b: Building) => KINDS[b.made ?? 1];
 const bulk = (b: Building) => (b.type === 'house' ? 1 : (b.w * b.h) / 6);
 const MARGIN = 1.25; // what a master asks above the wages, for tools, carting and risk (a guess)
 const CREW = 3;
+const PEGGED = 2.6; // days to do without one good's worth of nails and hinges. At a bench one takes 1.3 days (counted, 9 towns in 4 years); out here twice that (a guess)
 /** Repairs came in two sizes: a few shillings on a £3 house for a worn roof, and two thirds of its price or more for one left to itself (Dyer 1986). */
 const bill = (wear: number) => wear * (0.3 + 0.5 * wear);
 const DUE = 0.3; // how worn a building is when whoever keeps it sees to it (a guess)
@@ -394,12 +395,12 @@ function site(sim: Simulation, b: Building) {
   // enough for a third of the job ahead of the work
   const want = Math.min(w.goods, w.goods * (far + 0.34)) - w.come;
   const stuff = () => w.come >= Math.min(w.goods, w.goods * (far + 0.1)) - 1e-6;
-  // Posts and thatch can go up without a nail, pegged and lashed. A hand at a workbench makes about two goods in a day; out
-  // here one a day (a guess). So a hut never waits for a shop, and the first workshop does not have to wait for a workshop.
+  // Posts and thatch can go up without a nail, pegged and lashed, which takes longer. So a hut never waits for a shop, and the
+  // first workshop does not have to wait for a workshop.
   const makeDo = () => {
     if (!WORKS.need || w.to > 0 || stuff()) return;
-    w.left += w.goods - w.come;
-    w.all += w.goods - w.come;
+    w.left += (w.goods - w.come) * PEGGED;
+    w.all += (w.goods - w.come) * PEGGED;
     w.goods = w.come;
   };
   w.crew.length = 0;
