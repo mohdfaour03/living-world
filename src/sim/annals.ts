@@ -13,7 +13,7 @@ export const EVENT_KIND: Record<string, 'war' | 'ties' | 'land' | 'belief' | 'ro
   quarrel: 'ties', settled: 'ties', revenge: 'ties', alliance: 'ties', alliance_ends: 'ties', aid: 'ties',
   begins: 'land', lean: 'land', bumper: 'land', worn_soil: 'land', settlers: 'land', founded: 'land', ruined: 'land', drought: 'land', flight: 'land', hand: 'land',
   invented: 'craft', forgotten: 'craft', brought: 'craft',
-  creed: 'belief', schism: 'belief', robbed: 'road', seized: 'road', regime: 'rule', law: 'rule', exile: 'rule',
+  creed: 'belief', schism: 'belief', robbed: 'road', seized: 'road', wreck: 'road', regime: 'rule', law: 'rule', exile: 'rule',
 };
 export function realmText(R: Realm, e: RealmEvent): string {
   const a = townLink(R, e.a);
@@ -52,6 +52,7 @@ export function realmText(R: Realm, e: RealmEvent): string {
     case 'exile': return `${whoLink(R, e)}${e.n && e.n > 1 ? ' and family were' : ' was'} driven out of ${a} by law and went to ${b}.`;
     case 'robbed': return `Bandits took ${e.n} ${s} from ${whoLink(R, e)} on the road from ${a} to ${b}.`;
     case 'seized': return `${b} seized a cargo of ${e.n} ${s} belonging to ${whoLink(R, e)} of ${a}.`;
+    case 'wreck': return `A boat from ${a}${b && ` to ${b}`} went down${s && ` with its load of ${s}`}. ${e.n === 1 ? 'The one person' : `All ${e.n}`} aboard drowned.`;
     case 'hand': return `An unseen hand ${s}.`;
     default: return esc(e.c);
   }

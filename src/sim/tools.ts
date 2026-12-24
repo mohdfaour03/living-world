@@ -45,13 +45,19 @@ const PARTS = 1.5; // days it takes to make one good's worth of parts by hand: w
  * 4s around 1350, a tenth of a year's pay (Dyer), and later ones were dearer, so this is a GUESS within a wide range.
  */
 const CART = { days: 4, goods: 2 };
+/**
+ * A boat for three cartloads: 13 days of work and 7 goods for oak, rivets, rope and sail. No price of a small boat before 1700 was found.
+ * A 60-ton river trow of the 1790s cost about 3 days of a craftsman a ton, the copies of a Viking coaster 50. Seven a ton is a GUESS between
+ * them, near the low end because the copies were built by volunteers with split planks.
+ */
+const HULL = { days: 13, goods: 7 };
 /** Days on the road that use one up. Upkeep of two carts or more was 125d a year at Cuxham, an eighth of a labourer's year for each: about two years of steady use. */
 const ROAD = 96;
 /** What one person carries, against the 420 food or 26 goods that go on a cart: 18 kilos over 30 km in a day (Rodrigue). That a meal weighs 0.45 kilos is a GUESS. */
 export const BACK = { food: 40, goods: 2.5 };
 
 export interface Order {
-  is: 'tools' | 'cart';
+  is: 'tools' | 'cart' | 'boat';
   for: number; // the farm or workshop it is meant for, by id
   left: number; // days of work still to do
   goods: number; // iron, boards and nails still to come; nobody can start without them
@@ -61,7 +67,12 @@ const wage = (sim: Simulation) => { const W = sim.world.byType.workshop; let s =
 const price = (sim: Simulation, k: typeof SET) => k.days * wage(sim) * MARGIN + k.goods * (sim.world.byType.market[0]?.priceGoods ?? 14);
 export const setPrice = (sim: Simulation) => price(sim, SET);
 export const cartPrice = (sim: Simulation) => price(sim, CART);
-const KIND = { tools: SET, cart: CART };
+export const boatPrice = (sim: Simulation) => price(sim, HULL);
+const KIND = { tools: SET, cart: CART, boat: HULL };
+/** Where a workplace keeps the carts and the boats it owns, and what they cost. */
+const YARD = { cart: 'carts', boat: 'boats' } as const;
+type Craft = keyof typeof YARD;
+const costOf = { cart: cartPrice, boat: boatPrice };
 
 // ------------------------------------------------------------------ at work
 /** How far the tools at this workplace go round, 0 to 1. Called for each tick somebody works, and wears them by as much. */
@@ -186,16 +197,16 @@ function supply(sim: Simulation, s: Building, o: Order) {
 /** A finished piece goes to whoever wanted it, against payment. If they cannot pay after all it stays with the maker, to use or to sell. */
 function handOver(sim: Simulation, s: Building, o: Order) {
   const to = sim.world.buildings[o.for];
-  const sum = o.is === 'cart' ? cartPrice(sim) : setPrice(sim);
+  const sum = o.is === 'tools' ? setPrice(sim) : costOf[o.is](sim);
   let at = s;
   if (to !== s && !to.closed && to.cash >= sum) {
     to.cash -= sum;
     s.cash += sum;
     at = to;
   }
-  if (o.is === 'cart') {
-    at.carts = (at.carts ?? 0) + 1;
-    sim.note('cart', { b: at.id });
+  if (o.is !== 'tools') {
+    at[YARD[o.is]] = (at[YARD[o.is]] ?? 0) + 1;
+    sim.note(o.is, { b: at.id });
   } else add(at, 1, s.type === 'workshop' && s.employees.some((id) => (sim.people[id].arts >> EDGE) & 1) ? 1 : 0);
 }
 
@@ -223,9 +234,10 @@ export function dailyTools(sim: Simulation) {
     for (const o of s.making) if (o.is === 'tools') coming.set(o.for, (coming.get(o.for) ?? 0) + 1);
   }
   if (TOOLS.tools) for (const b of [...places, ...going]) equip(sim, b, coming.get(b.id) ?? 0);
-  if (TOOLS.carts) for (const b of places) if (b.asked) {
+  for (const b of places) if (b.asked) {
+    const is = b.asked === 2 ? 'boat' : 'cart';
     b.asked = 0;
-    orderCart(sim, b);
+    order(sim, b, is);
   }
 }
 
@@ -262,51 +274,54 @@ function equip(sim: Simulation, b: Building, coming: number) {
   if (want > 0 && !going && !coming && !b.making!.length && (b.tools ?? 0) <= hands - 1 && (!s || b.cash < each)) b.making!.push({ is: 'tools', for: b.id, left: SET.days + SET.goods * PARTS, goods: 0 });
 }
 
-// ------------------------------------------------------------------ carts
-/** The best cart standing in town today, by the place that owns it. */
-export function cartAt(sim: Simulation): Building | null {
+// ------------------------------------------------------------------ carts and boats
+/** The best cart or boat standing in town today, by the place that owns it. */
+export function cartAt(sim: Simulation, is: Craft = 'cart'): Building | null {
+  const k = YARD[is];
   let best: Building | null = null;
-  for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) if ((b.carts ?? 0) > 0.05 && Math.min(1, b.carts!) > Math.min(1, best?.carts ?? 0)) best = b;
+  for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) if ((b[k] ?? 0) > 0.05 && Math.min(1, b[k]!) > Math.min(1, best?.[k] ?? 0)) best = b;
   return best;
 }
-/** One cart leaves the yard. The number is how much life is left in it. */
-export function lend(b: Building): number {
-  const n = Math.min(1, b.carts ?? 0);
-  b.carts = (b.carts ?? 0) - n;
+/** One cart leaves the yard, or one boat the shore. The number is how much life is left in it. */
+export function lend(b: Building, is: Craft = 'cart'): number {
+  const k = YARD[is];
+  const n = Math.min(1, b[k] ?? 0);
+  b[k] = (b[k] ?? 0) - n;
   return n;
 }
 /** What the road takes out of it, there and back, and what its owner asks for that. */
 export const roadWear = (days: number) => (2 * days) / (ROAD * TOOLS.life);
 export const hire = (sim: Simulation, days: number) => roadWear(days) * cartPrice(sim) * MARGIN;
 
-/** A merchant had more to sell than one back can carry and found no cart, and asks whoever could best afford to have one made. */
-export function askCart(sim: Simulation) {
-  const need = cartPrice(sim);
+/** A merchant had more to sell than one back can carry and found no cart, or lost by having no boat (boats.ts), and asks whoever could best afford to have one made. */
+export function askCart(sim: Simulation, is: Craft = 'cart') {
+  const need = costOf[is](sim);
   let best: Building | null = null;
   for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) {
-    if (b.asked || b.making?.some((o) => o.is === 'cart')) return; // one is on its way
+    if (b.asked || b.making?.some((o) => o.is === is)) return; // one is on its way
     if (b.cash >= need + b.employees.length * b.wage * 3 && b.cash > (best?.cash ?? 0)) best = b;
   }
-  if (best) best.asked = 1;
+  if (best) best.asked = is === 'boat' ? 2 : 1;
 }
-function orderCart(sim: Simulation, b: Building) {
+function order(sim: Simulation, b: Building, is: Craft) {
+  const each = costOf[is](sim), k = YARD[is];
   for (const s of sim.world.buildings) {
-    if (!s.closed || !s.carts) continue;
-    const n = Math.min(1, s.carts);
-    if (b.cash < n * cartPrice(sim)) continue;
-    b.cash -= n * cartPrice(sim);
-    sim.treasury += n * cartPrice(sim);
-    b.carts = (b.carts ?? 0) + lend(s);
+    if (!s.closed || !s[k]) continue;
+    const n = Math.min(1, s[k]!);
+    if (b.cash < n * each) continue;
+    b.cash -= n * each;
+    sim.treasury += n * each;
+    b[k] = (b[k] ?? 0) + lend(s, is);
     return;
   }
   const s = b.type === 'workshop' && bench(sim, b) > 0 ? b : maker(sim);
   if (!s) return;
-  s.making!.push({ is: 'cart', for: b.id, left: CART.days, goods: CART.goods });
+  s.making!.push({ is, for: b.id, left: KIND[is].days, goods: KIND[is].goods });
 }
-/** A cart whose driver will not be coming home stays where it is, at whichever farm has least to drive. */
-export function leaveCart(sim: Simulation, life: number) {
-  const F = sim.world.byType.farm;
+/** A cart whose driver will not be coming home stays where it is, at whichever farm has least to drive. A boat likewise. */
+export function leaveCart(sim: Simulation, life: number, is: Craft = 'cart') {
+  const F = sim.world.byType.farm, k = YARD[is];
   if (!F.length || life <= 0) return;
-  const f = F.reduce((x, y) => ((y.carts ?? 0) < (x.carts ?? 0) ? y : x));
-  f.carts = (f.carts ?? 0) + life;
+  const f = F.reduce((x, y) => ((y[k] ?? 0) < (x[k] ?? 0) ? y : x));
+  f[k] = (f[k] ?? 0) + life;
 }

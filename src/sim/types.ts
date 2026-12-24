@@ -72,7 +72,8 @@ export interface Building extends Rect {
   keen?: number; // the share of them with hardened edges
   carts?: number; // usable carts kept here: 1 is a new one, 0.4 one with four tenths of its days left
   making?: Order[]; // tools and carts being made here, the first one being worked on now
-  asked?: number; // 1 when a merchant wanted a cart yesterday and there was none
+  asked?: number; // 1 when a merchant wanted a cart yesterday and there was none, 2 when it was a boat
+  boats?: number; // boats owned here and lying at the shore, counted like the carts (boats.ts)
 }
 
 export interface Traits {
