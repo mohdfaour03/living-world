@@ -109,20 +109,24 @@ export function stint(sim: Simulation, p: Person, b: Building): boolean {
   if (!t) return false;
   const w = b.work;
   const over = t.b !== b.id || b.ruin || b.gone || (w ? !w.own || w.left <= 0 : t.for !== undefined || !((b.wear ?? 0) > 0));
-  if (over) { endTurn(sim, p); return false; }
+  if (over && t.for === undefined) t.n = 0;
+  if (over || t.n <= 0) return done(sim, p);
   const d = grip(borrow(sim, p, 1 / SHIFT)) / SHIFT;
   if (w) w.left = Math.max(0, w.left - d);
   else b.wear = Math.max(0, b.wear! - (MEND * d) / (KINDS[b.made ?? 1].days * WORKS.days));
   p.fun = Math.max(0, p.fun - 0.05 / SHIFT);
-  if (--t.n > 0) return true;
-  endTurn(sim, p);
+  return --t.n > 0 || done(sim, p);
+}
+/** A neighbour goes in to eat. One of the family has done their day, which nobody forgets until tomorrow (see decide in mind.ts). */
+function done(sim: Simulation, p: Person): false {
+  if (p.turn!.for !== undefined) endTurn(sim, p);
   return false;
 }
 
 /** The turn is done, or the day is over. A neighbour is given a meal, and it goes down on both sides what was given. */
 export function endTurn(sim: Simulation, p: Person) {
   const t = p.turn!;
-  delete p.turn;
+  p.turn = undefined; // not deleted: that would make every look at this person slow from then on
   const part = (TURN - t.n) / TURN;
   if (t.for === undefined || part <= 0) return;
   const a = sim.people[t.for];

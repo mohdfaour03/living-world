@@ -413,6 +413,7 @@ export class Simulation {
       protestDay: -1,
       journal: [],
       life: [],
+      turn: undefined, // named here so that everybody has the same shape, which keeps looking things up fast
     };
     p.moneyLast = p.money;
     if (mother) {
@@ -1683,7 +1684,7 @@ export class Simulation {
   }
 
   unplug(p: Person, heir: Person | null = null) {
-    delete p.turn;
+    p.turn = undefined;
     p.alive = false;
     p.endDay = this.day;
     leaveBuilding(this, p);

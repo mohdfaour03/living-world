@@ -400,6 +400,7 @@ function during(sim: Simulation, p: Person) {
       if (p.energy < 0.5) p.energy = 0.5;
       return;
     case 'work': {
+      if (WORKS.seen && sim.tick > a.until) break; // the door was shut before they got there
       p.workTicks++;
       const cover = takeUp(sim, p, p.jobId >= 0 ? sim.world.buildings[p.jobId] : b); // builders on a site use the tools of their shop
       const out = (0.6 + p.skill * 0.8) * p.mods.productivity * (1 + p.h[1] * 0.14) * (p.sick ? 0.5 : 1) * (0.7 + p.energy * 0.3) * (p.drinker ? 1 - 0.3 * p.drink : 1) * grip(cover);
@@ -648,8 +649,8 @@ export function decide(sim: Simulation, p: Person) {
 
   const job = p.jobId >= 0 ? W.buildings[p.jobId] : null;
   // places that never close still give each worker one day off in six
-  // whoever has said they will build today does that first, and goes to work with what is left of the day
-  const onShift = !!job && (!p.turn || p.turn.for !== undefined || hour >= 18.5) && day % 6 !== (job.restDay >= 0 ? job.restDay : p.id % 6) && hour >= job.open[0] - 1.25 && hour < job.open[1] - 1;
+  // whoever has said they will build today does that first, and goes to work after it only if there is enough left of the day
+  const onShift = !!job && (!p.turn || p.turn.for !== undefined || (p.turn.n <= 0 ? hour < job.open[1] - 3 : hour >= 18.5)) && day % 6 !== (job.restDay >= 0 ? job.restDay : p.id % 6) && hour >= job.open[0] - 1.25 && hour < job.open[1] - 1;
   consider('sleep', (1 - p.energy) * (night ? 1.1 : hour > 12 && hour < 16 ? 0.4 : 0.26) + (night && !onShift && p.energy < 0.85 ? 0.7 : 0) + (p.energy < (night ? 0.12 : 0.05) ? 1 : 0));
 
   // food
@@ -696,7 +697,7 @@ export function decide(sim: Simulation, p: Person) {
     if (r.chance(clamp((dark - 0.75) * 1.5 + 0.1 * Math.min(4, bad), 0, 0.8))) consider('steal', 2);
   }
 
-  if (p.turn && hour >= 6.5 && hour < 18.5) consider('raise', 1.25); // as good as a day at work, and hunger still comes first
+  if (p.turn && p.turn.n > 0 && hour >= 6.5 && hour < 18.5) consider('raise', 1.25); // as good as a day at work, and hunger still comes first
   if (onShift) {
     const drive = p.goal === 'wealth' ? 0.15 : p.goal === 'craft' ? 0.1 : 0;
     consider('work', 1.05 + p.t.consc * 0.3 + p.h[1] * 0.12 + drive - (p.sick ? p.sick.sev * 0.9 : 0) - (holds(p, 'unfair') ? 0.25 : 0));

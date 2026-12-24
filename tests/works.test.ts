@@ -8,6 +8,7 @@ import type { Building, Person } from '../src/sim/types.ts';
 import { loadRealm, saveRealm } from '../src/sim/persist.ts';
 import { KINDS, WORKS, commission, dailyWorks, standing, toil } from '../src/sim/works.ts';
 import { TOOLS } from '../src/sim/tools.ts';
+import { stint } from '../src/sim/hands.ts';
 
 const DAY = 144, YEAR = 48, JOINTS = 1 << 10, KILN = 1 << 11;
 const rule = { ...WORKS }, gear = { ...TOOLS };
@@ -28,6 +29,7 @@ const close = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) 
 
 /** A morning at every site, with the books checked: what is carted in stays there until it is built in. */
 function morning(T: Simulation, books = true) {
+  for (const p of T.living) while (p.turn && stint(T, p, T.world.buildings[p.turn.b])); // what people said they would do yesterday on houses of their own
   T.tick += DAY;
   for (const p of T.living) p.birthDay++; // nobody grows old while we watch the houses
   if (!books) return dailyWorks(T);
@@ -54,7 +56,7 @@ function work(T: Simulation, n: number, each: () => void = () => {}, books = tru
     for (const s of T.world.byType.workshop) s.stockGoods = Math.max(s.stockGoods, 20);
     each();
     morning(T, books);
-    for (const b of T.world.buildings) if (b.work?.go) for (const _ of b.work.crew) toil(b, 1, 1);
+    for (const b of T.world.buildings) if (b.work?.go && !b.work.own) for (const _ of b.work.crew) toil(b, 1, 1);
   }
 }
 const rich = (T: Simulation, money = 20000): Person => { const p = T.living.filter((q) => T.age(q) > 25 && T.age(q) < 60).sort((a, b) => b.money - a.money)[0]; p.money = money; return p; };

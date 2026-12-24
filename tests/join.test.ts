@@ -58,7 +58,7 @@ function ledger(R: Realm, tools = true) {
     for (const T of R.towns) if (!heard.has(T)) {
       heard.add(T);
       const log = T.log.bind(T), note = T.note.bind(T), river = inTown(T).wholesale.bind(T);
-      T.log = (p, k, e) => { if (ATE.has(k)) ate++; else if (k === 'goods') bought++; else if (k === 'debt_cleared') rounding += 0.5; return log(p, k, e); };
+      T.log = (p, k, e) => { if (ATE.has(k)) ate++; else if (k === 'lent') ate += 0.6; else if (k === 'goods') bought++; else if (k === 'debt_cleared') rounding += 0.5; return log(p, k, e); };
       T.note = (k, e) => {
         if (k === 'arrival') { // from beyond the island, with their savings and five meals a head in the new cupboard
           const q = T.people.slice(-e!.n!);
