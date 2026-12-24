@@ -77,3 +77,41 @@ export const openAir = (b: Building) => !!(b as Building & { stalls?: boolean })
 export const raising = (p: Person) => (p.act.kind as string) === 'raise';
 /** Who came to help today: people of this town, by id. */
 export const helpers = (sim: Simulation, b: Building) => ((b.work as { help?: number[] } | undefined)?.help ?? []).filter((id) => sim.people[id]);
+
+// ------------------------------------------------------------------ iron, mills and animals
+export interface Herd { draught: number; cows: number; sheep: number; young: number }
+export interface Pit { i: number; by: number; since: number }
+type More = Building & { craft?: string; iron?: number; kit?: Record<string, number>; power?: string; flour?: number; herd?: Herd; hay?: number };
+export const smithy = (b: Building) => (b as More).craft === 'smith';
+/** What turns the mill in this building, or nothing if it is none. */
+export const millOf = (b: Building): '' | 'wind' | 'water' => ((b as More).craft !== 'mill' ? '' : (b as More).power === 'water' ? 'water' : 'wind');
+/** Kilos of bar iron lying here, or undefined where nobody counts it. */
+export const iron = (b: Building) => (b as More).iron;
+/** How big the pile of bars looks, 0 to 4. */
+export const bars = (b: Building) => { const n = iron(b) ?? 0; return n < 1 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 80 ? 3 : 4; };
+export const kitOfPlace = (b: Building) => (b as More).kit;
+export const flour = (b: Building) => (b as More).flour;
+/** The animals kept here, in whole ones, or undefined where nobody counts them. */
+export function herd(b: Building): Herd | undefined {
+  const h = (b as More).herd, n = (v = 0) => Math.max(0, Math.floor(v + 1e-6));
+  return h && { draught: n(h.draught), cows: n(h.cows), sheep: n(h.sheep), young: n(h.young) };
+}
+export const heads = (h?: Herd) => (h ? h.draught + h.cows + h.sheep + h.young : 0);
+export const hay = (b: Building) => (b as More).hay;
+/** How big the haystack looks, 0 to 5: a full one is feed for the twelve days of a winter. */
+export const rick = (b: Building) => { const n = hay(b) ?? 0; return n < 0.3 ? 0 : Math.min(5, 1 + Math.floor(n / 2.5)); };
+/** Animals in front of a cart: none where people pull it themselves. */
+export const teamOf = (p: Party) => Math.max(0, Math.floor((p.cart as { team?: number } | undefined)?.team ?? 0));
+/** The same for a cart that is out for wood. */
+export const teamOut = (p: Person) => Math.max(0, Math.floor((p.act as { team?: number }).team ?? 0));
+export const ores = (G: Region) => (G as Region & { ore?: Uint8Array }).ore;
+export const pits = (G: Region) => (G as Region & { pits?: Pit[] }).pits;
+/** On the way to a mill or back, waiting there, or at the quern at home. */
+export const grinding = (p: Person) => (p.act.kind as string) === 'grind';
+/** Whether its sails or its wheel go round now: somebody is at work or has corn ground there, and nothing the rules know of holds it still. */
+export function turning(sim: Simulation, b: Building): boolean {
+  if (b.closed || b.work || b.ruin || (b as Building & { still?: boolean }).still) return false;
+  return b.occupants.some((id) => { const p = sim.people[id]; return !!p && (p.act.kind === 'work' || grinding(p)); });
+}
+/** Does anybody in this town have to be told what a mill, a smithy or an animal is? Only where the rules know of them. */
+export const kept = (sim: Simulation, what: 'herd' | 'iron' | 'flour') => sim.world.buildings.some((b) => (b as More)[what] !== undefined);

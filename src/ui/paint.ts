@@ -7,7 +7,9 @@ import { hash2 } from '../sim/rng.ts';
 import { Pix, crown, ink, inks, patch, pine, speck, tone, wobbleX, wobbleY } from './pix.ts';
 import { BANK, BARK, BEAM, COBBLE, DIRT, DOOR, FLOWER, FOAM, GRASS, LEAVES, LINE, MOSS, PINE, PINERIM, RIM, S, SNOW, SOIL, SPROUT, WALL, WATER, cartsAt, look, ruinAge, sight, stepOf } from './looks.ts';
 import { picture, reach } from './houses.ts';
-import { SAPLINGS, STUMPS, boatsIn, cold, logs, onStocks, stack } from './given.ts';
+import { SAPLINGS, STUMPS, boatsIn, cold, heads, herd, logs, millOf, onStocks, rick, stack } from './given.ts';
+import { fold, haystack, paddock, type Pen } from './beasts.ts';
+import { leat, race, sack, type Trade } from './trades.ts';
 import { jetty, moored, quay, stocks } from './boats.ts';
 import { saplings, stump } from './woods.ts';
 import { cart, type Spot } from './sites.ts';
@@ -25,6 +27,8 @@ export interface Painting {
   camps: Map<number, Camp>; // where people live who have no more than a plot yet
   lamps: [number, number][];
   water: [number, number][]; // tiles of open water, for glints
+  trades: Map<number, Trade>; // where the fire, the anvil, the sails or the wheel of a workshop are
+  pens: Map<number, Pen>; // where the animals of a place stand
 }
 
 const memo = new Map<string, Pix[]>();
@@ -106,7 +110,12 @@ const KIND = [0, 1, 0, 3, 4, 0, 6, 1, 8, 0, 0]; // by tile: 0 grass, 1 water, 3 
 const spotId = (x: number, y: number) => (y + 64) * 512 + x + 64;
 const idle = (b: Building) => !!(b.closed || b.ruin || b.gone || b.work?.is === 'new'); // nobody works its field
 interface Rect { x: number; y: number; w: number; h: number }
+/** Is all of this ground still clear? */
+const whole = (c: Rect, clear: (x: number, y: number) => boolean) => { for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (!clear(x, y)) return false; return true; };
+/** What can be seen of a pen: where it is, whether anything stands in it, and the hay. */
+const penSign = (b: Building, p?: Pen) => (p ? `${p.x},${p.y},${p.w},${p.h},${p.hay},${rick(b)},${p.fence ? Math.min(8, heads(herd(b))) >> 1 : ''}` : '');
 const pitched = new WeakMap<Building, Camp>(); // a family stays where it put up its tent, whatever goes on around it
+const folded = new WeakMap<Building, Pen>(); // and a pen where it was fenced
 
 /**
  * Everything that stands still in a town, for one season, on one canvas. Any piece of it can be painted by itself and
@@ -121,6 +130,8 @@ export class Layer implements Painting {
   camps = new Map<number, Camp>();
   lamps: [number, number][] = [];
   water: [number, number][] = [];
+  trades = new Map<number, Trade>();
+  pens = new Map<number, Pen>();
   season: number;
   private sim: Simulation;
   private tw: number;
@@ -130,6 +141,7 @@ export class Layer implements Painting {
   private tiles!: Uint8Array;
   private seen: string[] = []; // by building: what could be seen of it when it was last painted
   private bank: { y: number; edge: number[] } | null = null; // where boats can lie
+  private penned: string[] = []; // by building: what could be seen of its pen
   private fleet: { x: number; y: number; ashore: boolean }[] = []; // and those that do, by the foot of their stern in art pixels
   private taken = new Set<number>(); // tiles under a camp or a boat, where no shrub or barrel can stand
   private paved = true;
@@ -151,6 +163,7 @@ export class Layer implements Painting {
     this.fields();
     this.encamp();
     this.seen = sim.world.buildings.map((b) => this.sign(b));
+    this.penned = sim.world.buildings.map((b) => penSign(b, this.pens.get(b.id)));
     for (let y = -MARGIN; y < sim.world.h + MARGIN; y += CHUNK) for (let x = -MARGIN; x < sim.world.w + MARGIN; x += CHUNK) this.todo.push({ x, y, w: CHUNK, h: CHUNK });
   }
 
@@ -200,9 +213,11 @@ export class Layer implements Painting {
   private encamp() {
     const W = this.sim.world, who = W.buildings.filter(camping);
     this.camps = new Map();
+    this.pens = new Map();
     this.taken.clear();
     this.harbour();
-    if (!who.length) return;
+    const byre = W.buildings.filter((b) => (herd(b) || rick(b)) && !b.gone);
+    if (!who.length && !byre.length) return;
     const used = new Set<number>(); // where a trestle, a heap or a cart is going to stand
     for (const b of W.buildings) {
       if (b.work && !b.gone) for (const [x, y] of [[b.x - 1, b.y + b.h - 1], [b.x + b.w - 1, b.y + b.h], [b.x + b.w - 2, b.y + b.h]]) used.add(spotId(x, y));
@@ -215,9 +230,39 @@ export class Layer implements Painting {
       pitched.set(b, c);
       for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) this.taken.add(spotId(x, y));
     };
-    const whole = (c: Camp) => { for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (!clear(x, y)) return false; return true; };
-    for (const b of who) { const c = pitched.get(b); if (c && whole(c)) take(b, { ...c, many: crowd(b) }); }
+    for (const b of who) { const c = pitched.get(b); if (c && whole(c, clear)) take(b, { ...c, many: crowd(b) }); }
     for (const b of who) if (!this.camps.has(b.id)) { const c = pitch(b, clear); if (c) take(b, c); }
+    this.herds(byre, clear);
+  }
+  /** A farm fences a piece of grass for its animals and stacks its hay there. A family with a cow or a few sheep has them on the common by day, and by the house in winter. */
+  private herds(byre: Building[], clear: (x: number, y: number) => boolean) {
+    const W = this.sim.world, hold = (b: Building, p: Pen) => { this.pens.set(b.id, p); for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) this.taken.add(spotId(x, y)); };
+    // seen whole: nothing right before it that stands up and would hide it
+    const open = (x: number, y: number) => clear(x, y) && ![this.tile(x, y + 1), this.tile(x, y + 2)].some((t) => t === TILE.FOREST || t === TILE.BUILDING);
+    const farms = byre.filter((b) => b.type !== 'house');
+    for (const b of farms) { const p = folded.get(b); if (p && whole(p, clear)) hold(b, p); }
+    for (const b of farms) if (!this.pens.has(b.id) && (heads(herd(b)) || rick(b) || (b.type === 'farm' && !b.closed && !b.ruin))) { // a farm without animals has an empty one
+      const p = fold(b, clear, heads(herd(b)));
+      if (p) { folded.set(b, p); hold(b, p); }
+    }
+    const common: [number, number][] = [];
+    if (this.season < 3) for (const g of W.byType.park) for (let y = g.y; y < g.y + g.h; y++) for (let x = g.x; x < g.x + g.w; x++) {
+      if (Math.hypot(x + 0.5 - g.x - g.w / 2, (y + 0.5 - g.y - g.h / 2) * 1.3) > 1.7 && ![0, 1].some((d) => y + d < g.y + g.h && hash2(spotId(x, y + d), 6) < 0.16) && y < g.y + g.h - 1) common.push([x * S + 8, y * S + 13]);
+    }
+    for (const b of byre) if (b.type === 'house') {
+      const n = heads(herd(b)), spots: [number, number][] = [], stack = rick(b);
+      if (!n && !stack) continue;
+      const near: [number, number, number][] = [];
+      for (let y = b.y - 2; y < b.y + b.h + 3; y++) for (let x = b.x - 3; x < b.x + b.w + 3; x++) if (open(x, y)) near.push([Math.hypot(x + 0.5 - b.x - b.w / 2, (y + 0.5 - b.y - b.h) * 1.2), x, y]);
+      near.sort((p, q) => p[0] - q[0]);
+      const pick = () => { const e = near.shift(); if (!e) return null; this.taken.add(spotId(e[1], e[2])); return [e[1] * S + 8, e[2] * S + 13] as [number, number]; };
+      const hay = stack ? pick() : null;
+      for (let k = 0, want = Math.min(3, Math.ceil(n / 2)); k < want; k++) { // two small ones to a place
+        const i = common.length ? Math.floor(hash2(b.id * 7 + k, 197) * common.length) : -1, at = i >= 0 ? common.splice(i, 1)[0] : pick();
+        if (at) spots.push(at);
+      }
+      this.pens.set(b.id, { x: b.x, y: b.y, w: 0, h: 0, fence: false, spots, hay });
+    }
   }
   /** A town's boats lie by a jetty, or on the grass above it. In winter all of them are drawn up. */
   private harbour() {
@@ -238,7 +283,8 @@ export class Layer implements Painting {
   /** What can be seen of a building and of the things standing round it. */
   private sign(b: Building): string {
     const s = sight(b, this.sim.day), room = b.work ? this.room(b) : null, hull = onStocks(b);
-    return cartsAt(b) || room || hull >= 0 ? `${s}|${this.stands(b)}|${hull}|${room?.left}${room?.right}${room?.front}${camping(b) ? (crowd(b) ? 'T' : 't') : ''}` : s;
+    const flock = herd(b), yard = flock || rick(b) ? `|${Math.min(8, heads(flock))}h${rick(b)}` : '';
+    return (cartsAt(b) || room || hull >= 0 ? `${s}|${this.stands(b)}|${hull}|${room?.left}${room?.right}${room?.front}${camping(b) ? (crowd(b) ? 'T' : 't') : ''}` : s) + yard;
   }
   private room(b: Building) {
     const low = b.y + b.h;
@@ -247,7 +293,8 @@ export class Layer implements Painting {
     let front = true;
     for (let x = b.x; x < b.x + b.w; x++) if (this.tile(x, low) === TILE.BUILDING || this.tile(x, low + 1) === TILE.BUILDING) front = false;
     const end = stack(b) < 4 ? 0 : this.tile(b.x + b.w, low - 1) === TILE.GRASS ? 1 : this.tile(b.x - 1, low - 1) === TILE.GRASS ? -1 : 0;
-    return { left: beside(b.x - 1), right: below !== TILE.WATER && below !== TILE.FOREST, front, end } as const;
+    const river = millOf(b) === 'water' ? race(b, (x, y) => this.tile(x, y) === TILE.WATER) : undefined;
+    return { left: beside(b.x - 1), right: below !== TILE.WATER && below !== TILE.FOREST, front, end, river } as const;
   }
   tile(x: number, y: number) {
     return this.T[Math.max(0, Math.min(this.th - 1, y + MARGIN)) * this.tw + Math.max(0, Math.min(this.tw - 1, x + MARGIN))];
@@ -262,7 +309,7 @@ export class Layer implements Painting {
     };
     let moved = false;
     for (let i = 0; i < W.tiles.length; i++) if (W.tiles[i] !== this.tiles[i]) { moved = true; break; }
-    const was = this.tiles, lamps = this.lamps, fallow = this.fallow, camps = this.camps, paved = this.paved, fleet = this.fleet.length, lay = this.bank, counted = this.counted;
+    const was = this.tiles, lamps = this.lamps, fallow = this.fallow, camps = this.camps, paved = this.paved, fleet = this.fleet.length, lay = this.bank, counted = this.counted, pens = this.pens, taken = new Set(this.taken);
     if (moved) this.survey();
     const again: Building[] = [];
     for (let i = 0; i < B.length; i++) {
@@ -270,7 +317,7 @@ export class Layer implements Painting {
       if (now === this.seen[i]) continue;
       this.seen[i] = now;
       again.push(B[i]);
-      for (const m of [this.windows, this.chimneys, this.spots]) m.delete(i);
+      for (const m of [this.windows, this.chimneys, this.spots, this.trades]) m.delete(i);
     }
     if (!moved && !again.length && fleet === (lay ? Math.min(6 - (this.season === 3 ? 2 : 0), boatsIn(sim)) : 0)) return;
     this.lights();
@@ -282,6 +329,13 @@ export class Layer implements Painting {
     const over = (c: Camp) => add(c.x - 1, c.y - 2, c.w + 2, c.h + 3);
     for (const [id, c] of camps) { const now = this.camps.get(id); if (!now || now.x !== c.x || now.y !== c.y || now.many !== c.many) over(c); }
     for (const [id, c] of this.camps) { const old = camps.get(id); if (!old || old.x !== c.x || old.y !== c.y || old.many !== c.many) over(c); }
+    B.forEach((b, i) => {
+      const now = penSign(b, this.pens.get(b.id));
+      if (now === (this.penned[i] ?? '')) return;
+      this.penned[i] = now;
+      for (const p of [pens.get(b.id), this.pens.get(b.id)]) if (p) { if (p.w) add(p.x - 1, p.y - 2, p.w + 2, p.h + 3); if (p.hay) add((p.hay[0] >> 4) - 2, (p.hay[1] >> 4) - 2, 5, 4); }
+    });
+    for (const [a, z] of [[taken, this.taken], [this.taken, taken]]) for (const n of a) if (!z.has(n)) add((n & 511) - 65, (n >> 9) - 65, 3, 3); // a shrub gives way, or grows again
     if (moved) for (let i = 0; i < was.length; i++) if (was[i] !== W.tiles[i]) {
       // one row of changed tiles at a time
       const x = i % W.w, y = (i - x) / W.w;
@@ -441,6 +495,10 @@ export class Layer implements Painting {
       } else for (const [e, dx] of [[-1, 0], [1, 14]] as const) if (!isRoad(this.tile(x + e, y))) g.rect(X + dx, Y, 2, S, BEAM);
     }
 
+    for (const b of W.buildings) if (millOf(b) === 'water' && !b.gone && b.work?.is !== 'new') {
+      const [f, far] = race(b, (x, y) => this.tile(x, y) === TILE.WATER);
+      if (hits((b.x - far - 1) * S, (b.y + b.h) * S, (b.w + far * 2 + 2) * S, S)) leat(g, b, season, f, far);
+    }
     const things: { y: number; draw: () => void }[] = [];
     const post = ink('#6e5238');
     const rail = ink('#94714d');
@@ -556,7 +614,7 @@ export class Layer implements Painting {
         continue;
       }
       // shadows lie to the lower right, of whatever has a roof on
-      if (!(b.ruin && !b.work) && !(b.work?.is === 'new' && stepOf(b) < 6)) {
+      if (!(b.ruin && !b.work) && !(b.work?.is === 'new' && stepOf(b) < 6) && millOf(b) !== 'wind') {
         for (let j = 0; j < h - 2; j++) for (let i = 0; i < 7; i++) if (j > i) g.shade(X + w - 1 + i, Y + 2 + j, 0.68);
         g.shadeRect(X + 3, Y + h - 1, w + 1, 3, 0.68);
       }
@@ -564,6 +622,8 @@ export class Layer implements Painting {
       if (p.windows.length) this.windows.set(b.id, p.windows);
       if (p.chimney) this.chimneys.set(b.id, p.chimney);
       if (p.spots.length) this.spots.set(b.id, p.spots);
+      if (p.trade) this.trades.set(b.id, p.trade);
+      if (p.trade?.hub && b.employees.length && !b.closed && !b.work) { const [sx, sy] = p.trade.post!; things.push({ y: Y + h + 1, draw: () => { for (let k = 0; k < 3; k++) sack(g, sx + 6 + k * 5, sy - 1 - (k & 1) * 2, k); } }); }
       const at = reach(b);
       things.push({ y: Y + h, draw: () => g.blit(p.pix, at.x, at.y) });
       const at2 = this.stands(b), hull = onStocks(b);
@@ -580,6 +640,11 @@ export class Layer implements Painting {
       things.push({ y: ty, draw: () => tent(g, tx, ty, c.many, id, season) });
       things.push({ y: fy - 2, draw: () => hearth(g, fx, fy) });
       things.push({ y: ty + 3, draw: () => bundles(g, tx + (c.w > 2 ? 2 : -13), ty + 5, c.many ? 3 : 2, id, season) });
+    }
+    for (const [id, p] of this.pens) if (hits(p.x * S - 40, p.y * S - 40, p.w * S + 90, p.h * S + 100)) {
+      const b = W.buildings[id], n = rick(b), hay = p.hay;
+      if (p.fence) things.push({ y: p.y * S - 99, draw: () => paddock(g, p, season, heads(herd(b))) });
+      if (hay && n) things.push({ y: hay[1], draw: () => haystack(g, hay[0], hay[1], p.fence ? n : Math.min(3, n), season) });
     }
     for (const [x, y] of this.lamps) if (hits(x - 3, y - 19, 10, 22)) things.push({ y, draw: () => {
       g.shadeRect(x + 1, y, 5, 1, 0.7);
@@ -662,7 +727,11 @@ export function paintRoom(b: Building): HTMLCanvasElement {
     g.rect(mid - 9, 3, 10, 1, ink('#d9e4dc'));
     for (let y = 14; y < h - 8; y += 9) for (let x = 7; x + 9 < w - 4; x += 14) table(x, y, 9, 4);
   } else if (b.type === 'clinic') for (let x = 6; x + 7 < w - 4; x += 11) bed(x, 9, 1);
-  else if (b.type === 'workshop') {
+  else if (millOf(b)) { // the stones, the hopper over them, and sacks
+    for (let y = -8; y <= 8; y++) for (let x = -11; x <= 11; x++) { const d = (x * x) / 121 + (y * y) / 64; if (d < 1) g.set(mid + x, 21 + y, d > 0.82 ? WALL.wood[1] : d < 0.05 ? LINE : WALL.stone[Math.abs(x * 2 + y) % 5 === 0 ? 0 : 2]); }
+    g.rect(mid - 4, 10, 8, 5, WALL.wood[2]); g.rect(mid - 3, 15, 6, 2, WALL.wood[0]);
+    for (let k = 0; k < 5; k++) sack(g, 5 + k * 6 + (k > 2 ? 8 : 0), h - 7 - (k & 1), k);
+  } else if (b.type === 'workshop') {
     hearth(5);
     table(18, 10, Math.max(10, w - 26), 5);
     g.rect(mid - 4, h - 16, 8, 3, LINE);

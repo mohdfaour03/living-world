@@ -4,12 +4,13 @@ import type { Building } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import { Pix, ink, inks, patch, speck, tone, wobbleX } from './pix.ts';
 import { BEAM, COBBLE, DIRT, DOOR, GRASS, FLOWER, GLASS, LEAVES, LINE, MOSS, NEW, ROOF, S, SHUTTER, SNOW, WALL, look, ruinAge, shape, sight, stepOf, wallAt, wearOf } from './looks.ts';
-import { openAir, stack } from './given.ts';
+import { millOf, openAir, smithy, stack } from './given.ts';
 import { firewood } from './woods.ts';
 import { LIME, age, cart, mending, rising, ruin, type Room, type Spot } from './sites.ts';
+import { forge, patching, raising, wheelPit, windPlaces, windmill, wreck, type Trade } from './trades.ts';
 
 interface Openings { windows: [number, number, number, number][]; chimney: [number, number] | null }
-export interface Sprite extends Openings { pix: Pix; spots: Spot[] }
+export interface Sprite extends Openings { pix: Pix; spots: Spot[]; trade?: Trade }
 
 /** Room round the footprint for a tower above, a sign and heaps to the side, and a ladder in front. */
 const PAD = { l: 24, r: 24, t: 36, b: 18 };
@@ -19,17 +20,28 @@ const blank = (b: Building) => new Pix(b.w * S + PAD.l + PAD.r, b.h * S + PAD.t 
 const kept = new Map<string, Sprite>();
 /** The picture of a building as it is today. `room`: whether there is space beside it for a trestle and for heaps. */
 export function picture(b: Building, season: number, day: number, room: Room): Sprite {
-  const key = `${b.type}${b.id}@${b.x},${b.y},${b.w},${b.h}/${season}/${room.left ? 1 : 0}${room.right ? 1 : 0}${b.work ? (room.front === false ? 'n' : 'f') : ''}${stack(b) > 3 ? room.end ?? 1 : ''}/${sight(b, day)}`;
+  const key = `${b.type}${b.id}@${b.x},${b.y},${b.w},${b.h}/${season}/${room.left ? 1 : 0}${room.right ? 1 : 0}${b.work ? (room.front === false ? 'n' : 'f') : ''}${stack(b) > 3 ? room.end ?? 1 : ''}${room.river ?? ''}/${sight(b, day)}`;
   const old = kept.get(key);
   if (old) return old;
   if (kept.size > 900) kept.clear();
   const out: Sprite = { pix: blank(b), windows: [], chimney: null, spots: [] };
   const g = out.pix;
-  const w = b.work;
+  const w = b.work, mill = millOf(b);
+  // what makes a smithy or a water mill of it, laid over the plain workshop
+  const fit = (to: Pix, windows: Openings['windows']) => { if (smithy(b)) return forge(to, b, season, windows); if (mill) return wheelPit(to, b, season, room.river?.[0] ?? 0, room.river?.[1] ?? 0, windows); };
   if (b.type === 'market') market(g, b, season, day, out);
-  else if (w?.is === 'new') {
+  else if (mill === 'wind') {
+    if (w?.is === 'new') out.spots = raising(g, b, season);
+    else if (b.ruin && !w) wreck(g, b, season, day);
+    else {
+      windmill(g, b, season);
+      out.trade = windPlaces(b);
+      if (w) out.spots = patching(g, b);
+    }
+  } else if (w?.is === 'new') {
     const whole = blank(b), then: Openings = { windows: [], chimney: null };
     sound(whole, b, season, then);
+    fit(whole, then.windows);
     out.spots = rising(g, whole, then.windows, b.made === 0 ? null : then.chimney, b, season, room);
   } else if (b.ruin && !w) {
     const was = blank(b);
@@ -42,10 +54,13 @@ export function picture(b: Building, season: number, day: number, room: Room): S
     sound(was, b, season, out);
     age(was, b, season, Math.max(1, wearOf(b)));
     sound(done, w.is === 'again' ? { ...b, made: w.to } : b, season, { windows: [], chimney: null });
+    out.trade = fit(was, out.windows);
+    fit(done, []);
     out.spots = mending(g, was, done, b, season, room);
   } else {
     sound(g, b, season, out);
     age(g, b, season, wearOf(b));
+    out.trade = fit(g, out.windows);
   }
   if (b.type === 'house' && !(b.ruin && !w) && w?.is !== 'new') firewood(g, shape(b), stack(b), b.id, season, room.end ?? 1);
   kept.set(key, out);
@@ -179,7 +194,7 @@ function sound(g: Pix, b: Building, season: number, out: Openings) {
     g.rect(x, y, 4, 2, LINE);
     out.chimney = [x + 2, y - 1];
   } else if (b.type === 'house') flue(h(15) < 0.5 ? x0 + 3 : x1 - 7, top - 2, 4, 8);
-  else if (b.type === 'workshop') flue(x0 + 4, top - 7, 6, 15);
+  else if (b.type === 'workshop') { if (!millOf(b)) flue(x0 + 4, top - 7, 6, 15); }
   else if (b.type === 'tavern') {
     flue(x1 - 9, top - 3, 5, 10);
     g.rect(x1 - 1, eave + 3, 7, 1, LINE);
