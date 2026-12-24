@@ -216,6 +216,10 @@ export class Layer implements Painting {
     this.pens = new Map();
     this.taken.clear();
     this.harbour();
+    for (const b of W.byType.workshop) if (millOf(b) === 'water' && !b.gone && b.work?.is !== 'new') { // no bush grows in the channel of a mill
+      const [f, far] = race(b, this.way);
+      for (let d = 1; f && d <= far; d++) this.taken.add(spotId(f < 0 ? b.x - d : b.x + b.w - 1 + d, b.y + b.h - 1));
+    }
     const byre = W.buildings.filter((b) => (herd(b) || rick(b)) && !b.gone);
     if (!who.length && !byre.length) return;
     const used = new Set<number>(); // where a trestle, a heap or a cart is going to stand

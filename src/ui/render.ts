@@ -526,6 +526,7 @@ export class Renderer {
     }
     crowd.sort((a, b) => a[0] - b[0]);
     const beat = Math.floor(now / 160);
+    const parked = new Set<number>();
     for (const [fy, fx, f] of crowd) {
       if ('cv' in f) {
         if (u < 1) { const d = z < 8 ? 1 : f.big ? 2 : 1; g.fillStyle = 'rgba(24,16,20,0.75)'; g.fillRect(Math.round(fx) - d * 2, Math.round(fy) - d * 2, d * 4 + 1, d * 2 + 1); g.fillStyle = f.c; g.fillRect(Math.round(fx) - d * 2 + 1, Math.round(fy) - d * 2, d * 4 - 1, d + 1); continue; }
@@ -573,7 +574,8 @@ export class Renderer {
         else if (this.seats.has(p.id)) { dir = this.seats.get(p.id)![2]; pose = 'sit'; }
         else if (p.act.kind === 'work' || raising(p) || fetching(p) || (grinding(p) && !walking) || this.siteOf(p)) ({ dir, pose, kit } = this.labour(p, walking && !fetching(p), dir, pose, kit));
         const haul = fetching(p);
-        if (haul?.cart) { f.cart = cartArt(haul.load ? 'logs' : '', dir, walking ? beat & 1 : 0); f.team = teamOut(sim); if (f.team) kit = 'goad'; }
+        const spot = haul?.cart && !walking ? Math.floor(p.ry) * 4096 + Math.floor(p.rx) : -1; // a cart counts for each who loads it, but one stands there for all who cut in the same place
+        if (haul?.cart && !parked.has(spot)) { f.cart = cartArt(haul.load ? 'logs' : '', dir, walking ? beat & 1 : 0); f.team = teamOut(sim); if (f.team && walking) kit = 'goad'; if (spot >= 0) parked.add(spot); }
         still = pose === 'stand';
       }
       const cv = sprite(p, f.from.age(p), color, dir!, pose, kit!);

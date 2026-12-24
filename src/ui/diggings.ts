@@ -4,7 +4,8 @@
 import type { Realm } from '../sim/realm.ts';
 import type { Building } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
-import { heads, herd, millOf, pits, smithy } from './given.ts';
+import { LAND } from '../sim/region.ts';
+import { heads, herd, millOf, pits, smithy, type Pit } from './given.ts';
 import { Pix, inks } from './pix.ts';
 
 const EARTH = [['#4a3425', '#7d5a3a', '#a27a4d', '#5b2f1f'], ['#4a3425', '#806039', '#a9854f', '#5b2f1f'], ['#46301f', '#77532f', '#9a7040', '#5b2f1f'], ['#5a4a40', '#a8a39c', '#e6eef4', '#6b4333']].map(inks);
@@ -30,11 +31,30 @@ function dig(season: number, cold: boolean, kind: number): HTMLCanvasElement {
   sheet.set(key, cv);
   return cv;
 }
+const seats = new WeakMap<Pit, [number, number]>();
+/** Where to draw a pit, in island tiles. A town is drawn several tiles wide here, so one that is dug right beside it is moved out to its edge, on dry land. */
+function seat(R: Realm, p: Pit): [number, number] {
+  const old = seats.get(p);
+  if (old) return old;
+  const G = R.region, s = G.sites[p.by], x = p.i % G.w, y = Math.floor(p.i / G.w);
+  let at: [number, number] = [x, y];
+  const dry = (a: number, b: number) => [-2, -1, 0, 1, 2].every((d) => { const t = a + d < 0 || b < 0 || a + d >= G.w || b >= G.h ? LAND.DEEP : G.tiles[b * G.w + a + d]; return t > LAND.SHALLOW && t !== LAND.RIVER; });
+  if (s && Math.hypot(x - s.x, y - s.y) < 6) {
+    const to = Math.atan2(y - s.y, x - s.x);
+    let found = false;
+    for (let far = 7; far < 10 && !found; far++) for (let k = 0; k < 12 && !found; k++) { // that way if it can be, or else a little further round
+      const a = to + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 0.52, u = Math.round(s.x + Math.cos(a) * far), v = Math.round(s.y + Math.sin(a) * far * 0.85);
+      if (dry(u, v)) { at = [u, v]; found = true; }
+    }
+  }
+  seats.set(p, at);
+  return at;
+}
 /** Every place where ore is dug: the picture, then what glows and smokes on it while the town that works it stands. */
 export function diggings(R: Realm, g: CanvasRenderingContext2D, ox: number, oy: number, z: number, k: number, season: number, dark: number) {
   const G = R.region, now = performance.now();
   for (const p of pits(G) ?? []) {
-    const X = Math.round(ox + ((p.i % G.w) + 0.5) * z), Y = Math.round(oy + (Math.floor(p.i / G.w) + 0.5) * z), t = R.site.indexOf(p.by), idle = p.last === undefined ? 0 : R.day - p.last, cold = t < 0 || !!R.ruined[t] || idle > 48, kind = Math.floor(hash2(p.i, 220) * 2), f = kind ? -1 : 1;
+    const [px, py] = seat(R, p), X = Math.round(ox + (px + 0.5) * z), Y = Math.round(oy + (py + 0.5) * z), t = R.site.indexOf(p.by), idle = p.last === undefined ? 0 : R.day - p.last, cold = t < 0 || !!R.ruined[t] || idle > 48, kind = Math.floor(hash2(p.i, 220) * 2), f = kind ? -1 : 1;
     if (X < -40 * k || Y < -40 * k || X > g.canvas.width + 40 * k || Y > g.canvas.height + 40 * k) continue;
     g.drawImage(dig(season, cold, kind), X - 15 * k, Y - 13 * k, DW * k, DH * k);
     if (cold || idle > 12) continue; // a bloom takes them some days, and only a finished one is noted
