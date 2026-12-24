@@ -94,7 +94,7 @@ function wearIn(G: Region, live: number[]) {
   Object.assign(G, { worn: new Float32Array(n), use: new Float32Array(n), bridges: [], paved: undefined, gangs: [], season: 0 });
   for (let round = 0; round < 6; round++) {
     survey(G, live);
-    G.use!.fill(0), (G.fords = []);
+    G.use!.fill(0); G.fords = [];
     for (let y = 0; y < 3; y++, regrow(G.worn!, 1)) for (const a of live) {
       const to = live.filter((b) => b !== a && (round > 2 || close.has(a * 100 + b))).map((b) => G.route(a, b)), all = to.reduce((s, r) => s + 1 / r.days, 0);
       for (const r of to) { const trips = (2 * TRIPS) / r.days / all; walk(G, r.path, trips * REAL * (1 + CART), y ? 0 : trips, a); }
@@ -214,7 +214,7 @@ function build(R: Realm, f: Ford) {
   const own = Math.min(p.goods, stock(workshop, 'stockGoods')), sum = (p.goods - own) * nails;
   take(farm, 'stockFood', p.eat, bread);
   take(workshop, 'stockGoods', own, nails);
-  take(market, 'stockGoods', p.goods - own, nails / 4), (sim.craftFund += sum * (0.75 - SALES_TAX)), (sim.treasury += sum * SALES_TAX); // shared out as any sale over that counter is
+  take(market, 'stockGoods', p.goods - own, nails / 4); sim.craftFund += sum * (0.75 - SALES_TAX); sim.treasury += sum * SALES_TAX; // shared out as any sale over that counter is
   if (!old) G.bridges!.push({ i: f.i, at: 0, of: BRIDGE.days, wear: 0, by: R.site[w] });
   const stay = 2 * d + work / crew.reduce((s, q) => s + grip(borrow(sim, q, work / CREW)), 0);
   send(R, crew, { w, i: f.i, till: R.tick + Math.max(1, Math.round(stay * TICKS_PER_DAY)), work: work / stay, fund: p.pay });

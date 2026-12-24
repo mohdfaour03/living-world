@@ -24,7 +24,7 @@ Everything is in `src/sim/ways.ts`, and the map and the search for the best way 
 - **How a world begins.** On untouched ground each town sends out as many cargoes as towns here do, 15 a year, more of them the nearer the other town is. They tread it by
   the same rules for 18 years, for the first nine only to their neighbours. Bridges stand where they are worth it, and each town has as much made road as it can keep.
 
-**What is simpler than it was.** All parties go at one pace, and people on foot gain from a made road as carts do. Real walkers went 3 miles an hour on any road (travel
+**What is simpler than it was.** People on foot gain from a made road as carts do. Real walkers went 3 miles an hour on any road (travel
 diaries of the 1660s to 1830s). A party counts the days of the road as it was when it left. No landlord or church has to keep a bridge, nobody leaves
 money for one, there are no ferries and no tolls. Half-made road does not wear. **There are no stone bridges:** the one on the Brent cost about as much as ten framed houses (1530), and at
 such prices a timber one, built again and again, is always the better bargain. Real ones were gifts of the rich and the church.
@@ -36,7 +36,7 @@ users pay by use, and that a new world's long roads grew out of the short ones b
 Not written anywhere: where the roads run, which of them come together, how much road there is, which rivers have a bridge and how long a broken one stays broken, that the made
 road begins at the gate and where it ends, and how much of it a town keeps.
 
-By the reckoning used for bridges no town would ever make a road: at 90 cargoes a year it saves about 15 coins on a tile, and keeping up that tile takes work worth 18, and making it 290. That is why
+By the reckoning used for bridges no town would ever make a road: at 90 parties a year it saves about 15 coins on a tile, and keeping up that tile takes work worth 18, and making it 290. That is why
 it is a duty here and not a choice, and it may be why it was one in England.
 
 ## Which numbers are guesses
@@ -68,8 +68,8 @@ it is a duty here and not a choice, and it may be why it was one in England.
 `WAYS` in `ways.ts` switches it off: `worn` everything, `bridges`, `roads` and `mud` one part each.
 
 ## Expectations, written before the run
-Written on 24 December, before any run larger than a test of the script. Not blind: about 15 worlds of two to five towns had been watched for up to seven years. In them journeys at the start were 3 to 10% shorter than
-before, winter journeys about a quarter longer than summer ones, and bridges that were taken away came back within one to three years. Nothing below was moved to fit that.
+Written on 24 December, before any run larger than a test of the script. Not blind: about 20 worlds of two to five towns had been watched for up to nine years. On eight islands of five towns a journey took 2.72 days in
+summer and 3.63 in winter at the start, against 2.83 before, and bridges that were taken away came back within one to three years. Nothing below was moved to fit that.
 To be compared: the same worlds with `worn` on and off, five towns of about 150 people, 80 years.
 
 1. **Journeys take about as long as before.** Over a whole year the mean journey between two towns is 0.9 to 1.1 times as long as with the drawn roads. In winter it is 1.15 to 1.4 times the summer one.
@@ -84,6 +84,7 @@ To be compared: the same worlds with `worn` on and off, five towns of about 150 
 7. **Fewer ways than pairs.** Towns share their roads: there are 0.4 to 0.8 times as many road tiles as if every pair had its own. Mine.
 8. **Nobody starves for it.** The change in hunger and in deaths has a 95% range that includes none, and its upper end is below +10%. The danger is winter: help and grain take a quarter longer on the way.
 
-If 8 fails, look at winter trade first. `mud` off shows whether that is it.
+If 8 fails, look at winter first. Help is sent to towns up to 3.5 days away and wars are fought up to 3.8: of 80 pairs of towns 60 were that near for help in summer, 42 in
+winter and 53 before. `mud` off shows whether that is it.
 
 ## What it showed
