@@ -3,7 +3,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Realm, type Party } from '../src/sim/realm.ts';
-import type { Simulation } from '../src/sim/sim.ts';
+import { isPublic, type Simulation } from '../src/sim/sim.ts';
 import type { Building, Person } from '../src/sim/types.ts';
 import { loadRealm, saveRealm } from '../src/sim/persist.ts';
 import { TILE } from '../src/sim/world.ts';
@@ -229,4 +229,35 @@ test('nobody founds a workshop while they are on the road', { todo: 'maybeFound(
   for (let i = 0; i < 40; i++) own.maybeFound();
   const who = T.businesses.slice(was).map((b: Building) => T.people[b.ownerId]);
   assert.ok(!who.some((q) => q?.away), `${who.length} founded by people who are not there`);
+});
+
+// ---------------------------------------------------------------- two jobs
+/** In a new town where everybody is given work on the day they arrive, one of them was just asking for some. */
+function twoJobs() {
+  const T = make('rook', 1, 90).towns[0], W = T.world, m = W.byType.market[0];
+  days(T.realm!, 1);
+  while (T.tick % DAY !== 60) T.realm!.step();
+  const p = T.people[m.ownerId], b = W.byType.workshop[0];
+  p.parents = []; p.partnerId = -1; p.rep = 0; p.daysUnemployed = 0;
+  for (const x of T.businesses) x.slots = x.employees.length;
+  b.slots++; b.cash = 5000;
+  p.act = { kind: 'seekjob', dest: W.byType.townhall[0].id, arrived: true, start: T.tick, until: T.tick, dur: 1, with: -1 };
+  T.realm!.step();
+  return { T, p, m, b };
+}
+test('somebody who was given work while asking for some does not get a second job', { todo: "finish() in mind.ts calls tryHire() without looking whether they have work by now; older, seen when settlers arrive" }, () => {
+  const { T, p } = twoJobs();
+  assert.equal(T.world.buildings.filter((b) => b.employees.includes(p.id)).length, 1, 'on the lists of two places');
+});
+test('the market of a new town does not wait for a keeper who works elsewhere', { todo: 'site() in works.ts takes whoever is on the list for a pair of hands, and of two keepers sends only the first: the job counts as going on (go), nobody else is asked, and it stands still for ever' }, () => {
+  const { T, p, m, b } = twoJobs();
+  assert.ok(p.jobId === b.id && m.employees.includes(p.id) && !isPublic(m), 'this needs the fault above'); // once that is mended this test can go
+  const other = m.employees.find((id) => id !== p.id && T.people[id].jobId === m.id)!;
+  for (const id of m.employees.slice()) if (id !== p.id && id !== other) T.leaveJob(T.people[id], 'quit');
+  m.employees = [p.id, other];
+  m.work = { is: 'again', to: 0, all: 6, left: 6, goods: 0, come: 0, by: -1, crew: [], done: 0, go: false, wait: 0, hewn: true, bare: true };
+  let going = 0;
+  for (let d = 0; d < 5; d++) { m.slots = 2; days(T.realm!, 1); if (m.work?.go) going++; } // in this town a third is taken on after a week; in a small one never
+  assert.ok(p.jobId === b.id && going === 5, 'nothing to see: he has left the shop');
+  assert.ok(!m.work || m.work.left < 6, 'under way for five days with a keeper in the shop, and nothing done');
 });
