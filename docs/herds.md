@@ -108,3 +108,26 @@ The ranges come from the sources named or are marked as mine.
 If number 6 or 7 comes out above its range the first thing to ask is whether new farms can get oxen at all, and not what the loss without them is.
 
 ## What it showed
+40 worlds of 40 years, with animals and without, commit e2b625e, with every other rule of that day on (iron and mills too). In brackets is the 95% range over the worlds; changes are for pairs of worlds begun alike.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | 12 to 30 oxen for a hundred people after 40 years | 29.3 (25.7 to 33.1); cows 20.9, from 11 on the first day | held, at the top |
+| 2 | 10 to 40% of homes have a cow, and they have at least half as much money again | 33.8% (28.9 to 39.3); 55 times the money of the middle home without | held; the gap is far larger than I wrote |
+| 3 | Milk is 2 to 6% of all that is eaten | 6.1% (5.5 to 6.8); 82% of homes with small children have milk of a morning | just above |
+| 4 | Work on the land is 85 to 97% of what full teams would do | 94.0% (92.5 to 95.2) | held |
+| 5 | An ox costs 1 to 3 times the loaves it cost on the first day | 1.38 times (1.21 to 1.58) | held |
+| 6 | Bread 0 to 20% dearer than without animals | +8.6% (4.9 to 12.1) | held |
+| 7 | Days gone hungry 0 to 50% more | +15% (-2 to 36) | cannot tell; the figure is inside |
+| 8 | Deaths: a range that includes none and ends below +15% | **+6.5% (3.0 to 10.5)** | **missed** |
+| 9 | A town has its oxen back 8 to 20 years after a murrain | one murrain in 1,600 town-years, back in 3.2 years | cannot tell |
+
+Five held, one missed, three cannot be told or are just outside.
+
+**In plain words.** Herds neither die out nor overrun the island: after forty years there is an ox for every three or four people and a cow in a third of the homes. Cows end up with the rich, far more than I
+expected, and still four homes in five with small children have milk, the poorest hardly less than the richest. Small children die less often with animals (-6.5% in the 160-world run of the same day).
+
+**What it costs.** The land yields 6% less than with full teams, bread is a twelfth dearer, and 6.5% more people die. Three quarters of the days on which a farm has nothing to pull fall in a farm's first two
+years: **a new farm starts without an ox, and two in five new farms have none to hire either.** That is the cause the page named in advance, and it is a rule, not nature: nobody who founds a farm thinks of
+the team, nobody lends for one, and a farm may only buy while its till holds the price and three days' wages. A way of deciding that lets a founder see what a farm needs would do more than another rule
+about oxen ([by-hand.md](by-hand.md)). Until then the animals are held back with iron and mills.
