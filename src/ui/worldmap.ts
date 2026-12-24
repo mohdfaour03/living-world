@@ -9,7 +9,8 @@ import { SLOTS } from './render.ts';
 import { Pix, ink, inks } from './pix.ts';
 import { Land, ROCK, S, SEA, SEAWARD } from './land.ts';
 import { sailing } from './boats.ts';
-import { boatsIn, gangs, place, seaWay } from './given.ts';
+import { boatsIn, gangs, millOf, place, seaWay, teamOf, turning } from './given.ts';
+import { diggings, mark, tradesKey } from './diggings.ts';
 
 const ZOOMS = [3, 4, 5, 6, 8, 12, 16, 24];
 /** Roofs by how a house is built: thatch, slate or thatch on a frame, tiles. Light, dark. */
@@ -18,7 +19,7 @@ const WALLS = inks(['#eadfc6', '#b9a98a', '#8f8a80', '#6a655e']);
 const TIMBER = inks(['#dcb172', '#9b7044']);
 const RUBBLE = [['#7d8a55', '#8e8778', '#5f5a50'], ['#6f8249', '#8e8778', '#5f5a50'], ['#8a8a4c', '#8e8778', '#5f5a50'], ['#e6eef4', '#a7a49c', '#6b675f']].map(inks);
 /** A town as seen from far above: every second house, and every workplace, where it really stands and in the state it is in. */
-interface Mini { cv: HTMLCanvasElement; key: string; at: number; boats: number; lights: [number, number][]; low: number; wide: number }
+interface Mini { cv: HTMLCanvasElement; key: string; at: number; boats: number; lights: [number, number][]; low: number; wide: number; mills: [number, number, number][] }
 const MW = 72, MH = 60; // art pixels, with the market square in the middle
 
 export const townColor = (R: Realm, i: number) => (R.root(i) < SLOTS.length ? SLOTS[R.root(i)] : '#9c9c9c');
@@ -170,11 +171,11 @@ export class WorldMap {
     const R = this.realm, sim = R.towns[i], W = sim.world, lost = R.ruined[i];
     const old = this.minis[i], now = performance.now();
     if (old && now - old.at < 400) return old;
-    const key = `${season}/${W.version}/${lost ? 1 : 0}/${W.buildings.length}`;
+    const key = `${season}/${W.version}/${lost ? 1 : 0}/${W.buildings.length}/${lost ? '' : tradesKey(W.byType.workshop) + '/' + tradesKey(W.byType.farm)}`;
     if (old && old.key === key) { old.at = now; old.boats = lost ? 0 : boatsIn(sim); return old; }
     const g = new Pix(MW, MH, MW >> 1, (MH >> 1) + 2);
     const G = R.region, home = G.sites[R.site[i]];
-    const lights: [number, number][] = [];
+    const lights: [number, number][] = [], mills: [number, number, number][] = [];
     let low = 4, wide = 6;
     const homes = W.buildings.filter((b) => !b.gone && (b.type === 'house' ? b.id % 2 === 0 : ['farm', 'workshop', 'tavern', 'school', 'clinic'].includes(b.type)));
     const spot = (b: (typeof homes)[number]): [number, number] => {
@@ -200,6 +201,7 @@ export class WorldMap {
         g.rect(x - 1, y - 1, w, 1, TIMBER[0]); g.rect(x, y + 2, w - 2, 1, TIMBER[1]);
         continue;
       }
+      if (!lost && !house && mark(g, b, x, y)) { mills.push([x + 1, y - 2, b.id]); continue; }
       const shell = lost || (house && !b.residents.length && wear > 0.8);
       g.rect(x - 1, y + 1, w, 2, WALLS[lost ? 3 : wear > 0.55 || (house && !b.residents.length) ? 1 : 0]);
       g.set(x + w - 2, y + 1, WALLS[lost ? 3 : 1]); g.set(x + w - 2, y + 2, WALLS[lost ? 3 : 1]);
@@ -212,7 +214,7 @@ export class WorldMap {
       if (shell) g.set(x + ((b.id >> 1) % 2), y, WALLS[3]);
       if (house && b.residents.length && !lost) lights.push([x, y + 1]);
     }
-    const m: Mini = { cv: g.canvas(old?.cv), key, at: now, boats: lost ? 0 : boatsIn(sim), lights, low, wide };
+    const m: Mini = { cv: g.canvas(old?.cv), key, at: now, boats: lost ? 0 : boatsIn(sim), lights, low, wide, mills };
     this.minis[i] = m;
     return m;
   }
@@ -265,6 +267,8 @@ export class WorldMap {
     for (const a of live) for (const b of live) if (a < b && R.tie(a, b).allied && (this.selected < 0 || this.selected === a || this.selected === b)) line(a, b, 'rgba(120,225,140,0.75)', [3, 5], 2);
     for (const w of R.wars) if (w.end < 0 && !R.ruined[w.a] && !R.ruined[w.b]) line(w.a, w.b, 'rgba(235,70,70,0.95)', [8, 6], 3);
 
+    diggings(R, g, ox, oy, z, Math.max(1, Math.round(u)), season, dark);
+
     // towns: a miniature of each, so that a big one looks big, and one that is falling down looks it
     const k = Math.max(1, Math.round(z / 6 + 0.35));
     const minis = R.site.map((_s, i) => this.mini(i, season));
@@ -276,6 +280,11 @@ export class WorldMap {
       if (dark > 0.4) {
         g.fillStyle = '#ffd97a';
         m.lights.forEach(([lx, ly], h) => { if (hash2(i * 50 + h, 5) < 0.6) g.fillRect(x + lx * k, y + ly * k, k, k); });
+      }
+      for (const [mx, my, id] of m.mills) { // the sails: upright, or aslant every other moment while they turn
+        const b = R.towns[i].world.buildings[id], go = turning(R.towns[i], b), at = go && Math.floor(now / 260 + id) % 2, X = x + mx * k, Y = y + my * k;
+        g.fillStyle = go ? '#f6f0e0' : '#a98f6c';
+        for (let q = -4; q <= 4; q++) if (q) { if (at) { g.fillRect(X + Math.round(q * 0.75) * k, Y + Math.round(q * 0.75) * k, k, k); g.fillRect(X + Math.round(q * 0.75) * k, Y - Math.round(q * 0.75) * k, k, k); } else { g.fillRect(X + q * k, Y, k, k); g.fillRect(X, Y + q * k, k, k); } }
       }
       if (m.boats) this.port(R.site[i]).slice(0, m.boats).forEach(([bx, by], n) => { // drawn up or moored, sail down, and a jetty for the first of them
         const X = Math.round(ox + (bx + 0.5) * z), Y = Math.round(oy + (by + 0.5) * z), r = (a: number, b: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(X + a * k, Y + b * k, w * k, h * k); };
@@ -352,6 +361,17 @@ export class WorldMap {
         r(-4, -1, 5, 2, '#8a5a32');
         r(-4, -4, 5, 3, p.kind === 'settlers' ? '#f2efe6' : p.kind === 'aid' ? '#53c556' : p.food ? '#e3bd4b' : p.goods ? '#8b909b' : '#b48a5c');
         r(-3, 1, 1, 1, '#2f2118'); r(-0, 1, 1, 1, '#2f2118');
+        const n = teamOf(p);
+        if (n) { // the pole, a pair of oxen with one hidden behind the other, and the carter beside them
+          r(1, 0, 2, 0.5, '#6b4a2b');
+          for (let q = Math.min(2, Math.ceil(n / 2)) - 1; q >= 0; q--) for (const [dy, c, d] of n > 1 ? [[-1, '#c79a63', '#8a6238'], [0, '#7a4a30', '#51301f']] as const : [[0, '#7a4a30', '#51301f']] as const) {
+            const a = 3 + q * 4.5;
+            r(a, -2 + dy, 3, 1.5, c); r(a + 3, -2.5 + dy, 1, 1.5, c); r(a + 3.5, -3 + dy, 0.5, 0.5, '#efe3c8');
+            if (!dy) { r(a + (step ? 0 : 0.5), -0.5, 0.5, 1.5, d); r(a + (step ? 2.5 : 2), -0.5, 0.5, 1.5, d); }
+          }
+          r(2, -1.5, 1, 1, '#e6b98f'); r(2, -0.5, 1, 2, '#5f7fa3'); r(2.5, -3.5, 0.5, 2.5, '#d9b06a');
+          continue;
+        }
         r(1, 0, 2, 0.5, '#6b4a2b'); // the shafts, and whoever pulls
         r(3, -3, 1, 1, '#e6b98f'); r(3, -2, 1, 2, '#5f7fa3');
         r(step ? 3 : 2.5, 0, 0.5, 2, '#4a321c'); r(step ? 3 : 4, 0, 0.5, 2, '#4a321c');
