@@ -1,0 +1,296 @@
+// Building, tools, carts, care and settlers all at once: nothing may come from nowhere, and half-built places must not trip a day.
+// Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Realm, type Party } from '../src/sim/realm.ts';
+import { isPublic, type Simulation } from '../src/sim/sim.ts';
+import type { Building, Person } from '../src/sim/types.ts';
+import type { Order } from '../src/sim/tools.ts';
+import { dailyWorks, groundwork, standing, toil } from '../src/sim/works.ts';
+
+const DAY = 144, YEAR = 48;
+const make = (seed: string, towns: number, population: number) => new Realm({ seed, towns, population });
+const days = (R: Realm, n: number) => { for (let i = 0; i < n * DAY; i++) R.step(); };
+const morning = (R: Realm) => { while (R.tick % DAY !== 1) R.step(); };
+const sum = <T>(a: Iterable<T>, f: (x: T) => number) => { let s = 0; for (const x of a) s += f(x); return s; };
+const here = (T: Simulation) => T.living.filter((p) => p.alive && !p.away);
+/** Rules that are nobody's business but the town's own, which these tests need to call or to listen to. */
+type Inside = Simulation & { wholesale(): void };
+type InsideRealm = Realm & { settle(): void; plant(p: unknown): void; admit(g: Person[], from: number, to: number): void; arrive(p: Party): void };
+
+// ---------------------------------------------------------------- the books
+const coins = (R: Realm) => sum(R.towns, (T) => sum(T.people, (p) => p.money) + sum(T.world.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund) + sum(R.parties, (p) => p.coin + sum(p.group, (q) => q.money));
+/** Everything there is to eat: in barns, shops, cupboards and bags, and on the roads. What the dead had on them stays on them. */
+const meals = (R: Realm) => sum(R.towns, (T) => sum(T.world.buildings, (b) => b.stockFood + b.food) + sum(T.people, (p) => (p.gone === 'left' ? 0 : p.pack)) + sum(T.depots, (d) => (d.kind === 'food' ? d.stock : 0))) + sum(R.parties, (p) => p.food + sum(p.group, (q) => q.pack));
+/** Everything made and not used up: on shelves, on the roads and lying at building sites. */
+const wares = (R: Realm) => sum(R.towns, (T) => sum(T.world.buildings, (b) => b.stockGoods + (b.work?.come ?? 0)) + sum(T.depots, (d) => (d.kind === 'goods' ? d.stock : 0))) + sum(R.parties, (p) => p.goods);
+
+/** Sets of tools and carts, by how much use is left in them. */
+const gear = (R: Realm) => [sum(R.towns, (T) => sum(T.world.buildings, (b) => b.tools ?? 0)), sum(R.towns, (T) => sum(T.world.buildings, (b) => b.carts ?? 0)) + sum(R.parties, (p) => p.cart?.life ?? 0)];
+
+const ATE = new Set(['eat_home', 'eat_pack', 'eat_tavern', 'snack', 'lunch', 'lunch_bought']); // one meal each
+/**
+ * Every step of a world, with the books closed after each. Coins, meals and goods may only move, but for what is listed here:
+ * the harvest and the workbench make things, mouths, purses, sites and damp use them up, and strangers and the river bring and take.
+ */
+function ledger(R: Realm, tools = true) {
+  const seen = { reaped: 0, eaten: 0, bought: 0, made: 0, built: 0, tools: 0, river: 0, strangers: 0, robbed: 0, moved: 0 };
+  // what one step took in and let out
+  let c = 0, m = 0, g = 0, ate = 0, bought = 0, rounding = 0;
+  const shut = new Set<Building>(), heard = new Set<Simulation>(), put = new Map<Order, number>(); // the stuff each tool and cart on order called for
+  const inside = R as InsideRealm;
+  const around = (f: () => void) => { const a = [coins(R), meals(R), wares(R)]; f(); return [coins(R) - a[0], meals(R) - a[1], wares(R) - a[2]]; };
+  /** A robber gets up to 140 coins and a fifth of the food, and the rest of the load is never seen again. An older rule, left as it is. */
+  const arrive = inside.arrive.bind(R);
+  inside.arrive = (p) => {
+    const n = R.totals.robbed, d = around(() => arrive(p));
+    if (R.totals.robbed === n) return;
+    c += d[0]; m += d[1] - p.food; g += d[2] - p.goods; // what was on the road was off the books when they got there
+    seen.robbed++;
+  };
+  /** Movers find three meals a head in the cupboard. See the last test here. */
+  const admit = inside.admit.bind(R);
+  inside.admit = (q, from, to) => { const d = around(() => admit(q, from, to)); m += d[1]; seen.moved += d[1]; };
+  const listen = () => {
+    for (const T of R.towns) if (!heard.has(T)) {
+      heard.add(T);
+      const log = T.log.bind(T), note = T.note.bind(T), river = (T as Inside).wholesale.bind(T);
+      T.log = (p, k, e) => { if (ATE.has(k)) ate++; else if (k === 'goods') bought++; else if (k === 'debt_cleared') rounding += 0.5; return log(p, k, e); };
+      T.note = (k, e) => {
+        if (k === 'arrival') { // from beyond the island, with their savings and five meals a head in the new cupboard
+          const q = T.people.slice(-e!.n!);
+          c += sum(q, (p) => p.money);
+          if (q[0].homeId >= 0) m += q.length * 5;
+          seen.strangers += q.length;
+        }
+        if (k === 'closed') shut.add(T.world.buildings[e!.b!]); // what lay there for tools and carts goes to the others in the trade
+        note(k, e);
+      };
+      (T as Inside).wholesale = () => {
+        const out = T.totals.exported, into = T.totals.imported, crumbs = { food: 0, goods: 0 };
+        const loads = T.depots, d = around(river);
+        for (const x of loads) if (!T.depots.includes(x)) crumbs[x.kind] += x.stock; // the last fifth of a meal is swept out with the straw: an older rule
+        const sold = T.totals.exported - out, relief = T.totals.imported - into, goods = -d[2] - crumbs.goods;
+        assert.ok(Math.abs(d[1] - relief + sold + crumbs.food) < 1e-6 && goods > -1e-6, `the river: food ${d[1]}, sold ${sold}, bought ${relief}, goods ${d[2]}`);
+        assert.ok(Math.abs(d[0] - (0.22 * sold - 3.2 * relief + 2.2 * goods)) < 1e-6, `the river paid ${d[0]} for ${sold} food and ${goods} goods`);
+        c += d[0]; m += d[1]; g += d[2];
+        seen.river += sold - d[2];
+      };
+    }
+  };
+  /** Goods put by for tools and carts that are not finished. */
+  const held = () => sum(R.towns, (T) => sum(T.world.buildings, (b) => sum(b.making ?? [], (o) => { if (!put.has(o)) put.set(o, o.goods); return put.get(o)! - o.goods; })));
+  const bench = () => R.towns.some((T) => T.world.byType.workshop.some((w) => w.employees.some((id) => { const a = T.people[id].act; return a.kind === 'work' && a.arrived && a.dest === w.id; })));
+
+  return { seen, step() {
+    listen();
+    const night = R.tick % DAY === 0, when = `day ${R.day} at ${((R.tick % DAY) / 6).toFixed(1)}`;
+    c = m = g = ate = bought = rounding = 0;
+    shut.clear();
+    const was = [coins(R), meals(R), wares(R)], put0 = held(), busy = bench(), reaped = night ? 0 : sum(R.towns, (T) => T.reaped);
+    const kit = gear(R), dealt = R.towns.every((T) => T.world.byType.farm.every((b) => b.tools !== undefined)); // the first morning everybody has what they work with
+    const small = R.towns.flatMap((T) => T.living.filter((p) => p.alive && T.age(p) < 5).map((p) => ({ p, h: p.hunger })));
+    const jobs = R.towns.flatMap((T) => T.world.buildings.filter((b) => b.work).map((b) => ({ b, w: b.work!, come: b.work!.come, in: Math.min(b.work!.come, b.work!.goods * (1 - b.work!.left / b.work!.all)) })));
+    const ready = R.towns.flatMap((T) => T.world.buildings.flatMap((b) => (b.making ?? []).filter((o) => o.left <= 0).map((o) => ({ o, b }))));
+    let spoilt = 0;
+    if (night) for (const [i, T] of R.towns.entries()) if (!R.ruined[i]) {
+      spoilt += sum(T.world.byType.house, (h) => (h.residents.length ? 0.01 * h.food : h.food));
+      spoilt += sum(T.businesses, (b) => b.stockFood * (0.003 + 0.011 * Math.max(0, ((b.wear ?? 0) - 0.55) / 0.45)));
+    }
+    R.step();
+    const now = [coins(R), meals(R), wares(R)];
+    assert.ok(Math.abs(now[0] - was[0] - c) < rounding + 0.001, `${(now[0] - was[0] - c).toFixed(4)} coins from nowhere, ${when}`);
+
+    // small children are given part of a meal and nobody writes it down
+    const fed = small.filter((x) => x.p.hunger > x.h + 1e-9).length;
+    const crop = night ? 0 : sum(R.towns, (T) => T.reaped) - reaped, food = now[1] - was[1] - m - crop + ate + spoilt;
+    assert.ok(food < 1e-6 && food > -0.55 * fed - 1e-6, `${food.toFixed(4)} meals from nowhere and ${fed} children fed, ${when}`);
+
+    const built = sum(jobs, (x) => (x.b.work === x.w ? 0 : !x.b.ruin && x.w.left <= 1e-6 ? x.come : x.in));
+    const done = night ? sum(ready, (x) => (x.b.closed || shut.has(x.b) ? 0 : put.get(x.o)!)) : 0;
+    const made = now[2] - was[2] - g + held() - put0 + bought + built + done;
+    if (made > 1e-6) assert.ok(!night && (busy || bench()), `${made.toFixed(4)} goods, and nobody at a workbench, ${when}`);
+    assert.ok(made > -1e-6, `${(-made).toFixed(4)} goods vanished, ${when}`);
+    for (const [i, is] of (['tools', 'cart'] as const).entries()) {
+      const more = gear(R)[i] - kit[i] - (night ? ready.filter((x) => x.o.is === is).length : 0);
+      assert.ok(!tools || !dealt || more < 1e-6, `${more.toFixed(4)} ${is} that nobody made, ${when}`);
+    }
+    seen.reaped += crop; seen.eaten += ate; seen.bought += bought; seen.made += made; seen.built += built; seen.tools += done;
+  } };
+}
+type Ledger = ReturnType<typeof ledger>;
+const watch = (B: Ledger, n: number) => { for (let i = 0; i < n * DAY; i++) B.step(); };
+
+test('coins, food and goods only change hands for a whole season, with every rule at once', () => {
+  const R = make('rook', 3, 80), B = ledger(R);
+  watch(B, 24);
+  const { moved, strangers, robbed, ...must } = B.seen;
+  assert.ok(Object.values(must).every((n) => n > 0) && R.totals.caravans > 0, `too little happened to test anything: ${JSON.stringify(B.seen)}, ${R.totals.caravans} caravans`);
+});
+
+// ---------------------------------------------------------------- places that are not there yet
+for (const type of ['farm', 'workshop'] as const) test(`a ${type} that is still being built makes nothing, and its people are paid out of its own till`, () => {
+  const R = make('barn', 1, 90), T = R.towns[0], B = ledger(R);
+  days(R, 6); morning(R);
+  const o = here(T).filter((p) => !p.owner && T.age(p) > 25 && T.age(p) < 50).sort((a, b) => b.money - a.money)[0];
+  o.money = 3000;
+  const b = T.found(type, o)!, list = () => T.world.byType[type].includes(b);
+  assert.ok(b && b.work && !standing(b) && !list(), 'it was there the moment it was paid for');
+  for (const p of here(T).filter((q) => !q.owner && q.jobId < 0 && T.age(q) > 18 && T.age(q) < 60).slice(0, 3)) T.hire(p, b);
+  const till = b.cash;
+  let paid = 0, n = 0;
+  while (!standing(b) && n++ < 60 * DAY) {
+    const had = b.cash;
+    B.step(); // every coin and every meal is accounted for
+    if (standing(b)) break;
+    assert.ok(b.stockFood === 0 && b.stockGoods === 0 && b.consigned === 0, `something was made in half a ${type} on day ${T.day}: ${b.stockFood} food, ${b.stockGoods} goods`);
+    assert.ok(!list(), `half a ${type} is on the list of those that work`);
+    assert.ok(b.cash >= 0, 'an overdrawn till');
+    paid += Math.max(0, had - b.cash);
+  }
+  assert.ok(standing(b) && list(), `not finished after ${n / DAY} days`);
+  assert.ok(n > 2 * DAY, `a ${type} up in ${(n / DAY).toFixed(1)} days`);
+  assert.ok(paid > 0 && paid <= till + 1e-6, `paid out ${paid} of ${till}`);
+  watch(B, 6);
+  assert.ok(type === 'farm' ? b.stockFood + b.consigned > 0 : b.stockGoods + b.consigned + b.tools! > 0, 'finished, and still nothing is made there');
+});
+
+/** Nobody can be in, live in or work in what is not there, and every number has to be one. */
+function impossible(T: Simulation): string[] {
+  const bad: string[] = [], W = T.world;
+  for (const p of here(T)) {
+    for (const [k, v] of Object.entries(p)) if (typeof v === 'number' && Number.isNaN(v)) bad.push(`${p.first}: ${k} is ${v}`);
+    if (p.jobId >= 0 && (W.buildings[p.jobId].ruin || W.buildings[p.jobId].gone)) bad.push(`${p.first} works in a ruin, ${W.buildings[p.jobId].name}`);
+    if (p.homeId >= 0) { const h = W.buildings[p.homeId]; if (!standing(h) && !(h.work?.is === 'new')) bad.push(`${p.first} lives in ${h.name}, where nobody can`); }
+  }
+  for (const k of Object.keys(W.byType) as Building['type'][]) for (const b of W.byType[k]) if (!standing(b)) bad.push(`${b.name} is on the list and does not stand`);
+  if (![T.treasury, T.bank, T.farmFund, T.craftFund, T.wageLevel, T.soil].every(Number.isFinite)) bad.push('the town\'s books are not numbers');
+  return bad;
+}
+/** Everybody out, and off the lists. */
+function vacate(T: Simulation, b: Building) {
+  for (const id of b.employees.slice()) T.leaveJob(T.people[id], 'laid_off');
+  for (const id of b.occupants.slice()) T.people[id].act.until = T.tick;
+  const list = T.world.byType[b.type];
+  if (list.includes(b)) list.splice(list.indexOf(b), 1);
+  if (T.businesses.includes(b)) T.businesses.splice(T.businesses.indexOf(b), 1);
+}
+for (const state of ['in ruins', 'only pegged out'] as const) test(`a town whose hall, school, clinic and inn are ${state} still gets through its days`, () => {
+  const R = make('hall', 2, 80), T = R.towns[0];
+  days(R, 4); morning(R);
+  const lost = T.world.buildings.filter((b) => isPublic(b) || b.type === 'tavern');
+  assert.equal(lost.length, 4);
+  for (const b of lost) {
+    vacate(T, b);
+    if (state === 'in ruins') { b.ruin = true; b.wear = 1; b.built = T.day; } else groundwork(T, b);
+  }
+  T.treasury = 0; // nothing to build them with
+  T.nextElection = T.day + 2;
+  T.startOutbreak();
+  const B = ledger(R);
+  for (let d = 0; d < 14; d++) { // past a week of councils, an election and a feast day
+    T.treasury = Math.min(T.treasury, 100);
+    watch(B, 1);
+    assert.deepEqual(impossible(T).slice(0, 5), [], `day ${d + 1}`);
+  }
+  assert.ok(lost.every((b) => !standing(b)), 'one of them came back by itself');
+  assert.ok(here(T).some((p) => p.jobId >= 0));
+});
+
+// ---------------------------------------------------------------- new ground
+/** A party of settlers sets out, as it does when the land at home is worn out and the barns are full enough to send them off with something. */
+function expedition(seed: string) {
+  const R = make(seed, 2, 130), B = ledger(R, false); // tools: see the last tests here
+  days(R, 14); morning(R);
+  for (const T of R.towns) { T.soil = 0.8; for (const f of T.world.byType.farm) f.stockFood = (12 * T.living.length) / T.world.byType.farm.length; }
+  const away = () => R.parties.find((p) => p.kind === 'settlers');
+  const before = [coins(R), meals(R), wares(R)];
+  for (let i = 0; i < 300 && !away(); i++) (R as InsideRealm).settle();
+  const p = away();
+  assert.ok(p, 'nobody set out');
+  [coins(R), meals(R), wares(R)].forEach((x, i) => assert.ok(Math.abs(x - before[i]) < 1e-6, `${(x - before[i]).toFixed(4)} ${['coins', 'meals', 'goods'][i]} from nowhere when the settlers packed`));
+  for (const T of R.towns) T.soil = 1;
+  return { R, B, p };
+}
+
+test('settlers bring what they carry, nothing waits for them, and a year later their town stands on its own work', () => {
+  const { R, B, p } = expedition('rook'), n = p.group.length, load = { food: p.food, goods: p.goods, coin: p.coin + sum(p.group, (q) => q.money) };
+  assert.ok(load.food > 0 && load.goods > 0 && load.coin > 0);
+  const given = B.seen.moved;
+  while (R.towns.length < 3) B.step(); // the books are kept on the road and on arrival
+  const T = R.towns[2], W = T.world, day = T.day;
+  assert.equal(here(T).length, n);
+  assert.equal(B.seen.moved, given, 'food was waiting for them');
+  const has = [sum(T.people, (q) => q.money) + sum(W.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund, sum(W.buildings, (b) => b.stockFood + b.food) + sum(T.people, (q) => q.pack), sum(W.buildings, (b) => b.stockGoods + (b.work?.come ?? 0))];
+  assert.ok(Math.abs(has[0] - load.coin) < 1e-6 && has[1] >= load.food - 1e-6 && has[1] < load.food + n * 5 && Math.abs(has[2] - load.goods) < 1e-6, `they carried ${JSON.stringify(load)} and have ${has}`);
+  // the ground is pegged out and there is a market place, and that is all
+  assert.deepEqual(W.buildings.filter((b) => standing(b) && !['market', 'park', 'plaza'].includes(b.type)).map((b) => b.name), []);
+  assert.ok(W.buildings.some((b) => b.type === 'house' && b.work) && W.buildings.some((b) => b.type === 'farm' && b.work), 'nobody has begun a house or a barn');
+
+  let slept = 0;
+  for (let d = 0; d < YEAR; d++) {
+    watch(B, 1);
+    assert.deepEqual(impossible(T).slice(0, 5), [], `day ${d + 1}`);
+    slept += here(T).filter((q) => q.homeId >= 0).length / Math.max(1, here(T).length) / YEAR;
+  }
+  assert.ok(!R.ruined[2], 'given up within the year');
+  assert.ok(W.byType.house.length > 0 && W.byType.farm.length > 0, 'a year, and not one house and one barn');
+  for (const b of W.buildings) if (standing(b) && !['market', 'park', 'plaza'].includes(b.type)) assert.ok(b.built! > day, `${b.name} stands, and nobody built it`);
+  assert.ok(slept > 0.8, `on a usual night ${(100 * slept).toFixed(0)}% had a roof or a plot of their own`);
+});
+
+// ---------------------------------------------------------------- faults these tests found, which are not theirs to mend
+test('a family that moves to another town brings its food with it', { todo: 'realm.ts, admit(): the cupboard of the house they take is filled up to three meals a head, and no town has that much less' }, () => {
+  const R = make('rook', 2, 80), [A, C] = R.towns;
+  days(R, 3); morning(R);
+  const g = [A.living.find((p) => p.alive && !p.away && p.partnerId < 0 && !p.owner && A.age(p) > 20 && A.age(p) < 60)!];
+  const inside = R as unknown as { uproot(s: Simulation, g: Person[], w: string): Person[]; admit(g: Person[], from: number, to: number): void };
+  const moved = inside.uproot(A, g, C.townName), had = meals(R) + moved[0].pack;
+  inside.admit(moved, 0, 1);
+  assert.ok(Math.abs(meals(R) - had) < 1e-6, `${(meals(R) - had).toFixed(2)} meals from nowhere`);
+});
+
+test('what robbers take from a cart is somewhere afterwards', { todo: 'realm.ts, loot() and arrive(): the robber is given up to 140 coins from nowhere and a fifth of the food, and the rest of the load is gone. The same goes for the whole load when it is seized in a war' }, () => {
+  const R = make('rook', 2, 80), inside = R as InsideRealm;
+  days(R, 3); morning(R);
+  const lead = here(R.towns[0]).find((p) => !p.owner && R.towns[0].age(p) > 25)!;
+  R.declare(0, 1, 'a test');
+  const p = { id: 1, kind: 'caravan', from: 0, to: 1, start: R.tick, end: R.tick, back: false, people: [{ w: 0, id: lead.id }], group: [], food: 100, goods: 10, coin: 0, war: -1 } as Party;
+  const was = [meals(R) + 100, wares(R) + 10];
+  inside.arrive(p);
+  assert.ok(Math.abs(meals(R) - was[0]) < 1e-6 && Math.abs(wares(R) - was[1]) < 1e-6, `${(was[0] - meals(R)).toFixed(1)} meals and ${(was[1] - wares(R)).toFixed(1)} goods are nowhere`);
+});
+
+test('settlers work with what they brought from home', { todo: 'tools.ts, first(): two days after they came nobody asks any more what they brought, and their first barn takes longer than that to raise. So on the day it opens it gets a set for every hand, one more, and most of a cart, from nowhere' }, () => {
+  const { R } = expedition('rook');
+  while (R.towns.length < 3) R.step();
+  const T = R.towns[2];
+  let was = gear(R), made = 0;
+  while (!T.world.byType.farm.length) {
+    was = gear(R);
+    made = sum(R.towns, (x) => sum(x.world.buildings, (b) => (b.making ?? []).filter((o) => o.left <= 0).length));
+    R.step();
+  }
+  const now = gear(R); // the same midnight
+  assert.ok(now[0] - was[0] < made + 1e-6, `${(now[0] - was[0] - made).toFixed(1)} sets of tools from nowhere`);
+  assert.ok(now[1] - was[1] < made + 1e-6, `${(now[1] - was[1] - made).toFixed(1)} carts from nowhere`);
+});
+
+test('a town that had to stop halfway through its school builds one when it can pay again', { todo: 'works.ts, site(): after 24 days without money the half-built school is left to rot, and nothing ever begins another one, for a hall, a clinic or an inn no more than for a school' }, () => {
+  const T = make('hall', 1, 90).towns[0], b = T.world.byType.school[0];
+  vacate(T, b);
+  groundwork(T, b);
+  const day = (money: number) => {
+    T.treasury = money;
+    T.tick += DAY;
+    for (const p of T.living) p.birthDay++;
+    for (const s of T.world.byType.workshop) s.stockGoods = Math.max(20, s.stockGoods);
+    dailyWorks(T);
+    if (b.work?.go) for (const _ of b.work.crew) toil(b, 1, 1);
+  };
+  for (let d = 0; d < 3; d++) day(20000);
+  assert.ok(b.work!.left < b.work!.all, 'the work never began');
+  for (let d = 0; d < 30; d++) day(0);
+  for (let d = 0; d < 10 * YEAR; d++) day(20000);
+  assert.ok(T.world.byType.school.length > 0, 'ten years with 20,000 coins in the chest, and no school');
+});
