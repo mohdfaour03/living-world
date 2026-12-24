@@ -82,7 +82,7 @@ export const LAW = {
   life: 100, // hours of work in a thing, over the two shares above [GUESS]
   kerf: 26.7, // how many times the bare work of the new face a cut takes [pinned: 1.1 tonnes of fuel cut, split and tied in a day, Warde]
   billet: 1, // metres between two cuts in that reckoning [GUESS]
-  lumps: 0.357, // the share of broken ground that has to be sheared [pinned: 50 days to dig a hectare, French study]
+  lumps: 0.357, // the share of broken ground that has to be sheared [pinned: 50 days to dig a hectare with a blade 0.13 m broad, French study]
   deep: 0.15, // metres deep a digger breaks the ground in that reckoning [0.1 to 0.25; GUESS]
   blade: 0.1, // metres of breadth at which a digging thing does half of what a broad one does [GUESS]
   crush: 3810, // joules to rub a kilo to meal, for each unit of its hardness as pressure [pinned: 3 kilos an hour by hand, Hora and others]
