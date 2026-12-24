@@ -23,7 +23,10 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
   with the sixteen faults below mended, 154 worlds show no more deaths with all four than without them (-0.6%, -3.5 to 2.6), nor with any one of them left out
   (wood -2.4%, roads -2.6%, boats -0.7%, neighbours -1.3%, each with a range that includes none). Hunger is the same, and houses improve more slowly.
 - **Iron and smiths** ([iron.md](iron.md)), **oxen, cows and hay** ([herds.md](herds.md)), **querns and mills** ([mills.md](mills.md)), joined on 24 December on the branch `forged`.
-  In six small worlds the land yields about 15% less per farm hand with them and bread is 17% dearer, mostly because farms are short of oxen. 160 worlds are running.
+  **They make the world poorer and are held back** (`HELD_BACK` in `src/sim/rules.ts`; the page runs them only when its address ends in `?all`). Over 160 worlds of 20 years, with the three
+  on: deaths +22.5% (18.7 to 26.3), hungry days +74% (55 to 97), bread +20%, a tenth fewer people, a fifth fewer journeys by merchants. One at a time: iron +13% deaths and +49% hunger,
+  animals +5% and +23% (small children die less often with them, -6.5%), mills +5% and no clear change in hunger. Farms short of a plough or of oxen get less done, and nothing in the
+  rules lets a farm get them when it needs them most. The cause has not been put right.
 - **Sixteen faults where these rules meet were found by tests and mended** (`tests/check.test.ts`). Six were in older rules; those have switches in `src/sim/mended.ts`.
 - All sets of rules are listed in `src/sim/rules.ts`. With every one of them off, the world is version 22 to the last digit.
 

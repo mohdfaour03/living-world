@@ -18,11 +18,13 @@ import { loadRealm, saveRealm } from './sim/persist.ts';
 import { orderHTML } from './ui/realmPanels.ts';
 import { LINK_TEXT, type Links } from './sim/culture.ts';
 import { creedShares } from './sim/creed.ts';
+import { HELD_BACK, without } from './sim/rules.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number(params.get(k)) || d));
+if (!params.has('all')) without(...HELD_BACK); // see rules.ts
 let realm = new Realm({ seed: params.get('seed') ?? 'alder', towns: num('towns', 6, 1, 8), population: num('pop', 170, 60, 400) });
 let sim: Simulation = realm.towns[0]; // the town being looked at
 let view: 'world' | 'town' = 'world';

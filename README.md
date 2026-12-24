@@ -47,6 +47,7 @@ some ([docs/boats.md](docs/boats.md)). Neighbours help to put up a house and exp
 where there is none, and a smith makes it into axes, ploughshares and nails ([docs/iron.md](docs/iron.md)). Oxen pull the plough and the cart, cows give milk, and
 somebody has to mow the hay ([docs/herds.md](docs/herds.md)). Grain is ground at the quern or carried to a mill that somebody had built ([docs/mills.md](docs/mills.md)).
 Each page says what is written by hand, which numbers are guesses, what was expected before the large runs, and what they showed.
+Iron, animals and mills are held back for now: with them on, 160 worlds had a fifth more deaths. Add `?all` to the address to see them.
 
 ![A windmill with turning sails, cows on the green and oxen in a pen](pictures/windmill-and-animals.jpg)
 ![A smith at a glowing forge](pictures/smithy-at-work.jpg)

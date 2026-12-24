@@ -13,6 +13,12 @@ import { WOODS } from './woods.ts';
 import { WORKS } from './works.ts';
 
 export const RULES: Record<string, Record<string, boolean | number>> = { CARE, WORKS, TOOLS, HOME, WOODS, WAYS, BOATS, MENDED, IRON, MILLS, HERDS };
+/**
+ * Written and tested, and held back from the world people play: with these three on, 160 worlds had 22% more deaths and 74% more hungry
+ * days than without them (docs/status.md, 24 December 2026). Tests and trials still run them. The page switches them off unless its
+ * address ends in ?all.
+ */
+export const HELD_BACK = ['IRON', 'HERDS', 'MILLS'];
 /** Switch off these sets of rules, or all of them. Strengths are left as they are. */
 export function without(...names: string[]) {
   for (const n of names.length ? names : Object.keys(RULES)) for (const k in RULES[n]) if (typeof RULES[n][k] === 'boolean') RULES[n][k] = false;
