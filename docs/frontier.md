@@ -210,43 +210,51 @@ halved and doubled. It has not been started. Nothing below this line was known w
 
 ### A first look: 40 bands of 1,000 years, run on the laptop after the expectations
 This is not the run. It is the check that the old search on the head repeats round three, and a first sight of the head's search, on the
-same 40 names as round three's first 40 bands (`round3-0` to `round3-39`). Percentages are of bands.
+same 40 names as round three's first 40 bands (`round3-0` to `round3-39`). The head is `src/sim/lore.ts` as of commit `eae072d` on the
+branch `dyn-head`. Percentages are of bands.
 
 | | Round three's own (`plain`) | `old` | `head` |
 |---|---|---|---|
-| Fire put to use | 93% | 98% | 80% |
-| Cooked food | 100% | 100% | 90% |
-| A tool on a handle | 100% | 100% | 85% |
-| Sewn clothes | 100% | 100% | 100% |
-| A fired pot | 73% | 70% | 25% |
-| Sown grain | 63% | 33% | 63% |
-| Metal in use | 5% (2 bands) | 0% | 0% |
-| A charcoal fire of 1,100 degrees ever made | 23% | 28% | 10% |
-| Tries a band | 48,025 | 48,042 | 38,861 |
-| Tries that come to nothing | 95.5% | 95.4% | 89.2% |
-| Tries that make something that is not kept | 4.1% | 4.1% | 10.6% |
+| Fire put to use | 93% | 93% | 93% |
+| Cooked food | 100% | 100% | 98% |
+| A tool on a handle | 100% | 100% | 98% |
+| Sewn clothes | 100% | 95% | 98% |
+| A fired pot | 73% | 63% | 73% |
+| Sown grain | 63% | 40% | 55% |
+| Metal in use | 5% (2 bands) | 3% (1 band) | 0% |
+| A charcoal fire of 1,100 degrees ever made | 23% | 20% | 10% |
+| Tries a band | 48,025 | 48,048 | 38,985 |
+| Tries that come to nothing | 95.5% | 95.5% | 89.5% |
+| Tries that make something that is not kept | 4.1% | 4.1% | 10.3% |
 | Tries that make something that is kept | 0.1% | 0.1% | 0.2% |
-| New useful things, first and second 500 years | 15.3 and 2.0 | 14.7 and 1.6 | 15.6 and 3.3 |
-| Things a person has by them | 40.2 | 38.4 | 42.7 |
-| Ways in a head, and how many of them never done | | 63, 29% | 61, 25% |
-| At the end: cutting, digging, holding, food | 2.18, 1.03, 0.76, 2,761 | 2.19, 1.04, 0.74, 2,745 | 2.16, 1.02, 0.71, 2,669 |
+| New useful things, first and second 500 years | 15.3 and 2.0 | 14.3 and 2.2 | 16.3 and 2.9 |
+| Things a person has by them | 40.2 | 39.0 | 41.9 |
+| Ways in a head, and how many of them never done | | 64, 29% | 61, 27% |
+| Year of the first tool on a handle, middle band | 55 | 56 | 134 |
+| Year of the first cooked food, middle band | 93 | 89 | 214 |
+| At the end: cutting, digging, holding, food | 2.18, 1.03, 0.76, 2,761 | 2.26, 1.07, 0.74, 2,845 | 2.25, 1.06, 0.74, 2,763 |
 
-- **Expectation 1 held.** With `old`, fire, cooked food, a tool on a handle and sewn clothes are put to use in 98, 100, 100 and 100 of 100
-  bands, and metal in none of 40. On the next 40 names fire was at 85, where round three's own bands have 90, and metal again in none.
-- **The old search on the head is close to round three and not the same.** Over 80 bands it makes as many tries (48,081 against 48,068), as
-  many come to nothing (95.4% against 95.5%), and a charcoal fire of 1,100 degrees is made in 23% of bands against 21%. But people have 4%
-  fewer things by them (38.9 against 40.5), sown grain is put to use in 35% of bands against 55%, and a fired pot in 63% against 71%. One
-  cause is known: on the head people also tell what they tried in vain, about four tellings in ten, and such a telling passes on no thing.
-- **One difference I could not explain.** With telling switched off, sown grain was put to use in 26 of 40 bands on the head and in 11 of
-  round three's own, and on other names in 9 of 20 against 17 of 40. I looked for a cause in the rebuilt band and found none. It is not the
-  23 properties (the old 11 give 24 of 40). It is not the old script's slip that the last of the band never shows anything (carried over,
-  21 of 40). Raising passes on the same share of what is offered (0.71 against 0.70). Sown grain is taken into use only by somebody who
-  has no cooked food yet and a good digger, which happens a few times in a band, so this figure swings widely. It may be chance. I do not know.
-- **The head's search, so far.** 89.2% of its tries come to nothing (expectation 3: 86 to 93), 10.8% make something against 4.6%
-  (expectation 4: at least twice), a hot charcoal fire is made in fewer bands (expectation 6), and a head holds 61 ways (expectation 12).
-  These are 1,000 years. The expectations are about 6,000 and are not judged here.
-- **Not expected: the head's search is slower at the first things.** In 6 bands of 40 nobody had put a tool on a handle to use in 1,000
-  years, and in 8 nobody had put fire to use. With the old search every one of 80 bands had a tool on a handle. My reading, not
-  tested: the head changes one thing of a known way at a time. Tying a head to a handle needs the deed, the head and the handle all three
-  to be right, and no way that people already know is one change away from it, except through ways that do not work. The old search
-  draws all three at once. If the run shows the same, the remedy belongs in the head and not in this script.
+- **Expectation 1 held.** With `old`, fire, cooked food, a tool on a handle and sewn clothes are put to use in 93, 100, 100 and 95 of 100
+  bands, and metal in 1 band of 40.
+- **The old search on the head is close to round three and not the same.** It makes as many tries, as many come to nothing, and a hot
+  charcoal fire is made about as often. But people have 3% fewer things by them, and sown grain is put to use in 40% of bands against 63%.
+  One cause is known: on the head people also tell what they tried in vain, about four tellings in ten, and such a telling passes on no
+  thing. An earlier state of the head (`6ddaec3`) gave the same picture over 80 bands: 4% fewer things, sown grain in 35% against 55%.
+- **One difference I could not explain.** On that earlier state, with telling switched off, sown grain was put to use in 26 of 40 bands on
+  the head and in 11 of round three's own, and on other names in 9 of 20 against 17 of 40. I looked for a cause in the rebuilt band and
+  found none. It is not the 23 properties (the old 11 give 24 of 40). It is not the old script's slip that the last of the band never
+  shows anything (carried over, 21 of 40). Raising passes on the same share of what is offered (0.71 against 0.70). Sown grain is taken
+  into use only by somebody who has no cooked food yet and a good digger, which happens a few times in a band, so this figure swings
+  widely. It may be chance. I do not know.
+- **The head's search, so far.** 89.5% of its tries come to nothing (expectation 3: 86 to 93), 10.5% make something against 4.5%
+  (expectation 4: at least twice), a hot charcoal fire is made in half as many bands (expectation 6), and a head holds 61 ways
+  (expectation 12). These are 1,000 years. The expectations are about 6,000 and are not judged here.
+- **Not expected: the head's search is slower at the first things.** The middle band has its first tool on a handle in year 134, against
+  year 56 with the old search, and its first cooked food in year 214 against 89. My reading, not tested: the head changes one thing of a
+  known way at a time. Tying a head to a handle needs the deed, the head and the handle all three to be right, and no way that people
+  already know is one change away from it, except through ways that do not work. The old search draws all three at once. The remedy, if
+  one is wanted, belongs in the head and not in this script.
+- **The head is still moving, and this look moves with it.** On its first working state (`6ddaec3`) the same 40 bands gave a tool on a
+  handle in 85% of bands, fire in 80%, a fired pot in 25%, and the first tool on a handle in year 288. Between the two states the head
+  changed when a way counts as having surprised somebody, and such ways are told three times as often. So what is told matters a great
+  deal here, and the first look should be made again on the head that is joined: the commands are at the top of `scripts/bands.ts`.
