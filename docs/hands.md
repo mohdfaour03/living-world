@@ -56,8 +56,8 @@ harvests, births and illness; masters who object when somebody stays away; borro
 ## Expectations, written before the run
 Planned: 40 worlds of 40 years, five towns of about 150 people, against the same worlds with the five switches off.
 
-What had been seen when these were written: two new towns followed for a year, one pair of older towns for four years and two for nine years. In the new towns families gave 31 and 33% of
-the wage days they had in camp to the house, and neighbours did 3 and 7% of the work. In the older ones frames went from about 16 to 17 in 47 houses in nine years.
+What had been seen when these were written: two new towns followed for a year, one pair of older towns for four years and two pairs for nine years. In the new towns families gave 31 and 33% of
+the wage days they had in camp to the house, and neighbours did 3 and 7% of the work. In the two older pairs 54 of 164 houses had frames at the start and 62 of 151 after nine years.
 No number was moved because of them. Where a range below is mine and not from a source, it says so.
 
 1. **Days for the house.** A family in a tent with a job gives 15 to 50% of its working days to the house until the roof is on. There is no good source. The middle, 25%, is a guess.
