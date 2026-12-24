@@ -16,6 +16,7 @@ import { chooseCharter, install, seat, under } from './law.ts';
 import { spread, townMedian } from './polity.ts';
 import { worth } from './economy.ts';
 import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
+import { together } from './hands.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 
 export interface Party {
@@ -851,6 +852,7 @@ export class Realm {
       if (h) h.food += share;
       else head.pack += share;
     }
+    together(this.towns[from], p.group);
     const places: Building[] = [];
     if (WORKS.land) {
       for (const m of sim.world.byType.market) m.stockGoods += kit / sim.world.byType.market.length;

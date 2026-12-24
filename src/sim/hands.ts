@@ -144,6 +144,15 @@ export function endTurn(sim: Simulation, p: Person) {
   }
 }
 
+/** People who set out together are to each other what they were at home. Without this every household on the wagons was a stranger to the next. */
+export function together(old: Simulation, group: Person[]) {
+  if (!WORKS.help) return;
+  for (const p of group) for (const q of group) {
+    const was = p !== q && p.origin && q.origin ? old.people[p.origin.id].rels.get(q.origin.id) : undefined;
+    if (was && !((p.rels.get(q.id)?.fam ?? 0) >= was.fam)) p.rels.set(q.id, { ...was });
+  }
+}
+
 // ---------------------------------------------------------------- what the money is for
 /**
  * What somebody can put into a better house. First comes a year's bread for themselves and their share of the children at home: people lived
