@@ -258,21 +258,23 @@ export function toil(b: Building, out: number, shift: number) {
 /** Whether an hour's work at `b` went into the building itself, and not into what is made there. */
 export function labour(p: Person, b: Building, out: number): boolean {
   const w = b.work;
-  if (w?.go && w.crew.includes(p.id)) {
+  if (w?.go && w.left > 0 && w.crew.includes(p.id)) {
     const d = Math.min(w.left, out / 48);
     w.left -= d;
     if (p.jobId !== b.id) w.done += d; // those who work here have their wages already
     return true;
   }
-  // builders whose job is finished wait for the evening; and nothing is made in a house, or in half a barn
-  return b.type === 'house' || rising(b) || (WORKS.shops && p.jobId !== b.id);
+  // Nothing is made in a house, in half a barn, or in somebody else's shop. Whoever only came to build goes back to the bench.
+  const idle = b.type === 'house' || rising(b) || (WORKS.shops && p.jobId !== b.id);
+  if (idle && WORKS.build && p.jobId !== b.id) p.act.until = 0;
+  return idle;
 }
 
 /** Where someone in the building trade goes to work today: the shop, or the site their shop has taken on. */
 export function siteOf(sim: Simulation, p: Person, job: Building): Building {
   if (job.site === undefined) return job;
   const b = sim.world.buildings[job.site];
-  return b.work?.go && b.work.crew.includes(p.id) ? b : job;
+  return b.work?.go && b.work.left > 0 && b.work.crew.includes(p.id) ? b : job;
 }
 
 function moveIn(sim: Simulation, g: Person[], h: Building) {
@@ -438,7 +440,8 @@ function site(sim: Simulation, b: Building) {
     queue = !can && W.byType.workshop.some((s) => s !== b && s.employees.length > 1 && s.employees.some(knows));
     if (can && want > 0) supply(sim, b, want, shop);
     if (can) makeDo();
-    if (shop) for (const id of shop.employees) if (w.crew.length < Math.min(CREW, shop.employees.length - 1) && fit(sim, sim.people[id])) w.crew.push(id);
+    // no more of them than there is work for: a hand gets through about a day's work in a day
+    if (shop) for (const id of shop.employees) if (w.crew.length < Math.min(CREW, shop.employees.length - 1, Math.ceil(w.left)) && fit(sim, sim.people[id])) w.crew.push(id);
     if (purse(sim, b) < w.crew.length * wage(sim) * MARGIN) w.crew.length = 0;
     if (can) w.crew.push(...ours.slice(0, w.is === 'new' ? ours.length : Math.min(CREW, Math.max(1, ours.length - 1))));
     w.go = w.crew.length > 0 && stuff();
