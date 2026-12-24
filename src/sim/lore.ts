@@ -275,10 +275,18 @@ export class Head {
   /** The ticks of their own doings that `time` rests on. Every doing adds its ticks and takes HEAD.least off what was there. */
   spent: number;
 
-  /** How many ways they know. Only the first nWays places of the lists down to outAt count; the rest is room. */
+  /** How many ways they know. Only the first nWays places of the lists down to outN count; the rest is room. */
   nWays: number;
   /** The number of each way they know, in the order they came to know them. */
   way: Int32Array;
+  /** The part of the day each of them is begun in: what way(w).part gives, kept here so that a choice need not look it up. */
+  part: Int32Array;
+  /** The place of the next way they know that is begun in the same part of the day, -1 at the last. With `parts`, `firsts` and
+   *  `lasts` (one entry for each part of the day they know a way for) it lets a choice pass over every other way. Not saved. */
+  next: Int32Array;
+  parts: number[];
+  firsts: number[];
+  lasts: number[];
   /** The weight of evidence: 1 for each doing of their own, HEAD.seen for a seeing, HEAD.told for a telling, halved in HEAD.half years. */
   ev: Float32Array;
   /** The share of tries that came to anything, 0 to 1. */
@@ -300,6 +308,8 @@ export class Head {
   /** How much of that kind, in step with outKind: the rise of a need's level, or units of stuff with a minus for what went in.
    *  A place whose amount is 0 is empty. */
   outAmt: Float32Array;
+  /** How many of the OUT places of each way are taken. They stand first, so a choice reads no empty place. Not saved. */
+  outN: Uint8Array;
   /** In step with outKind: where that kind of stuff stands among this head's kinds (its place in `kind` to `vain`), -1 for a need
    *  or an empty place. It saves a search in every choice. It is not saved: read() finds it again. */
   outAt: Int32Array;
@@ -352,6 +362,11 @@ export class Head {
     this.spent = 0;
     this.nWays = 0;
     this.way = new Int32Array(w);
+    this.part = new Int32Array(w);
+    this.next = new Int32Array(w).fill(-1);
+    this.parts = [];
+    this.firsts = [];
+    this.lasts = [];
     this.ev = new Float32Array(w);
     this.share = new Float32Array(w);
     this.ticks = new Float32Array(w);
@@ -363,6 +378,7 @@ export class Head {
     this.outKind = new Int32Array(w * OUT);
     this.outAmt = new Float32Array(w * OUT);
     this.outAt = new Int32Array(w * OUT).fill(-1);
+    this.outN = new Uint8Array(w);
     this.nKinds = 0;
     this.kind = new Int32Array(k);
     this.worth = new Float32Array(k);
@@ -474,8 +490,9 @@ export function born(who: number, needs: number, year: number, props = 0): Head 
  * Takes a head back from a saved world: hand it what toJSON() gave, after JSON has made plain lists of it. Returns a head that
  * chooses as the one that was written out. Ways get the numbers of this process. A head that is already a head is handed back as it
  * is, so a caller may run every person through read() after loading. A list that is missing counts as empty or as zeros (who is
- * then NOBODY and year 1), so a test can write a head by hand with only the lists it cares about: a kind of stuff that stands in
- * an outcome and not in `kind` gets a place, with no worth. Anything but layout 1 is an error.
+ * then NOBODY and year 1; `from`, `last`, `tool` and `wantDay` then say nobody and never), so a test can write a head by hand with
+ * only the lists it cares about: a kind of stuff that stands in an outcome and not in `kind` gets a place, with no worth.
+ * Anything but layout 1 is an error.
  */
 export function read(saved: Partial<Saved> | Head): Head {
   if (saved instanceof Head) return saved;
@@ -489,7 +506,10 @@ export function read(saved: Partial<Saved> | Head): Head {
   h.nWays = n;
   h.nKinds = k;
   h.nThings = t;
-  for (let i = 0; i < n; i++) h.way[i] = intern(s.deed![i], s.what?.[i] ?? 0, s.with?.[i] ?? 0, s.part?.[i] ?? 0, s.set?.[i]);
+  for (let i = 0; i < n; i++) {
+    h.way[i] = intern(s.deed![i], s.what?.[i] ?? 0, s.with?.[i] ?? 0, s.part?.[i] ?? 0, s.set?.[i]);
+    link(h, i, W_PART[h.way[i]]);
+  }
   put(h.ev, s.ev);
   put(h.share, s.share);
   put(h.ticks, s.ticks);
@@ -514,6 +534,7 @@ export function read(saved: Partial<Saved> | Head): Head {
   put(h.tool, s.tool);
   put(h.top, s.top);
   for (let e = 0; e < n * OUT; e++) h.outAt[e] = h.outAmt[e] !== 0 && h.outKind[e] >= 0 ? place(h, h.outKind[e]) : -1;
+  for (let i = 0; i < n; i++) pack(h, i);
   return h;
 }
 
@@ -523,6 +544,8 @@ export function read(saved: Partial<Saved> | Head): Head {
 function roomForWay(h: Head): void {
   const n = h.way.length * 2;
   h.way = wider(h.way, n);
+  h.part = wider(h.part, n);
+  h.next = wider(h.next, n);
   h.ev = wider(h.ev, n);
   h.share = wider(h.share, n);
   h.ticks = wider(h.ticks, n);
@@ -534,6 +557,22 @@ function roomForWay(h: Head): void {
   h.outKind = wider(h.outKind, n * OUT);
   h.outAmt = wider(h.outAmt, n * OUT);
   h.outAt = wider(h.outAt, n * OUT);
+  h.outN = wider(h.outN, n);
+}
+
+/** Puts the way at place i at the end of the chain of the ways begun in its part of the day. */
+function link(h: Head, i: number, part: number): void {
+  h.part[i] = part;
+  h.next[i] = -1;
+  const q = h.parts.indexOf(part);
+  if (q < 0) {
+    h.parts.push(part);
+    h.firsts.push(i);
+    h.lasts.push(i);
+  } else {
+    h.next[h.lasts[q]] = i;
+    h.lasts[q] = i;
+  }
 }
 
 /** Gives a way a place in the head, with nothing believed of it yet. The caller has made sure they do not know it. */
@@ -541,6 +580,7 @@ function addWay(h: Head, way: number, from: number): number {
   const i = h.nWays;
   if (i === h.way.length) roomForWay(h);
   h.way[i] = way;
+  link(h, i, W_PART[way]);
   h.ev[i] = h.share[i] = h.ticks[i] = h.spread[i] = h.times[i] = 0;
   h.last[i] = -1;
   h.from[i] = from;
@@ -550,8 +590,26 @@ function addWay(h: Head, way: number, from: number): number {
     h.outAmt[e] = 0;
     h.outAt[e] = -1;
   }
+  h.outN[i] = 0;
   h.nWays = i + 1;
   return i;
+}
+
+/** Brings the places of way i that are taken to the front, in their order, and counts them. */
+function pack(h: Head, i: number): void {
+  const base = i * OUT;
+  let n = 0;
+  for (let e = base; e < base + OUT; e++) {
+    if (h.outAmt[e] === 0) continue;
+    const to = base + n++;
+    if (to === e) continue;
+    h.outKind[to] = h.outKind[e];
+    h.outAmt[to] = h.outAmt[e];
+    h.outAt[to] = h.outAt[e];
+    h.outAmt[e] = 0;
+    h.outAt[e] = -1;
+  }
+  h.outN[i] = n;
 }
 
 /** The place of a kind of stuff among this head's kinds. A kind new to them gets one, with no worth and never wanted in vain. */
@@ -613,10 +671,8 @@ function fall(levels: Levels, weights: Levels, j: number, a: number): number {
  *  levels a rise of a need counts at the relief they are used to. Not yet times the share, and no time taken off. */
 function brings(h: Head, i: number, levels: Levels | null, weights: Levels | null): number {
   let g = 0;
-  for (let e = i * OUT, end = e + OUT; e < end; e++) {
-    const a = h.outAmt[e];
-    if (a === 0) continue;
-    const k = h.outKind[e];
+  for (let e = i * OUT, end = e + h.outN[i]; e < end; e++) {
+    const a = h.outAmt[e], k = h.outKind[e];
     if (k >= 0) g += h.worth[h.outAt[e]] * a;
     else if (levels !== null) g += fall(levels, weights!, -1 - k, a);
     else g += h.relief[-1 - k] * a;
@@ -658,7 +714,7 @@ let M_HIT = new Uint8Array(16); // which kinds of an account the belief holds al
 function towards(h: Head, i: number, ra: number, kinds: ArrayLike<number>, amounts: ArrayLike<number>, n: number, weights: Levels | null): void {
   const base = i * OUT, end = base + OUT;
   if (n > M_HIT.length) M_HIT = new Uint8Array(n * 2);
-  M_HIT.fill(0, 0, n);
+  for (let q = 0; q < n; q++) M_HIT[q] = 0;
   for (let e = base; e < end; e++) {
     const a0 = h.outAmt[e];
     if (a0 === 0) continue;
@@ -699,6 +755,7 @@ function towards(h: Head, i: number, ra: number, kinds: ArrayLike<number>, amoun
     h.outKind[at] = k;
     h.outAmt[at] = a;
   }
+  pack(h, i);
 }
 
 /**
@@ -707,11 +764,13 @@ function towards(h: Head, i: number, ra: number, kinds: ArrayLike<number>, amoun
  * `was` what they believed, `more` the spread the account brings along (a teller's). Everything moves by the larger of
  * w / (evidence + w) and HEAD.least × w. The amounts move by the same rule on the evidence of the tries that came to anything
  * (evidence × share), because a try that came to nothing says nothing of them: so their mean is that of the tries that worked.
- * Returns true when the account lay more than HEAD.odd roots of the spread from what was believed. A way new to them cannot
- * surprise, and neither can a difference that is only the rounding of the lists.
+ * Returns true when the account lay more than HEAD.odd roots of the spread from what was believed. A way cannot surprise while
+ * no more than one doing's worth of evidence is behind the belief, because one result says nothing of how much results vary.
+ * Neither can a difference that is only the rounding of the lists: `size` is how large the sums were that `now` and `was` are
+ * what is left of.
  */
 function move(h: Head, i: number, w: number, came: number, ticks: number, kinds: ArrayLike<number>, amounts: ArrayLike<number>, n: number,
-  now: number, was: number, more: number, fresh: boolean, weights: Levels | null): boolean {
+  now: number, was: number, size: number, more: number, weights: Levels | null): boolean {
   const ev = h.ev[i], sh = h.share[i], least = HEAD.least;
   let r = w / (ev + w);
   if (r < least * w) r = least * w;
@@ -723,12 +782,52 @@ function move(h: Head, i: number, w: number, came: number, ticks: number, kinds:
   }
   h.share[i] = sh + r * (came - sh);
   h.ticks[i] += r * (ticks - h.ticks[i]);
-  const gap = now - was, g2 = gap * gap, sp = h.spread[i], size = Math.abs(now) + Math.abs(was);
-  const odd = !fresh && g2 > HEAD.odd * HEAD.odd * sp && g2 > 1e-12 * size * size;
+  const gap = now - was, g2 = gap * gap, sp = h.spread[i];
+  const odd = ev > 1 && g2 > HEAD.odd * HEAD.odd * sp && g2 > 1e-12 * size * size;
   h.spread[i] = sp + r * (g2 + more - sp);
   h.ev[i] = ev + w;
   if (odd) h.odd[i] = 1;
   return odd;
+}
+
+// A normal throw is drawn from 128 strips of equal area under the bell curve (the ziggurat of Marsaglia and Tsang 2000), which
+// takes one throw of the dice and no logarithm 98 times in 100. The three lists are the strips: reckoned once, never changed.
+const Z_K = new Float64Array(128), Z_W = new Float64Array(128), Z_F = new Float64Array(128), Z_R = 3.442619855899;
+(() => {
+  const m = 2147483648, v = 9.91256303526217e-3;
+  let d = Z_R, t = d;
+  const q = v / Math.exp(-0.5 * d * d);
+  Z_K[0] = Math.floor((d / q) * m);
+  Z_K[1] = 0;
+  Z_W[0] = q / m;
+  Z_W[127] = d / m;
+  Z_F[0] = 1;
+  Z_F[127] = Math.exp(-0.5 * d * d);
+  for (let i = 126; i >= 1; i--) {
+    d = Math.sqrt(-2 * Math.log(v / d + Math.exp(-0.5 * d * d)));
+    Z_K[i + 1] = Math.floor((d / t) * m);
+    t = d;
+    Z_F[i] = Math.exp(-0.5 * d * d);
+    Z_W[i] = d / m;
+  }
+})();
+
+/** A normal throw around 0, as wide as 1: the doubt of choose() and of vary(). */
+function throwOf(dice: Dice): number {
+  for (;;) {
+    const hz = (dice.next() * 4294967296) | 0, iz = hz & 127, x = hz * Z_W[iz];
+    if ((hz < 0 ? -hz : hz) < Z_K[iz]) return x;
+    if (iz === 0) {
+      // beyond the last strip: the tail of the curve
+      let a = 0, b = 0;
+      do {
+        a = -Math.log(1 - dice.next()) / Z_R;
+        b = -Math.log(1 - dice.next());
+      } while (b + b < a * a);
+      return hz > 0 ? Z_R + a : -Z_R - a;
+    }
+    if (Z_F[iz] + dice.next() * (Z_F[iz - 1] - Z_F[iz]) < Math.exp(-0.5 * x * x)) return x;
+  }
 }
 
 // ---- What callers use.
@@ -773,16 +872,13 @@ export function choose(h: Head, dice: Dice, day: number, part: number, levels: L
     C_AT = new Int32Array(n * 2);
     C_V = new Float64Array(n * 2);
   }
-  const ways = h.way, share = h.share, ticks = h.ticks, outAmt = h.outAmt, outKind = h.outKind, outAt = h.outAt, worth = h.worth;
-  const time = h.time > 0 ? h.time : 0, square = HEAD.power === 2;
+  const ways = h.way, next = h.next, share = h.share, ticks = h.ticks, outAmt = h.outAmt, outKind = h.outKind, outAt = h.outAt, outN = h.outN, worth = h.worth;
+  const time = h.time > 0 ? h.time : 0, square = HEAD.power === 2, chain = h.parts.indexOf(part);
   let m = 0;
-  for (let i = 0; i < n; i++) {
-    if (W_PART[ways[i]] !== part) continue;
+  for (let i = chain < 0 ? -1 : h.firsts[chain]; i >= 0; i = next[i]) {
     let g = 0;
-    for (let e = i * OUT, end = e + OUT; e < end; e++) {
-      const a = outAmt[e];
-      if (a === 0) continue;
-      const k = outKind[e];
+    for (let e = i * OUT, end = e + outN[i]; e < end; e++) {
+      const a = outAmt[e], k = outKind[e];
       if (k >= 0) {
         g += worth[outAt[e]] * a;
         continue;
@@ -795,7 +891,7 @@ export function choose(h: Head, dice: Dice, day: number, part: number, levels: L
     C_V[m++] = v === v ? v : -Infinity; // a belief that is no number is never the best
   }
   let top = 0; // how many are looked at: they stand first in C_AT
-  const look = HEAD.look, stray = HEAD.stray;
+  const look = Math.floor(HEAD.look), stray = Math.floor(HEAD.stray);
   if (m <= look + stray) {
     for (let q = 0; q < m; q++) {
       if (can !== undefined && !can(ways[C_AT[q]])) continue;
@@ -803,21 +899,43 @@ export function choose(h: Head, dice: Dice, day: number, part: number, levels: L
       C_V[top++] = C_V[q];
     }
   } else {
-    // the believed best that can be begun, asked from the best downwards
-    while (top < look && top < m) {
-      let b = top;
-      for (let q = top + 1; q < m; q++) if (C_V[q] > C_V[b]) b = q;
-      const ib = C_AT[b], vb = C_V[b];
-      if (can !== undefined && !can(ways[ib])) {
-        m--;
-        C_AT[b] = C_AT[m];
-        C_V[b] = C_V[m];
-        continue;
+    // the believed best are brought to the front, the best first, in one pass: a way goes in when it beats the least of them
+    for (let q = 0; q < m; q++) {
+      const v = C_V[q];
+      if (top === look && !(v > C_V[top - 1])) continue;
+      const i = C_AT[q];
+      let p = top < look ? top++ : top - 1;
+      C_AT[q] = C_AT[p];
+      C_V[q] = C_V[p];
+      for (; p > 0 && C_V[p - 1] < v; p--) {
+        C_AT[p] = C_AT[p - 1];
+        C_V[p] = C_V[p - 1];
       }
-      C_AT[b] = C_AT[top];
-      C_V[b] = C_V[top];
-      C_AT[top] = ib;
-      C_V[top++] = vb;
+      C_AT[p] = i;
+      C_V[p] = v;
+    }
+    if (can !== undefined) {
+      // asked from the best downwards: one that cannot be begun leaves, and the best of the rest moves up behind the others
+      for (let p = 0; p < top; ) {
+        if (can(ways[C_AT[p]])) {
+          p++;
+          continue;
+        }
+        let b = -1;
+        for (let q = top; q < m; q++) if (b < 0 || C_V[q] > C_V[b]) b = q;
+        for (let q = p + 1; q < top; q++) {
+          C_AT[q - 1] = C_AT[q];
+          C_V[q - 1] = C_V[q];
+        }
+        if (b < 0) top--;
+        else {
+          C_AT[top - 1] = C_AT[b];
+          C_V[top - 1] = C_V[b];
+          m--;
+          C_AT[b] = C_AT[m];
+          C_V[b] = C_V[m];
+        }
+      }
     }
     // and a few more, whatever is believed of them
     const end = top + stray;
@@ -837,22 +955,11 @@ export function choose(h: Head, dice: Dice, day: number, part: number, levels: L
   }
   if (top === 0) return -1;
   const spread = h.spread, ev = h.ev;
-  let best = -1, most = 0, spare = 0, has = false;
+  let best = -1, most = 0;
   for (let q = 0; q < top; q++) {
     const i = C_AT[q], sp = spread[i];
     let v = C_V[q];
-    if (sp > 0) {
-      // two normal throws from two throws of the dice (Box and Muller 1958); the second is kept for the next way of this choice
-      let z = spare;
-      if (has) has = false;
-      else {
-        const r = Math.sqrt(-2 * Math.log(1 - dice.next())), t = 6.283185307179586 * dice.next();
-        z = r * Math.cos(t);
-        spare = r * Math.sin(t);
-        has = true;
-      }
-      v += z * Math.sqrt(sp / (ev[i] + 1));
-    }
+    if (sp > 0) v += throwOf(dice) * Math.sqrt(sp / (ev[i] + 1));
     if (best < 0 || v > most) {
       best = i;
       most = v;
@@ -914,8 +1021,8 @@ export function learn(h: Head, day: number, way: number, out: Outcome, levels: L
     got *= came;
     later *= came;
   }
-  const now = got - out.ticks * time, was = fresh ? 0 : h.share[i] * brings(h, i, lv, wt) - h.ticks[i] * time;
-  const odd = move(h, i, 1, came, out.ticks, kinds, amounts, n, now, was, 0, fresh, wt);
+  const held = fresh ? 0 : h.share[i] * brings(h, i, lv, wt), now = got - out.ticks * time, was = held - h.ticks[i] * time;
+  const odd = move(h, i, 1, came, out.ticks, kinds, amounts, n, now, was, Math.abs(got) + Math.abs(held) + (out.ticks + h.ticks[i]) * time, 0, wt);
   h.last[i] = day;
   h.times[i] += 1;
   if (came > 0) {
@@ -985,9 +1092,9 @@ export function see(h: Head, day: number, way: number, out: Outcome, levels: Lev
   const lv = levels !== null && weights !== null ? levels : null, wt = lv !== null ? weights : null;
   const n = out.kinds.length < out.amounts.length ? out.kinds.length : out.amounts.length;
   const time = h.time > 0 ? h.time : 0, came = out.came > 0 ? out.came : 0;
-  const now = (came > 0 ? came * brought(h, out.kinds, out.amounts, n, lv, wt) : 0) - out.ticks * time;
-  const was = fresh ? 0 : h.share[i] * brings(h, i, lv, wt) - h.ticks[i] * time;
-  return move(h, i, w, came, out.ticks, out.kinds, out.amounts, n, now, was, 0, fresh, wt);
+  const got = came > 0 ? came * brought(h, out.kinds, out.amounts, n, lv, wt) : 0, held = fresh ? 0 : h.share[i] * brings(h, i, lv, wt);
+  return move(h, i, w, came, out.ticks, out.kinds, out.amounts, n, got - out.ticks * time, held - h.ticks[i] * time,
+    Math.abs(got) + Math.abs(held) + (out.ticks + h.ticks[i]) * time, 0, wt);
 }
 
 const T_K = new Int32Array(OUT), T_A = new Float64Array(OUT); // what a teller believes comes of a way, as an account
@@ -1010,9 +1117,9 @@ function told(h: Head, i: number, fresh: boolean, teller: Head, t: number, w: nu
     T_A[n++] = a;
   }
   const time = h.time > 0 ? h.time : 0, came = teller.share[t];
-  const now = came * brought(h, T_K, T_A, n, null, null) - teller.ticks[t] * time;
-  const was = fresh ? 0 : h.share[i] * brings(h, i, null, null) - h.ticks[i] * time;
-  return move(h, i, w, came > 0 ? came : 0, teller.ticks[t], T_K, T_A, n, now, was, teller.spread[t], fresh, null);
+  const got = came * brought(h, T_K, T_A, n, null, null), held = fresh ? 0 : h.share[i] * brings(h, i, null, null);
+  return move(h, i, w, came > 0 ? came : 0, teller.ticks[t], T_K, T_A, n, got - teller.ticks[t] * time, held - h.ticks[i] * time,
+    Math.abs(got) + Math.abs(held) + (teller.ticks[t] + h.ticks[i]) * time, teller.spread[t], null);
 }
 
 /**
@@ -1065,17 +1172,21 @@ export function tell(h: Head, dice: Dice, chance: number, child: boolean): numbe
 }
 
 // Scratch for vary(). Likeness is reckoned on lists that are used again at every call.
-const K_LIMIT = 1 << 20; // kinds numbered below this are looked up in a list, the rest in a map
-let U = new Float64Array(1024), U_N = 0; // the properties of the kinds met in this call, each list brought to length 1
+const K_LIMIT = 1 << 20; // kinds and deeds numbered below this are looked up in a list, the rest in a map or not at all
+let U_I = new Int32Array(1024), U_V = new Float64Array(1024), U_AT = new Int32Array(256), U_N = 0; // the properties of the kinds met in this call
 let K_AT = new Int32Array(256), K_ON = new Int32Array(256), K_NOW = 0;
 const K_FAR = new Map<number, number>();
-let SCALE = new Float64Array(16), CS = new Float64Array(16), CN = new Float64Array(16);
+let SCALE = new Float64Array(16), CS = new Float64Array(16), CN = new Float64Array(16), D_A = new Float64Array(16), D_T = new Float64Array(16);
 let D_S = new Float64Array(64), D_N = new Float64Array(64), D_ON = new Uint8Array(64);
-let V_W = new Float64Array(64);
-const SLOTS = new Int32Array(5), OPTS: (ArrayLike<number> | null)[] = [null, null, null, null];
-
-/** Where the properties of a kind stand in U for this call, each measured against the furthest this person has seen and the
- *  whole brought to length 1. -1 for a kind without properties, a role, or a thing with nothing they could compare. */
+let L_A = new Float64Array(64), L_T = new Float64Array(64), L_AON = new Int32Array(64), L_TON = new Int32Array(64), L_NOW = 0;
+let V_W = new Float64Array(256), V_E = new Float64Array(256), V_O = new Int32Array(256); // every option called to mind in one try: how likely it is held to be, on how much evidence
+let Y_PI = new Int32Array(16), Y_SLOT = new Int32Array(16), Y_AT = new Int32Array(16), Y_N = new Int32Array(16); // the ways called to mind
+const SLOTS = new Int32Array(5);
+/**
+ * The number, for this call, of the list of properties of a kind: each property measured against the furthest this person has
+ * seen and the whole brought to length 1. Only what is not 0 is kept (U_I which property, U_V how much), since most things have
+ * only a few properties. -1 for a kind without properties, a role, or a thing with nothing they could compare.
+ */
 function unit(h: Head, props: (kind: number) => ArrayLike<number> | null, kind: number): number {
   if (kind < 0) return -1;
   if (kind < K_LIMIT) {
@@ -1089,63 +1200,87 @@ function unit(h: Head, props: (kind: number) => ArrayLike<number> | null, kind: 
     if (o !== undefined) return o;
   }
   const v = props(kind), P = h.nProps;
-  let at = -1;
+  let u = -1;
   if (v) {
-    if ((U_N + 1) * P > U.length) U = wider(U, (U_N + 1) * P * 2);
-    at = U_N * P;
-    let s = 0;
+    if (U_N + 1 >= U_AT.length) U_AT = wider(U_AT, U_AT.length * 2);
+    const from = U_AT[U_N];
+    if (from + P > U_I.length) {
+      U_I = wider(U_I, (from + P) * 2);
+      U_V = wider(U_V, (from + P) * 2);
+    }
+    let to = from, s = 0;
     for (let p = 0; p < P; p++) {
       const x = (v[p] || 0) * SCALE[p];
-      U[at + p] = x;
+      if (x === 0) continue;
+      U_I[to] = p;
+      U_V[to++] = x;
       s += x * x;
     }
     if (s > 0) {
       s = 1 / Math.sqrt(s);
-      for (let p = 0; p < P; p++) U[at + p] *= s;
-      U_N++;
-    } else at = -1;
+      for (let q = from; q < to; q++) U_V[q] *= s;
+      u = U_N++;
+      U_AT[U_N] = to;
+    }
   }
   if (kind < K_LIMIT) {
     K_ON[kind] = K_NOW;
-    K_AT[kind] = at;
-  } else K_FAR.set(kind, at);
-  return at;
+    K_AT[kind] = u;
+  } else K_FAR.set(kind, u);
+  return u;
 }
 
-/** How alike two kinds are, 0 to 1: the cosine of their properties. The same kind is wholly alike, with or without properties. */
-function alike(h: Head, props: (kind: number) => ArrayLike<number> | null, a: number, aAt: number, b: number): number {
-  if (a === b) return 1;
-  if (aAt < 0) return 0;
-  const bAt = unit(h, props, b);
-  if (bAt < 0) return 0;
-  let s = 0;
-  for (let p = 0, P = h.nProps; p < P; p++) s += U[aAt + p] * U[bAt + p];
-  return s > 0 ? s : 0;
+/** Lays the properties of list u out in full in `to`, or takes them out again. */
+function lay(to: Float64Array, u: number, out: boolean): void {
+  if (u < 0) return;
+  for (let q = U_AT[u], end = U_AT[u + 1]; q < end; q++) to[U_I[q]] = out ? 0 : U_V[q];
 }
 
 /**
- * Fills V_W with how likely each option for one slot of the parent is to come to anything, as this person would reckon it from
- * what they know: the share of tries that came to anything among the ways they know of the same deed, each weighed by its evidence
- * and by how alike it is to the way that the option would make. An option nothing like anything they have tried is as likely as
- * their tries in general (`b`), which counts as one doing.
+ * How alike a kind is to the kind that one slot of the way in hand holds, 0 to 1: the cosine of their properties. The same kind
+ * is wholly alike, with or without properties. `tool` says which of the two slots is meant: each has its properties laid out in
+ * full (D_A for what is worked on, D_T for what it is worked with) and a list in which the answers of this turn are kept.
  */
-function likely(h: Head, P: Way, slot: number, opts: ArrayLike<number>, props: (kind: number) => ArrayLike<number> | null, b: number): void {
-  const nP = h.nProps, n = h.nWays, m = opts.length, ways = h.way, ev = h.ev, share = h.share;
-  K_NOW++;
-  U_N = 0;
-  if (K_FAR.size) K_FAR.clear();
-  if (nP > SCALE.length) {
-    SCALE = new Float64Array(nP);
-    CS = new Float64Array(nP);
-    CN = new Float64Array(nP);
+function near(h: Head, props: (kind: number) => ArrayLike<number> | null, tool: boolean, mine: number, mineU: number, kind: number): number {
+  if (kind === mine) return 1;
+  if (mineU < 0) return 0;
+  const u = unit(h, props, kind);
+  if (u < 0) return 0;
+  if (u >= L_A.length) {
+    L_A = wider(L_A, u * 2 + 2);
+    L_T = wider(L_T, u * 2 + 2);
+    L_AON = wider(L_AON, u * 2 + 2);
+    L_TON = wider(L_TON, u * 2 + 2);
   }
-  for (let p = 0; p < nP; p++) SCALE[p] = h.top[p] > 0 ? 1 / h.top[p] : 0;
+  const on = tool ? L_TON : L_AON, tab = tool ? L_T : L_A, full = tool ? D_T : D_A;
+  if (on[u] === L_NOW) return tab[u];
+  let s = 0;
+  for (let q = U_AT[u], end = U_AT[u + 1]; q < end; q++) s += full[U_I[q]] * U_V[q];
+  if (!(s > 0)) s = 0;
+  on[u] = L_NOW;
+  tab[u] = s;
+  return s;
+}
+
+/**
+ * For the m options standing in V_O from `off`, fills V_W with how likely each is to come to anything when it is put into one slot
+ * of the way P, as this person would reckon it from what they know: the share of tries that came to anything among the ways they
+ * know of the same deed, each weighed by its evidence and by how alike its things are to those of the way the option would make.
+ * An option nothing like anything they have tried is as likely as their tries in general (`b`), which counts as one doing.
+ * V_E gets the evidence that share rests on.
+ */
+function likely(h: Head, props: (kind: number) => ArrayLike<number> | null, P: Way, slot: number, off: number, m: number, b: number): void {
+  const nP = h.nProps, n = h.nWays, ways = h.way, ev = h.ev, share = h.share;
+  L_NOW++;
   if (slot === SLOT.deed) {
     // another deed on the same things: every deed by what it did to things like these
     let far = 0;
-    for (let j = 0; j < m; j++) if (opts[j] > far) far = opts[j];
+    for (let j = 0; j < m; j++) if (V_O[off + j] > far) far = V_O[off + j];
     if (far >= K_LIMIT) {
-      for (let j = 0; j < m; j++) V_W[j] = 1;
+      for (let j = 0; j < m; j++) {
+        V_W[off + j] = b;
+        V_E[off + j] = 0;
+      }
       return;
     }
     if (far >= D_S.length) {
@@ -1154,55 +1289,65 @@ function likely(h: Head, P: Way, slot: number, opts: ArrayLike<number>, props: (
       D_ON = new Uint8Array(far * 2 + 2);
     }
     for (let j = 0; j < m; j++) {
-      const d = opts[j];
+      const d = V_O[off + j];
       if (d >= 0) {
         D_S[d] = D_N[d] = 0;
         D_ON[d] = 1;
       }
     }
-    const aAt = unit(h, props, P.what), tAt = unit(h, props, P.with);
+    const aU = unit(h, props, P.what), tU = unit(h, props, P.with);
+    lay(D_A, aU, false);
+    lay(D_T, tU, false);
     for (let i = 0; i < n; i++) {
       const id = ways[i], d = W_DEED[id];
       if (d < 0 || d > far || D_ON[d] === 0) continue;
-      let k = alike(h, props, P.what, aAt, W_WHAT[id]);
-      if (k <= 0) continue;
-      k *= alike(h, props, P.with, tAt, W_WITH[id]) * ev[i];
+      let k = near(h, props, false, P.what, aU, W_WHAT[id]);
+      if (!(k > 0)) continue;
+      k *= near(h, props, true, P.with, tU, W_WITH[id]) * ev[i];
       D_N[d] += k;
       D_S[d] += k * share[i];
     }
+    lay(D_A, aU, true);
+    lay(D_T, tU, true);
     for (let j = 0; j < m; j++) {
-      const d = opts[j];
-      V_W[j] = d >= 0 ? (b + D_S[d]) / (1 + D_N[d]) : b;
+      const d = V_O[off + j];
+      V_W[off + j] = d >= 0 ? (b + D_S[d]) / (1 + D_N[d]) : b;
+      V_E[off + j] = d >= 0 ? D_N[d] : 0;
     }
-    for (let j = 0; j < m; j++) if (opts[j] >= 0) D_ON[opts[j]] = 0;
+    for (let j = 0; j < m; j++) if (V_O[off + j] >= 0) D_ON[V_O[off + j]] = 0;
     return;
   }
-  // another thing in one slot: what this deed did to things, where the thing in the other slot was like the parent's
-  const what = slot === SLOT.what, other = what ? P.with : P.what, oAt = unit(h, props, other);
+  // another thing in one slot: what this deed did to things, where the thing in the other slot was like the one in hand
+  const what = slot === SLOT.what, other = what ? P.with : P.what, oU = unit(h, props, other);
+  lay(what ? D_T : D_A, oU, false);
   for (let p = 0; p < nP; p++) CS[p] = CN[p] = 0;
   for (let i = 0; i < n; i++) {
     const id = ways[i];
     if (W_DEED[id] !== P.deed) continue;
-    const c = alike(h, props, other, oAt, what ? W_WITH[id] : W_WHAT[id]) * ev[i];
+    const c = near(h, props, what, other, oU, what ? W_WITH[id] : W_WHAT[id]) * ev[i];
     if (!(c > 0)) continue;
-    const at = unit(h, props, what ? W_WHAT[id] : W_WITH[id]);
-    if (at < 0) continue;
+    const u = unit(h, props, what ? W_WHAT[id] : W_WITH[id]);
+    if (u < 0) continue;
     const cs = c * share[i];
-    for (let p = 0; p < nP; p++) {
-      CN[p] += c * U[at + p];
-      CS[p] += cs * U[at + p];
+    for (let q = U_AT[u], end = U_AT[u + 1]; q < end; q++) {
+      CN[U_I[q]] += c * U_V[q];
+      CS[U_I[q]] += cs * U_V[q];
     }
   }
+  lay(what ? D_T : D_A, oU, true);
   for (let j = 0; j < m; j++) {
-    const at = unit(h, props, opts[j]);
+    const u = unit(h, props, V_O[off + j]);
     let s = 0, k = 0;
-    if (at >= 0) {
-      for (let p = 0; p < nP; p++) {
-        s += U[at + p] * CS[p];
-        k += U[at + p] * CN[p];
+    if (u >= 0) {
+      for (let q = U_AT[u], end = U_AT[u + 1]; q < end; q++) {
+        s += U_V[q] * CS[U_I[q]];
+        k += U_V[q] * CN[U_I[q]];
       }
     }
-    V_W[j] = (b + (s > 0 ? s : 0)) / (1 + (k > 0 ? k : 0));
+    if (!(s > 0)) s = 0;
+    if (!(k > s)) k = s; // rounding may not make more of what worked than of what was tried
+    V_W[off + j] = (b + s) / (1 + k);
+    V_E[off + j] = k;
   }
 }
 
@@ -1211,68 +1356,30 @@ function known(deed: number, what: number, wth: number, part: number, set: reado
   return INDEX.get(set.length ? `${deed},${what},${wth},${part},${set.join(',')}` : `${deed},${what},${wth},${part}`) ?? -1;
 }
 
-/** Draws another value for one slot of the parent, by the weights in V_W or evenly, until it gives a way this person does not
- *  know. Returns that way's number, or -1 when every option gives a way they know. */
-function another(h: Head, dice: Dice, P: Way, slot: number, opts: ArrayLike<number>, even: boolean): number {
-  const m = opts.length;
-  if (even) for (let j = 0; j < m; j++) V_W[j] = 1;
-  for (;;) {
-    let total = 0, left = 0;
-    for (let j = 0; j < m; j++) {
-      if (V_W[j] >= 0) {
-        left++;
-        total += V_W[j];
-      }
-    }
-    if (left === 0) return -1;
-    let j = -1;
-    if (total > 0) {
-      let q = dice.next() * total;
-      for (let k = 0; k < m; k++) {
-        if (!(V_W[k] > 0)) continue;
-        j = k;
-        q -= V_W[k];
-        if (q < 0) break;
-      }
-    } else {
-      let q = Math.floor(dice.next() * left);
-      for (let k = 0; k < m; k++) {
-        if (V_W[k] >= 0 && q-- === 0) {
-          j = k;
-          break;
-        }
-      }
-    }
-    if (j < 0) return -1;
-    V_W[j] = -1; // drawn: not again
-    const v = opts[j];
-    const deed = slot === SLOT.deed ? v : P.deed, what = slot === SLOT.what ? v : P.what, wth = slot === SLOT.with ? v : P.with, part = slot === SLOT.part ? v : P.part;
-    const id = known(deed, what, wth, part, P.set);
-    if (id < 0) return intern(deed, what, wth, part, P.set);
-    if (find(h, id) < 0) return id;
-  }
-}
-
 /**
  * Tries something new: a way the person knows with one slot or one setting changed.
  * Whether: with the chance how.rate × HEAD.tries, and, when how.levels are given, times how far the best way they know falls short.
  * That is 1 - (the largest fall in drive() that the believed outcome of any known way would bring, times its share) / drive(),
  * between 0 and 1, and 0 for somebody who lacks nothing.
- * From what: a known way drawn as the parent, the likelier the more they believe it comes to anything. A way counts with the share
- * of its tries that came to anything, pooled with the share of all their tries, which counts as one doing. With levels the parent
- * is instead the likelier the more they believe it would bring them now, fall and stuff, pooled the same way with what their ways
- * bring in general. A head that knows no way draws a first way, every slot from how.options(-1, slot).
- * What changes: one slot among those for which how.options(parent, slot) gives anything, or, with how.step, one setting, which is
- * multiplied or divided by 1 + how.step (and written with six digits, so that up and then down is the same way again). If the
- * slot drawn gives nothing new the others are tried. With how.props, a thing is the likelier to be put into a slot the more its
- * properties are like what that deed has done something to for this person before and the less they are like what it did nothing
- * to, and a deed the likelier the more it has done something to things like those at hand. Likeness is the cosine of the
+ * From what: they call to mind as many ways they know as a choice weighs (HEAD.look + HEAD.stray, 14), each as likely as another,
+ * and with levels the likelier the more they believe it would bring them now, fall and stuff. (What a way with little evidence
+ * would bring is pooled with what their ways bring in general, which counts as one doing.) For each they think of one slot to
+ * change, among those for which how.options(way, slot) gives anything, or, with how.step, of one setting. A head that knows no
+ * way draws a first way, every slot from how.options(-1, slot).
+ * What changes: of all the options so called to mind they take one, by the rule of choose(): belief plus doubt, and the largest
+ * wins. The belief is the chance that the new way comes to anything, as they would reckon it from what they know: the share of
+ * tries that came to anything among the ways they know of the same deed, each weighed by its evidence and by how alike its things
+ * are. So with how.props a thing is the likelier to be tried the more its properties are like what that deed has done something
+ * to for this person before and the less they are like what it did nothing to, and a deed the more it has done something to
+ * things like those in hand. An option like nothing they have tried is as likely as their tries in general, which counts as one
+ * doing. The doubt is a normal throw times the root of chance × (1 - chance) / (evidence + 1). Likeness is the cosine of the
  * properties, each measured against the furthest the person has seen (`top`), so a property nobody has kept anything of counts
- * nothing. Without how.props every option is as likely as another.
- * The new way is put into the head with HEAD.start (half) of what the parent is believed to bring, in the same time and as often,
- * with the evidence HEAD.fresh, as had from NOBODY. Its spread is the parent's and the square of what lies between the two
+ * nothing. Without how.props every option is as likely as another. A setting is multiplied or divided by 1 + how.step (and
+ * written with six digits, so that up and then down is the same way again).
+ * The new way is put into the head with HEAD.start (half) of what the way it came from is believed to bring, in the same time and
+ * as often, with the evidence HEAD.fresh, as had from NOBODY. Its spread is that way's and the square of what lies between the two
  * beliefs. It is never a way they know already: 'tried, no good' stays in the head.
- * Returns the number of the new way, or -1 when no try is made this time or nothing new can be made of the parent drawn.
+ * Returns the number of the new way, or -1 when no try is made this time or nothing new can be made of what came to mind.
  * The towns let choose() find out what it brings; a band does it at once and hands the result to learn().
  */
 export function vary(h: Head, dice: Dice, day: number, how: Vary): number {
@@ -1294,17 +1401,11 @@ export function vary(h: Head, dice: Dice, day: number, how: Vary): number {
     C_V = new Float64Array(n * 2);
   }
   const lv = how.levels && how.weights ? how.levels : null, wt = lv !== null ? how.weights! : null, ev = h.ev, share = h.share;
-  let all = 0, some = 0;
-  for (let i = 0; i < n; i++) {
-    all += ev[i];
-    some += ev[i] * share[i];
-  }
-  const b = some > 0 ? some / all : 0; // the share of all their tries that came to anything
-  let total = 0;
+  let total = 0; // with levels: what each way would bring them now, summed. Without: 0, and every way is as likely as another
   if (lv !== null) {
     const d = drive(lv, wt!);
     if (!(d > 0)) return -1;
-    let most = 0, sum = 0;
+    let most = 0, sum = 0, all = 0;
     for (let i = 0; i < n; i++) {
       let f = 0, g = 0;
       for (let e = i * OUT, end = e + OUT; e < end; e++) {
@@ -1319,64 +1420,124 @@ export function vary(h: Head, dice: Dice, day: number, how: Vary): number {
       g = f + share[i] * g;
       C_V[i] = g > 0 ? g : 0;
       sum += ev[i] * C_V[i];
+      all += ev[i];
     }
     const short = most >= d ? 0 : 1 - most / d;
     if (!(short > 0) || (short < 1 && dice.next() >= short)) return -1;
     const g0 = all > 0 ? sum / all : 0;
     for (let i = 0; i < n; i++) total += C_V[i] = (g0 + ev[i] * C_V[i]) / (1 + ev[i]);
-  } else {
-    for (let i = 0; i < n; i++) total += C_V[i] = (b + ev[i] * share[i]) / (1 + ev[i]);
   }
-  let pi = n - 1;
-  if (total > 0) {
-    let q = dice.next() * total;
+  // the ways that come to mind, one slot of each, and every option for that slot
+  const likeness = !!how.props && h.nProps > 0, rows = Math.max(1, Math.floor(HEAD.look) + Math.floor(HEAD.stray));
+  let b = 1; // the share of all their tries that came to anything; 1 while nothing ever did, which leaves the weights in step
+  if (likeness) {
+    let all = 0, some = 0;
     for (let i = 0; i < n; i++) {
-      q -= C_V[i];
-      if (q < 0) {
-        pi = i;
-        break;
+      all += ev[i];
+      some += ev[i] * share[i];
+    }
+    if (some > 0) b = some / all;
+    K_NOW++;
+    U_N = U_AT[0] = 0;
+    if (K_FAR.size) K_FAR.clear();
+    if (h.nProps > SCALE.length) {
+      SCALE = new Float64Array(h.nProps);
+      CS = new Float64Array(h.nProps);
+      CN = new Float64Array(h.nProps);
+      D_A = new Float64Array(h.nProps);
+      D_T = new Float64Array(h.nProps);
+    }
+    for (let q = 0; q < h.nProps; q++) SCALE[q] = h.top[q] > 0 ? 1 / h.top[q] : 0;
+  }
+  if (rows > Y_PI.length) {
+    Y_PI = new Int32Array(rows);
+    Y_SLOT = new Int32Array(rows);
+    Y_AT = new Int32Array(rows);
+    Y_N = new Int32Array(rows);
+  }
+  let used = 0;
+  for (let a = 0; a < rows; a++) {
+    let pi = n - 1;
+    if (total > 0) {
+      let q = dice.next() * total;
+      for (let i = 0; i < n; i++) {
+        q -= C_V[i];
+        if (q < 0) {
+          pi = i;
+          break;
+        }
+      }
+    } else pi = Math.floor(dice.next() * n);
+    const parent = h.way[pi], P = TABLE[parent];
+    let nSlots = 0;
+    for (let s = 0; s < 4; s++) {
+      const o = how.options(parent, s);
+      if (o && o.length) SLOTS[nSlots++] = s;
+    }
+    if (how.step && P.set.length) SLOTS[nSlots++] = 4;
+    Y_PI[a] = pi;
+    Y_AT[a] = used;
+    Y_N[a] = 0;
+    if (nSlots === 0) continue;
+    const slot = SLOTS[nSlots > 1 ? Math.floor(dice.next() * nSlots) : 0];
+    const o = slot === 4 ? null : how.options(parent, slot), m = o ? o.length : 2;
+    if (used + m > V_W.length) {
+      V_W = wider(V_W, (used + m) * 2);
+      V_E = wider(V_E, (used + m) * 2);
+      V_O = wider(V_O, (used + m) * 2);
+    }
+    Y_SLOT[a] = slot;
+    Y_N[a] = m;
+    if (o !== null) for (let j = 0; j < m; j++) V_O[used + j] = o[j];
+    else V_O[used] = V_O[used + 1] = Math.floor(dice.next() * P.set.length); // one setting, a step up or a step down
+    if (likeness && o !== null && slot !== SLOT.part) likely(h, how.props!, P, slot, used, m, b);
+    else {
+      // another setting or another part of the day of the same way: as likely to come to anything as that way itself
+      for (let j = 0; j < m; j++) {
+        V_W[used + j] = (b + ev[pi] * share[pi]) / (1 + ev[pi]);
+        V_E[used + j] = ev[pi];
       }
     }
-  } else pi = Math.floor(dice.next() * n);
-  const parent = h.way[pi], P = TABLE[parent];
-  let nSlots = 0;
-  for (let s = 0; s < 4; s++) {
-    const o = how.options(parent, s);
-    OPTS[s] = o && o.length ? o : null;
-    if (OPTS[s]) SLOTS[nSlots++] = s;
+    used += m;
   }
-  if (how.step && P.set.length) SLOTS[nSlots++] = 4;
-  let id = -1;
-  for (let left = nSlots; left > 0 && id < 0; left--) {
-    const r = left > 1 ? Math.floor(dice.next() * left) : 0, slot = SLOTS[r];
-    SLOTS[r] = SLOTS[left - 1];
+  // belief plus doubt for every option. Where nothing is known of likeness the throw alone decides, so each is as likely as another
+  for (let k = 0; k < used; k++) {
+    const c = V_W[k], sp = c * (1 - c);
+    V_W[k] = !likeness ? dice.next() : sp > 0 ? c + throwOf(dice) * Math.sqrt(sp / (V_E[k] + 1)) : c + 1e-9 * dice.next();
+  }
+  // the largest wins, unless it is a way they know already: then the next largest
+  let id = -1, pi = -1;
+  while (id < 0) {
+    let k = -1;
+    for (let q = 0; q < used; q++) if (V_W[q] > -Infinity && (k < 0 || V_W[q] > V_W[k])) k = q;
+    if (k < 0) return -1;
+    V_W[k] = -Infinity;
+    let a = rows - 1;
+    while (Y_AT[a] > k || Y_N[a] === 0) a--;
+    pi = Y_PI[a];
+    const P = TABLE[h.way[pi]], slot = Y_SLOT[a], v = V_O[k];
+    let was = -1;
     if (slot === 4) {
-      // one setting a step up or down; if they know that way, the other direction
-      const q = Math.floor(dice.next() * P.set.length), up = dice.next() < 0.5;
-      for (let turn = 0; turn < 2 && id < 0; turn++) {
-        const set = P.set.slice(), f = 1 + how.step!;
-        set[q] = Number(((turn === 0) === up ? set[q] * f : set[q] / f).toPrecision(6));
-        const was = known(P.deed, P.what, P.with, P.part, set);
-        if (was < 0) id = intern(P.deed, P.what, P.with, P.part, set);
-        else if (find(h, was) < 0) id = was;
-      }
-      continue;
+      // the first of the two places is a step up, the second a step down
+      const set = P.set.slice(), f = 1 + how.step!;
+      set[v] = Number((k === Y_AT[a] ? set[v] * f : set[v] / f).toPrecision(6));
+      was = known(P.deed, P.what, P.with, P.part, set);
+      if (was < 0) id = intern(P.deed, P.what, P.with, P.part, set);
+    } else {
+      const deed = slot === SLOT.deed ? v : P.deed, what = slot === SLOT.what ? v : P.what, wth = slot === SLOT.with ? v : P.with, part = slot === SLOT.part ? v : P.part;
+      was = known(deed, what, wth, part, P.set);
+      if (was < 0) id = intern(deed, what, wth, part, P.set);
     }
-    const opts = OPTS[slot]!;
-    if (opts.length > V_W.length) V_W = new Float64Array(opts.length * 2);
-    const even = !how.props || slot === SLOT.part || h.nProps === 0;
-    if (!even) likely(h, P, slot, opts, how.props!, b > 0 ? b : 1);
-    id = another(h, dice, P, slot, opts, even);
+    if (was >= 0 && find(h, was) < 0) id = was;
   }
-  OPTS[0] = OPTS[1] = OPTS[2] = OPTS[3] = null;
-  if (id < 0) return -1;
-  // the new way: half of what the parent is believed to bring, in the same time and as often, on almost no evidence
+  // the new way: half of what the way it came from is believed to bring, in the same time and as often, on almost no evidence
   const i = addWay(h, id, NOBODY), from = pi * OUT, to = i * OUT;
   for (let q = 0; q < OUT; q++) {
     h.outKind[to + q] = h.outKind[from + q];
     h.outAmt[to + q] = HEAD.start * h.outAmt[from + q];
     h.outAt[to + q] = h.outAt[from + q];
   }
+  pack(h, i);
   h.share[i] = h.share[pi];
   h.ticks[i] = h.ticks[pi];
   const gap = h.share[pi] * (brings(h, pi, lv, wt) - brings(h, i, lv, wt));
