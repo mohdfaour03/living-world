@@ -77,6 +77,9 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'snack': return 'Ate some of it on the spot.';
     case 'no_food': return 'Looked for something to eat and found nothing.';
     case 'bought': return `Bought ${e.n} food at ${b} for ${coins(e.m)}.`;
+    case 'wood': return `Brought in firewood for ${b}.`;
+    case 'wood_sold': return `Cut firewood for ${b} and was paid ${coins(e.m)}.`;
+    case 'wood_bought': return `Paid ${o} ${coins(e.m)} for firewood.`;
     case 'goods': return `Bought something nice at ${b} for ${coins(e.m)}.`;
     case 'shop_fail': return `Left ${b} empty-handed.`;
     case 'drink': return `Had a drink at ${b}.`;
@@ -343,6 +346,7 @@ const ACT_LABEL: Record<string, [string, string]> = {
   festival: ['At the festival', 'Heading to the festival'],
   protest: ['Protesting', 'Marching to the square'],
   jailed: ['Locked up', 'Being taken to the lock-up'],
+  wood: ['Felling trees', 'Fetching wood'],
 };
 
 export function activity(sim: Simulation, p: Person): string {
@@ -358,6 +362,7 @@ export function activity(sim: Simulation, p: Person): string {
   }
   if (!b) return l[0];
   const where = b.id === p.homeId ? 'home' : b.name;
+  if (a.kind === 'wood') return a.arrived ? l[0] : a.load ? `Bringing wood to ${where}` : 'Going out for wood';
   if (!a.arrived) return `${l[1]} (${where})`;
   if (a.kind === 'home') return 'At home';
   return `${l[0]} at ${where}`;
@@ -408,6 +413,7 @@ export function thought(sim: Simulation, p: Person): string {
     case 'school': return pick(['When is the break?', 'I think I actually understand this.', 'I hope nobody asks me the answer.']);
     case 'shop': return p.money < 15 ? pick(['Prices again. I have to count every coin.', 'What can I afford today?']) : pick(['The pantry is running low.', 'Bread, and maybe something nice.']);
     case 'social': return p.t.extra > 0.6 ? pick(['Who is about tonight?', 'I need people around me.', 'There is always a story going round.']) : pick(['A quiet corner will do.', 'I should show my face, I suppose.']);
+    case 'wood': return a.load ? pick(['This should see us through a few days.', 'Heavier with every step.']) : pick(['It is further every year.', 'We will want more than this before the frost.']);
     case 'visit': return `I wonder how ${name(a.with)} is doing.`;
     case 'date': return pick([`Time with ${name(a.with)}. Good.`, `I hope ${name(a.with)} is in a good mood.`, `I like who I am around ${name(a.with)}.`]);
     case 'leisure': return pick(['A little time for myself.', 'Nothing to do and nowhere to be.', 'The light is nice at this hour.']);

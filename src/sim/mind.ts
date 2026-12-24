@@ -11,6 +11,7 @@ import { WORKS, labour, siteOf } from './works.ts';
 import { craft, grip, makeshift, skilled, takeUp } from './tools.ts';
 import { spread } from './polity.ts';
 import { FORCE, SHARE } from './culture.ts';
+import { chop, errand, setOut } from './woods.ts';
 
 // ------------------------------------------------------------------ being somewhere
 function placeInside(p: Person, b: Building) {
@@ -64,7 +65,7 @@ function nearest(sim: Simulation, p: Person, type: BType, stocked = false): Buil
  */
 const PLEASURE: Partial<Record<ActKind, number>> = {
   date: 0.16, social: 0.13, festival: 0.14, visit: 0.12, play: 0.12, leisure: 0.09, eat: 0.05, home: 0.05,
-  shop: -0.01, school: -0.03, work: -0.05, seekjob: -0.08, clinic: -0.08, beg: -0.15, steal: -0.1, jailed: -0.2,
+  shop: -0.01, school: -0.03, work: -0.05, seekjob: -0.08, clinic: -0.08, beg: -0.15, steal: -0.1, jailed: -0.2, wood: -0.03,
 };
 
 /** Hours by which someone's body clock runs late (or early). Latest around nineteen, earlier with every decade after (Roenneberg et al. 2004; Fischer et al. 2017). */
@@ -110,6 +111,7 @@ export function updatePerson(sim: Simulation, p: Person) {
       0.03 + 0.06 * Math.min(1, p.money / 60) + bad - p.ache - idle - (p.drinker ? 0.05 : 0) + (a.arrived ? joy(PLEASURE[a.kind] ?? 0, p.energy) : -0.03);
     p.mood = clamp(p.mood + (target - p.mood) * (a.arrived && a.kind === 'sleep' ? 0.1 : 0.22), 0, 1);
   }
+  if (a.kind === 'wood') return void (chop(sim, p) && decide(sim, p));
   if (!a.arrived) {
     move(sim, p);
     if (!a.arrived) return;
@@ -688,6 +690,8 @@ export function decide(sim: Simulation, p: Person) {
   const school = age < 16 ? nearest(sim, p, 'school') : null;
   if (school && day % 6 !== 5 && hour >= 7.25 && hour < 13) consider('school', 1.2);
 
+  const wood = errand(sim, p, age, hour);
+  if (wood) consider('wood', wood.urge);
   const evening = hour >= 17 && hour < 22;
   consider(
     age < 14 ? 'play' : 'social',
@@ -723,6 +727,8 @@ export function decide(sim: Simulation, p: Person) {
       return begin(sim, p, 'eat', home ?? W.buildings[p.inside], 3);
     case 'shop':
       return begin(sim, p, 'shop', market!, 3);
+    case 'wood':
+      return setOut(sim, p, wood!);
     case 'work':
       return begin(sim, p, 'work', siteOf(sim, p, job!), 1);
     case 'school':

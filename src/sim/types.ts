@@ -73,6 +73,9 @@ export interface Building extends Rect {
   carts?: number; // usable carts kept here: 1 is a new one, 0.4 one with four tenths of its days left
   making?: Order[]; // tools and carts being made here, the first one being worked on now
   asked?: number; // 1 when a merchant wanted a cart yesterday and there was none
+  // woods.ts
+  logs?: number; // firewood on the stack, in days of an ordinary home's fire
+  cold?: boolean; // not enough of it to burn today
 }
 
 export interface Traits {
@@ -136,7 +139,8 @@ export type ActKind =
   | 'festival'
   | 'protest'
   | 'jailed'
-  | 'away';
+  | 'away'
+  | 'wood';
 
 export interface Action {
   kind: ActKind;
@@ -146,6 +150,11 @@ export interface Action {
   until: number;
   dur: number;
   with: number; // companion person id or -1
+  // fetching wood (woods.ts), to the house `dest`: on the way out until there is a load, cutting while `arrived`, then home with it
+  bring?: number; // days of fire they mean to bring
+  load?: number; // and what they have on them now
+  due?: number; // what they are paid for it, if it is for others
+  cart?: boolean; // they have a cart with them
 }
 
 /** Compact event record. Turned into prose only when someone looks at it. */

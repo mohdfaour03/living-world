@@ -28,6 +28,7 @@ import { holds, remember, setGoal, yearEnd } from './psyche.ts';
 import { firstArts, pickUp, practise, tillage } from './arts.ts';
 import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
 import { dailyTools } from './tools.ts';
+import { dailyWoods, oldWoods } from './woods.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
 import { crowded, firstIll, shelter } from './home.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
@@ -182,6 +183,7 @@ export class Simulation {
       for (const b of this.businesses) b.cash = b.stockFood = b.stockGoods = 0;
     }
     oldHouses(this, !!opts.empty); // once every chest is filled, so that who could pay for repairs can be asked
+    oldWoods(this, !!opts.empty);
     this.living = this.people.slice();
     this.seasonMult = SEASON_YIELD[this.season];
     if (!opts.empty) this.note('founded', { n: pop });
@@ -1086,6 +1088,7 @@ export class Simulation {
       if (p.alive && !p.away && !p.sick && p.jobId < 0 && a >= 16 && a < 65 && p.jailUntil <= this.tick) this.tryHire(p);
     }
     dailyTools(this);
+    dailyWoods(this);
     if (day % DAYS_PER_SEASON === DAYS_PER_SEASON - 1) this.holdFestival();
     if (day % 3 === 0) this.maybeFound();
     if (day >= this.nextElection) seat(this);

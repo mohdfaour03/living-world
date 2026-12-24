@@ -26,6 +26,7 @@ export class Region {
   tiles: Uint8Array;
   elev: Float32Array;
   road: Uint8Array;
+  cleared?: Uint8Array; // woods.ts: 0 as it was, 1 felled, 2 growing back
   sites: Site[] = [];
   private routes = new Map<number, Route>();
 

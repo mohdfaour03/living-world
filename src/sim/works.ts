@@ -9,6 +9,7 @@ import { hash2 } from './rng.ts';
 import { TILE } from './world.ts';
 import { remember } from './psyche.ts';
 import { borrow, grip } from './tools.ts';
+import { hew } from './woods.ts';
 
 /**
  * Switches. With all of them off the world is the one it was before this file, byte for byte.
@@ -71,6 +72,7 @@ export interface Work {
   own?: boolean; // a family is doing it with its own hands, on the days nobody employs them
   home?: boolean; // whoever ordered it means to live in it
   who?: number; // the tenant paying for it, when the owner does not
+  hewn?: boolean; // its timber has been felled
 }
 
 /** What can be seen from the street. The map is painted again only when this changes. */
@@ -469,6 +471,7 @@ function site(sim: Simulation, b: Building) {
       return;
     }
   }
+  if (w.go) hew(sim, w);
   if (!queue) w.wait = w.go ? 0 : w.wait + 1; // waiting one's turn is not giving up
   // whoever lives on the plot goes on trying, and what the town began for itself waits until it can go on
   if (w.wait <= YEAR / 2 || (w.is === 'new' && (b.residents.length || (b.type !== 'house' && townPays(b))))) return;
