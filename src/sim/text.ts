@@ -74,8 +74,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'lent_dry': return `Lent ${o} a hand with their house and was given nothing to eat.`;
     case 'stayed_away': return `Was asked to lend ${o} a hand with their house, and did not go.`;
     case 'school': return `Went to lessons at ${b}.`;
-    case 'eat_home': return e.n ? 'Shared what little there was at home.' : 'Ate a meal at home.';
-    case 'pottage': return e.n ? 'Shared what little pottage there was.' : 'Ate pottage at home. There was no flour.';
+    case 'eat_home': return e.s ? (e.n! < 1 ? 'Shared what little pottage there was.' : 'Ate pottage at home. There was no flour.') : e.n ? 'Shared what little there was at home.' : 'Ate a meal at home.';
     case 'quern': return 'Sat down to the quern.';
     case 'to_mill': return `Took grain to ${b}.`;
     case 'milled': return `Had ${Math.round(e.n ?? 0)} meals of grain ground at ${b}.`;

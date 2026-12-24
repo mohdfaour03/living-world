@@ -80,20 +80,20 @@ The switches in `MILLS` leave one part out: `mill` (quern only), `still`, `stale
 ## Expectations, written before the run
 Planned: worlds of 40 years with five towns of about 150 people, all rules against `MILLS` off, and against `mill` off.
 
-**Not blind.** About two dozen small worlds of two to seven years had been seen, one to three towns each. The rules were changed after looking. At first no
+**Not blind.** About thirty small worlds of two to seven years had been seen, one to three towns each, most of them while the rules were still changing. The rules were changed after looking. At first no
 mill was ever built, because everybody carried only their own handful there. Then the owner counted on grain that was not in the pantries.
 And a twentieth of all flour went off each day, which ate food for no good reason. No number was moved to get more mills.
 The ranges are mine where no source is named.
 
-1. **Hours at the quern.** In towns without a mill 9 to 13 minutes of the day shown on the clock a head, which stands for 6 to 10 real hours a week in a home of five. Hora and others
-   have 7 to 9 for a family of seven. More here, because children are slow and people sit down to it for small amounts. Small worlds: 10.6 and 11.5.
+1. **Hours at the quern.** In towns without a mill 7 to 12 minutes of the day shown on the clock a head, which stands for 5 to 9 real hours a week in a home of five. Hora and others
+   have 7 to 9 for a family of seven. More here, because children are slow and people sit down to it for small amounts. Small worlds: 10.6 to 11.5 in an ordinary year, 6 to 8 in a hungry one.
 2. **Most towns get a mill, soon.** Of the towns with more than 150 people where bread usually costs less than 2.5, 70 to 100% have one standing after ten years. Of towns with fewer than
-   80 people at most a quarter. Small worlds: five of six bigger towns began one in the second year, or at the end of the first.
-3. **Half is still ground by hand.** From the second year of a mill on, 25 to 60% of what is eaten at home in that town was ground there. In England about 1300 it was more like four fifths (from memory). Small worlds: 18 to 56%.
+   80 people at most a quarter. Small worlds, eight towns of 140 to 250 people: six had one standing by the third year, one began in the fourth, and one, with dear bread, had none after four years.
+3. **Half is still ground by hand.** From the second year of a mill on, 20 to 55% of what is eaten at home in that town was ground there. In England about 1300 it was more like four fifths (from memory). Small worlds: 15 to 54%.
 4. **Dear bread keeps the quern going.** Where bread usually costs more than 3.3, less than a fifth goes to the mill, and fewer than half of those towns ever build one.
 5. **It saves less than one would think.** The time for flour altogether, with the way and the queue, is 5 to 35% less in towns with a mill than in the same worlds without.
 6. **Not everybody gets their money back.** The owner's yearly return is 3 to 15% of the cost in the middle mill, and 20 to 60% of mills stand empty at least once in 40 years.
-7. **Pottage is for hard times.** 2 to 20% of dinners at home, and at least twice as many in the dearest fifth of years as in the cheapest.
+7. **Pottage is for hard times.** 2 to 20% of dinners and suppers at home (nobody notes it of a meal eaten at work), and at least twice as many in the dearest fifth of years as in the cheapest.
 8. **Nobody goes hungry or dies of it.** The change in days without food and in deaths against `MILLS` off has a 95% range that includes none, with an upper end below +20% for hunger and below +10% for deaths.
 
 If number 8 fails, the first place to look is whether grinding takes hours from the farms.

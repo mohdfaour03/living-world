@@ -56,7 +56,7 @@ test('switched off, nobody has flour, grinds, or puts up a mill', () => {
   days(R, 20);
   const T = R.towns[0];
   assert.ok(T.world.buildings.every((b) => b.flour === undefined && b.craft === undefined));
-  assert.ok(T.living.every((p) => p.act.kind !== 'grind' && !p.journal.some((e) => ['quern', 'pottage', 'to_mill'].includes(e.c))));
+  assert.ok(T.living.every((p) => p.act.kind !== 'grind' && !p.journal.some((e) => ['quern', 'to_mill'].includes(e.c) || e.s === 'pottage')));
 });
 
 test('without flour the pot is boiled: it fills as well, and is a little less of a pleasure', () => {

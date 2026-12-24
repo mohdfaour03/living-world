@@ -330,7 +330,7 @@ function eatHere(sim: Simulation, p: Person, b: Building) {
     if (part) {
       b.food -= part;
       p.hunger = Math.min(1, p.hunger + 0.55 * part);
-      sim.log(p, bread(p, b, part) ? 'eat_home' : 'pottage', part < 1 ? { n: part } : undefined);
+      sim.log(p, 'eat_home', !bread(p, b, part) ? { n: part, s: 'pottage' } : part < 1 ? { n: part } : undefined);
       return;
     }
   }
