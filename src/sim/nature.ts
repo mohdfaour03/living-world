@@ -8,7 +8,7 @@ import { clamp, hash2, hashSeed } from './rng.ts';
 
 /** What a thing is like. Deeds and laws read these and nothing else. */
 export interface Stuff {
-  hard: number; // hardness on the scale of Mohs
+  hard: number; // hardness on the scale of Mohs; for what has no place on it, the number whose cube gives its measured pressure (LAW.hv)
   tough: number; // work to break it: kJ for a square metre of new face
   stiff: number; // GPa
   dense: number; // kilos in a litre
@@ -77,14 +77,14 @@ export const LAW = {
   fine: 0.5, // the keenest edge a stuff holds is 1 + fine / (coarse + grain) [GUESS]
   coarse: 0.12, // see fine [GUESS]
   dull: 2, // time lost to a worn edge, for each time the work is as hard as the edge [GUESS; wear goes with hardness, Archard]
-  chip: 1e-4, // time lost to a chipped edge: this times keenness to the fourth, times the hardness of the work, over toughness [GUESS]
+  chip: 9.1e-4, // time lost to a chipped edge: this times keenness to the fourth, times the hardness of the work as pressure, over toughness [pinned: a blade of tough fine rock chops best at 60 degrees; memory of ground blades, 50 to 80]
   life: 100, // hours of work in a thing, over the two shares above [GUESS]
-  kerf: 25.4, // how many times the bare work of the new face a cut takes [pinned: 1.1 tonnes of firing cut in a day, Warde]
+  kerf: 26.7, // how many times the bare work of the new face a cut takes [pinned: 1.1 tonnes of firing cut in a day, Warde]
   billet: 1, // metres between two cuts in that reckoning [GUESS]
-  lumps: 0.342, // the share of broken ground that has to be sheared [pinned: 50 days to dig a hectare, French study]
+  lumps: 0.275, // the share of broken ground that has to be sheared [pinned: 50 days to dig a hectare, French study]
   deep: 0.15, // metres deep a digger breaks the ground in that reckoning [0.1 to 0.25; GUESS]
   blade: 0.1, // metres of breadth at which a digging thing does half of what a broad one does [GUESS]
-  crush: 1020, // joules to rub a kilo to meal, for each unit of its hardness as pressure [pinned: 3 kilos an hour by hand, Hora and others]
+  crush: 3820, // joules to rub a kilo to meal, for each unit of its hardness as pressure [pinned: 3 kilos an hour by hand, Hora and others]
   over: 2, // how much harder on the scale of Mohs a rubbing thing has to be [GUESS]
   grit: 0.3, // the grain at which a rubbing face does half of what a rough one does [GUESS]
   press: 5, // kilos at which a rubbing thing does half of what a heavy one does [GUESS]
@@ -94,7 +94,7 @@ export const LAW = {
   drag: 0.4, // friction of a thing dragged over ground [0.3 to 0.6; memory]
   roll: 0.06, // what rolling asks at one metre across, as friction; it goes with one over the root of the width [0.04 to 0.15; memory]
   bump: 0.2, // friction added for each part of roundness that is missing [GUESS]
-  axle: 21, // kilos a pin of 5 cm bears for each kJ of its toughness; it goes with the cube of its width [GUESS]
+  axle: 21, // kilos a pin or a dragged pole of 5 cm bears for each kJ of its toughness; it goes with the cube of its width [GUESS]
   pole: 1, // metres from which a stiff thing can be dragged with a load on it [GUESS]
   arms: 5, // kilos of loose stuff that arms hold [GUESS]
   load: 0.75, // kilos in a litre of what is carried [seed corn; memory]
@@ -143,7 +143,7 @@ export const LAW = {
   smite: 0.3, // hours to beat a kilo [GUESS]
   cased: 8, // hours at red heat in which a thirsty metal takes up most of its carbon [4 to 12; memory]
   steely: 0.5, // hardness gained with the carbon taken up [GUESS]
-  quench: 2.5, // hardness gained in the quench [2 to 3: such metal scratches at 6.5 to 7.5; memory]
+  quench: 2.5, // hardness gained in the quench [2 to 3: such metal bears 600 to 900 kilos on a square thousandth of a metre; memory]
   eutectoid: 0.4, // the share of its thirst at which the quench does all it can [0.8 parts in 100 of 2.1; memory]
   brittle: 0.2, // the share of toughness that is left after the quench [GUESS]
   cold: 1.08, // hardness gained by one cold beating, as a factor [GUESS: about 2.5 times the pressure after four]
@@ -168,7 +168,7 @@ export const LAW = {
   rock: 3, // hardness from which a blow strikes an edge and a hammer is a hammer [GUESS]
   hammer: 0.2, // kilos from which a thing can be struck or beaten with [GUESS]
   softer: 1, // how much softer on the scale of Mohs a hammer, a wedge or a borer may be than what it works [GUESS]
-  soft: 2, // hardness below which nothing takes an edge by rubbing [GUESS]
+  soft: 1, // hardness below which nothing takes an edge by rubbing [GUESS]
   liquid: 0.9, // the wetness from which a thing is a liquid, or full of one [GUESS]
   dry: 0.5, // the wetness below which a thing burns or kindles [GUESS]
   flake: 0.3, // the share of a piece that the hardest blow strikes off [GUESS]
@@ -227,29 +227,29 @@ export const RAW: Raw[] = [
   ['sandstone', 'hill river', 'hand', 0.5, 20, { hard: [6, 7], tough: [0.01, 0.05], stiff: [10, 30], dense: [2.2, 2.6], grain: [0.2, 1], long: 0.3, wide: 0.25, thick: 0.12, round: [0.5, 0.75], shine: 0.02, inGround: 1e4, inAir: 1e4 }],
   ['limestone', 'hill shore', 'hand', 0.5, 20, { hard: [3, 4], tough: [0.01, 0.04], stiff: [30, 60], dense: [2.3, 2.7], grain: [0.01, 0.1], long: 0.3, wide: 0.25, thick: 0.12, round: [0.5, 0.75], shine: [0.03, 0.1], inGround: 1e4, inAir: 1e4 }],
   ['green stone', 'mountain hill', 'dig', 2, 5, { hard: [3.5, 4], tough: [0.01, 0.04], stiff: [40, 60], dense: [3.6, 4], grain: [0.05, 0.5], long: 0.05, wide: 0.04, thick: 0.03, shine: [0.4, 0.6], smelt: [1085, 1200], bound: [2.4, 3], gives: [0.1, 0.4], inGround: 1e4, inAir: 1e4 },
-    { hard: [2.5, 3], tough: [60, 200], stiff: [110, 130], dense: [8.9, 8.96], grain: [0.02, 0.05], melt: 1085, shine: [0.6, 0.9], inGround: [500, 5000], inAir: [1000, 1e4] }],
+    { hard: [2.3, 2.6], tough: [60, 200], stiff: [110, 130], dense: [8.9, 8.96], grain: [0.02, 0.05], melt: 1085, shine: [0.6, 0.9], inGround: [500, 5000], inAir: [1000, 1e4] }],
   ['red stone', 'hill river', 'dig', 1.5, 5, { hard: [5, 6.5], tough: [0.01, 0.05], stiff: [50, 150], dense: [3.5, 5.2], grain: [0.01, 0.5], long: 0.05, wide: 0.04, thick: 0.03, shine: [0.1, 0.3], smelt: [1150, 1250], bound: [7, 7.6], gives: [0.15, 0.35], inGround: 1e4, inAir: 1e4 },
-    { hard: [4, 4.5], tough: [50, 150], stiff: [190, 210], dense: [7.6, 7.87], grain: [0.02, 0.1], melt: 1538, thirst: [0.015, 0.021], shine: [0.4, 0.65], inGround: [50, 500], inAir: [100, 1000] }],
+    { hard: [3.1, 3.6], tough: [50, 150], stiff: [190, 210], dense: [7.6, 7.87], grain: [0.02, 0.1], melt: 1538, thirst: [0.015, 0.021], shine: [0.4, 0.65], inGround: [50, 500], inAir: [100, 1000] }],
   ['tin stone', 'river mountain', 'dig', 2, 2, { hard: [6, 7], tough: [0.01, 0.04], stiff: [80, 150], dense: [6.8, 7.1], grain: [0.05, 1], long: 0.01, wide: 0.008, thick: 0.005, shine: [0.2, 0.4], smelt: [950, 1100], bound: [4.7, 5], gives: [0.3, 0.6], inGround: 1e4, inAir: 1e4 },
-    { hard: [1.5, 1.8], tough: [20, 60], stiff: [45, 50], dense: [7.26, 7.31], grain: [0.02, 0.05], melt: 232, shine: [0.6, 0.8], inGround: [500, 5000], inAir: [1000, 1e4] }],
-  ['clay', 'river plain', 'dig', 0.5, 5, { hard: [1, 1.5], tough: [0.001, 0.005], stiff: [0.005, 0.02], dense: [1.7, 2], grain: [0.001, 0.005], long: 0.2, wide: 0.15, thick: 0.1, plastic: [0.8, 1], sinter: [550, 700], firm: [100, 144], soil: [0.3, 0.5], damp: [0.6, 0.9], inGround: 1e4, inAir: 1e4 }],
+    { hard: [1.15, 1.45], tough: [20, 60], stiff: [45, 50], dense: [7.26, 7.31], grain: [0.02, 0.05], melt: 232, shine: [0.6, 0.8], inGround: [500, 5000], inAir: [1000, 1e4] }],
+  ['clay', 'river plain', 'dig', 0.5, 5, { hard: [0.3, 0.6], tough: [0.001, 0.005], stiff: [0.005, 0.02], dense: [1.7, 2], grain: [0.001, 0.005], long: 0.2, wide: 0.15, thick: 0.1, plastic: [0.8, 1], sinter: [550, 700], firm: [100, 144], soil: [0.3, 0.5], damp: [0.6, 0.9], inGround: 1e4, inAir: 1e4 }],
   ['sand', 'shore river', 'dig', 0.3, 10, { hard: [6.5, 7], tough: 0.001, stiff: 0.01, dense: [1.5, 1.7], grain: [0.2, 1], long: 0.001, wide: 0.001, thick: 0.001, melt: [1650, 1723], firm: [14, 20], soil: [0.05, 0.15], damp: [0.2, 0.4], inGround: 1e4, inAir: 1e4 }],
   ['earth', 'plain forest river', 'hand', 0.1, 19500, { hard: [1, 2], tough: 0.001, stiff: 0.01, dense: [1.1, 1.5], grain: [0.002, 0.2], long: 10, wide: 10, thick: 0.3, plastic: [0.1, 0.3], firm: [30, 70], soil: [0.5, 0.8], damp: [0.5, 0.8], inGround: 1e4, inAir: 1e4 }],
-  ['turf', 'plain hill', 'dig', 0.5, 6, { hard: 1, tough: [0.05, 0.3], stiff: [0.01, 0.05], dense: [0.3, 1], grain: [0.01, 0.5], long: 0.3, wide: 0.3, thick: 0.1, heat: [9, 15], carbon: [0.2, 0.3], firm: [80, 140], soil: [0.4, 0.6], damp: [0.6, 0.9], inGround: 1000, inAir: [5, 30] }],
-  ['wood', 'forest', 'cut', 15, 160, { hard: [2, 3], tough: [8, 20], stiff: [9, 13], dense: [0.6, 0.75], grain: [0.05, 0.15], cleave: [0.03, 0.06], long: 2, wide: [0.3, 0.5], thick: [0.3, 0.5], round: [0.85, 0.95], heat: [14, 17], carbon: [0.15, 0.2], inGround: [10, 25], inAir: [50, 200] }],
-  ['softwood', 'forest mountain', 'cut', 10, 110, { hard: [1.5, 2], tough: [4, 10], stiff: [7, 10], dense: [0.4, 0.5], grain: [0.03, 0.08], cleave: [0.03, 0.06], long: 2, wide: [0.3, 0.5], thick: [0.3, 0.5], round: [0.85, 0.95], heat: [15, 17], carbon: [0.15, 0.2], inGround: [3, 8], inAir: [20, 60] }],
-  ['sticks', 'forest river', 'hand', 0.5, 0.6, { hard: [2, 3], tough: [10, 20], stiff: [9, 13], dense: [0.6, 0.75], grain: [0.05, 0.15], cleave: [0.03, 0.06], long: 1.5, wide: [0.02, 0.03], thick: [0.02, 0.03], round: 0.9, heat: [14, 17], carbon: [0.15, 0.2], inGround: [3, 10], inAir: [20, 80] }],
-  ['bark', 'forest', 'hand', 0.5, 1, { hard: 1.5, tough: [2, 6], stiff: [0.5, 2], dense: [0.4, 0.6], grain: [0.05, 0.2], cleave: [0.2, 0.5], long: 1, wide: 0.3, thick: [0.003, 0.006], tight: [0.6, 0.9], heat: [16, 20], carbon: [0.2, 0.25], inGround: [2, 10], inAir: [5, 30] }],
+  ['turf', 'plain hill', 'dig', 0.5, 6, { hard: 0.5, tough: [0.05, 0.3], stiff: [0.01, 0.05], dense: [0.3, 1], grain: [0.01, 0.5], long: 0.3, wide: 0.3, thick: 0.1, heat: [9, 15], carbon: [0.2, 0.3], firm: [80, 140], soil: [0.4, 0.6], damp: [0.6, 0.9], inGround: 1000, inAir: [5, 30] }],
+  ['wood', 'forest', 'cut', 15, 160, { hard: [1.1, 1.4], tough: [8, 20], stiff: [9, 13], dense: [0.6, 0.75], grain: [0.05, 0.15], cleave: [0.03, 0.06], long: 2, wide: [0.3, 0.5], thick: [0.3, 0.5], round: [0.85, 0.95], heat: [14, 17], carbon: [0.15, 0.2], inGround: [10, 25], inAir: [50, 200] }],
+  ['softwood', 'forest mountain', 'cut', 10, 110, { hard: [0.8, 1], tough: [4, 10], stiff: [7, 10], dense: [0.4, 0.5], grain: [0.03, 0.08], cleave: [0.03, 0.06], long: 2, wide: [0.3, 0.5], thick: [0.3, 0.5], round: [0.85, 0.95], heat: [15, 17], carbon: [0.15, 0.2], inGround: [3, 8], inAir: [20, 60] }],
+  ['sticks', 'forest river', 'hand', 0.5, 0.6, { hard: [1.1, 1.4], tough: [10, 20], stiff: [9, 13], dense: [0.6, 0.75], grain: [0.05, 0.15], cleave: [0.03, 0.06], long: 1.5, wide: [0.02, 0.03], thick: [0.02, 0.03], round: 0.9, heat: [14, 17], carbon: [0.15, 0.2], inGround: [3, 10], inAir: [20, 80] }],
+  ['bark', 'forest', 'hand', 0.5, 1, { hard: 0.6, tough: [2, 6], stiff: [0.5, 2], dense: [0.4, 0.6], grain: [0.05, 0.2], cleave: [0.2, 0.5], long: 1, wide: 0.3, thick: [0.003, 0.006], tight: [0.6, 0.9], heat: [16, 20], carbon: [0.2, 0.25], inGround: [2, 10], inAir: [5, 30] }],
   ['grass', 'plain hill', 'hand', 0.5, 3, { hard: 0.5, tough: [0.5, 2], stiff: [1, 5], dense: [0.2, 0.4], grain: 0.05, long: 0.5, wide: 0.004, thick: [0.001, 0.002], heat: [14, 17], carbon: [0.12, 0.18], inGround: [0.5, 2], inAir: [2, 8] }],
-  ['reeds', 'river shore', 'hand', 0.5, 5, { hard: 1.5, tough: [1, 3], stiff: [2, 6], dense: [0.2, 0.4], grain: 0.05, long: 2, wide: [0.006, 0.01], thick: [0.006, 0.01], round: 0.9, hole: [0.003, 0.006], heat: [14, 17], carbon: [0.12, 0.18], inGround: [1, 3], inAir: [10, 40] }],
-  ['wild grain', 'plain', 'cut', 1, 1, { hard: [2, 3], tough: [0.3, 1], stiff: 1, dense: [0.75, 0.8], grain: 0.05, long: 0.006, wide: 0.003, thick: 0.003, heat: [15, 17], carbon: 0.15, kcal: [600, 1300], locked: [2000, 2700], seed: [8, 20], inGround: 0.5, inAir: [2, 5] }],
-  ['roots', 'forest plain', 'dig', 1, 2, { hard: 1, tough: [0.2, 1], stiff: 0.1, dense: [1, 1.1], grain: 0.05, long: 0.1, wide: 0.05, thick: 0.04, kcal: [250, 450], locked: [400, 700], seed: [3, 8], damp: [0.6, 0.8], inGround: [0.5, 1], inAir: [0.2, 0.5] }],
-  ['meat', 'plain forest', 'hand', 2, 2, { hard: 0.5, tough: [1, 3], stiff: 0.01, dense: [1, 1.1], grain: 0.05, long: 0.2, wide: 0.1, thick: 0.05, kcal: [1000, 1500], locked: [150, 400], damp: [0.6, 0.75], inGround: 0.05, inAir: [0.005, 0.02] }],
-  ['bone', 'plain forest', 'hand', 1, 0.4, { hard: [3, 4], tough: [1, 3], stiff: [15, 20], dense: [1.8, 2], grain: [0.005, 0.02], cleave: [0.3, 0.6], long: [0.2, 0.4], wide: 0.03, thick: 0.02, shine: [0.15, 0.25], inGround: [20, 500], inAir: [50, 500] }],
-  ['antler', 'forest', 'hand', 1.5, 1, { hard: [2.5, 3.5], tough: [4, 10], stiff: [6, 9], dense: [1.6, 1.9], grain: [0.005, 0.02], cleave: [0.3, 0.6], long: [0.4, 0.8], wide: 0.04, thick: 0.03, shine: [0.1, 0.2], inGround: [10, 200], inAir: [50, 300] }],
+  ['reeds', 'river shore', 'hand', 0.5, 5, { hard: 0.8, tough: [1, 3], stiff: [2, 6], dense: [0.2, 0.4], grain: 0.05, long: 2, wide: [0.006, 0.01], thick: [0.006, 0.01], round: 0.9, hole: [0.003, 0.006], heat: [14, 17], carbon: [0.12, 0.18], inGround: [1, 3], inAir: [10, 40] }],
+  ['wild grain', 'plain', 'cut', 1, 1, { hard: [1.4, 1.9], tough: [0.3, 1], stiff: 1, dense: [0.75, 0.8], grain: 0.05, long: 0.006, wide: 0.003, thick: 0.003, heat: [15, 17], carbon: 0.15, kcal: [600, 1300], locked: [2000, 2700], seed: [8, 20], inGround: 0.5, inAir: [2, 5] }],
+  ['roots', 'forest plain', 'dig', 1, 2, { hard: 0.5, tough: [0.2, 1], stiff: 0.1, dense: [1, 1.1], grain: 0.05, long: 0.1, wide: 0.05, thick: 0.04, kcal: [250, 450], locked: [400, 700], seed: [3, 8], damp: [0.6, 0.8], inGround: [0.5, 1], inAir: [0.2, 0.5] }],
+  ['meat', 'plain forest', 'hand', 2, 2, { hard: 0.3, tough: [1, 3], stiff: 0.01, dense: [1, 1.1], grain: 0.05, long: 0.2, wide: 0.1, thick: 0.05, kcal: [1000, 1500], locked: [150, 400], damp: [0.6, 0.75], inGround: 0.05, inAir: [0.005, 0.02] }],
+  ['bone', 'plain forest', 'hand', 1, 0.4, { hard: [2.3, 2.8], tough: [1, 3], stiff: [15, 20], dense: [1.8, 2], grain: [0.005, 0.02], cleave: [0.3, 0.6], long: [0.2, 0.4], wide: 0.03, thick: 0.02, shine: [0.15, 0.25], inGround: [20, 500], inAir: [50, 500] }],
+  ['antler', 'forest', 'hand', 1.5, 1, { hard: [2, 2.5], tough: [4, 10], stiff: [6, 9], dense: [1.6, 1.9], grain: [0.005, 0.02], cleave: [0.3, 0.6], long: [0.4, 0.8], wide: 0.04, thick: 0.03, shine: [0.1, 0.2], inGround: [10, 200], inAir: [50, 300] }],
   ['shell', 'shore', 'hand', 0.5, 0.1, { hard: [3, 4], tough: [0.4, 1.5], stiff: [50, 70], dense: [2.6, 2.8], grain: [0.005, 0.02], long: 0.08, wide: 0.06, thick: 0.003, hollow: [0.03, 0.08], tight: 1, shine: [0.4, 0.7], inGround: 1000, inAir: 1000 }],
-  ['hide', 'plain forest', 'hand', 3, 5, { hard: 1, tough: [8, 25], stiff: [0.05, 0.2], dense: [0.8, 1], grain: 0.05, long: [1.2, 1.8], wide: [0.8, 1.2], thick: [0.002, 0.004], tight: [0.7, 0.9], warm: [1, 3], inGround: [0.5, 2], inAir: [1, 5] }],
-  ['sinew', 'plain forest', 'hand', 1, 0.05, { hard: 1, tough: [5, 15], stiff: [0.8, 1.5], dense: 1.1, grain: 0.05, long: [0.3, 0.5], wide: 0.004, thick: 0.002, inGround: [0.5, 2], inAir: [5, 20] }],
+  ['hide', 'plain forest', 'hand', 3, 5, { hard: 0.7, tough: [8, 25], stiff: [0.05, 0.2], dense: [0.8, 1], grain: 0.05, long: [1.2, 1.8], wide: [0.8, 1.2], thick: [0.002, 0.004], tight: [0.7, 0.9], warm: [1, 3], inGround: [0.5, 2], inAir: [1, 5] }],
+  ['sinew', 'plain forest', 'hand', 1, 0.05, { hard: 0.8, tough: [5, 15], stiff: [0.8, 1.5], dense: 1.1, grain: 0.05, long: [0.3, 0.5], wide: 0.004, thick: 0.002, inGround: [0.5, 2], inAir: [5, 20] }],
   ['dung', 'plain', 'hand', 0.5, 5, { hard: 0.5, tough: 0.01, stiff: 0.01, dense: [0.3, 0.6], grain: 0.5, long: 0.15, wide: 0.15, thick: 0.03, heat: [12, 16], carbon: [0.12, 0.18], soil: [0.9, 1], damp: 0.2, inGround: [0.5, 1], inAir: [1, 3] }],
   ['water', 'river', 'carry', 0.2, 10, { dense: 1, damp: 1, inGround: 1, inAir: 1 }],
 ];
@@ -297,7 +297,7 @@ const PLAIN = { edge: 0, keen: 0, round: 0, hole: 0, pin: 0, hollow: 0, tight: 0
 
 // ---- the law of work: the amount done in an hour is power times efficiency, divided by what the stuff asks
 /** The job each kind of work is measured on when none is named: a tough stem as thick as an arm, plain ground, hard seed, a walk, and red-brown heat. */
-export const STD: Record<Kind, Stuff> = { cut: { ...NONE, hard: 2.5, tough: 14, dense: 0.67 }, dig: { ...NONE, hard: 1.5, firm: 50 }, rub: { ...NONE, hard: 2.5 }, carry: NONE, heat: { ...NONE, at: 600 } };
+export const STD: Record<Kind, Stuff> = { cut: { ...NONE, hard: 1.25, tough: 14, dense: 0.67 }, dig: { ...NONE, hard: 1.5, firm: 50 }, rub: { ...NONE, hard: 1.65 }, carry: NONE, heat: { ...NONE, at: 600 } };
 const ask: Record<Kind, (on: Stuff) => number> = {
   cut: (on) => (LAW.kerf * sound(on)) / (on.dense * LAW.billet), // joules a kilo
   dig: (on) => on.firm * 1e3 * LAW.deep * LAW.lumps, // joules a square metre
@@ -308,17 +308,17 @@ const ask: Record<Kind, (on: Stuff) => number> = {
 const grip = (x: Stuff & { kg: number }, by: number) => (by > LAW.body ? LAW.yoke : hand(x));
 const law: Record<Kind, (x: Stuff & { kg: number }, on: Stuff, by: number) => number> = {
   // kilos cut through in an hour. A blunt edge goes less deep and has to open a wider notch, so its bite counts twice.
-  cut: (x, on, by) => (x.edge > 0 && x.hard > on.hard && !limp(x) ? (by * grip(x, by) * bite(x) ** 2 * stands(x, on) * 3600) / ask.cut(on) : 0),
+  cut: (x, on, by) => (x.edge > 0 && x.hard > on.hard && !limp(x) && !loose(x) ? (by * grip(x, by) * bite(x) ** 2 * stands(x, on) * 3600) / ask.cut(on) : 0),
   // square metres of ground broken in an hour, by what enters it and how broad that is
-  dig: (x, on, by) => (limp(x) || !(x.hard > 0) ? 0 : (by * grip(x, by) * bite(x) * ((x.edge || x.wide) / ((x.edge || x.wide) + LAW.blade)) * stands(x, on) * 3600) / ask.dig(on)),
+  dig: (x, on, by) => (limp(x) || loose(x) || !(x.hard > 0) ? 0 : (by * grip(x, by) * bite(x) * ((x.edge || x.wide) / ((x.edge || x.wide) + LAW.blade)) * stands(x, on) * 3600) / ask.dig(on)),
   // kilos rubbed to meal in an hour, by how rough, how heavy and how hard the rubbing thing is, and whether it turns
-  rub: (x, on, by) => (x.hard > on.hard + LAW.over && !limp(x) ? (by * (by > LAW.body ? LAW.yoke : x.pin > 0 ? 1 : hand(x)) * (x.grain / (x.grain + LAW.grit)) * (x.kg / (x.kg + LAW.press)) * (x.pin > 0 && x.round >= LAW.rolls ? x.round : LAW.fro) * stands(x, on) * 3600) / ask.rub(on) : 0),
+  rub: (x, on, by) => (x.hard > on.hard + LAW.over && !limp(x) && !loose(x) ? (by * (by > LAW.body ? LAW.yoke : x.pin > 0 ? 1 : hand(x)) * (x.grain / (x.grain + LAW.grit)) * (x.kg / (x.kg + LAW.press)) * (x.pin > 0 && x.round >= LAW.rolls ? x.round : LAW.fro) * stands(x, on) * 3600) / ask.rub(on) : 0),
   // kilos moved along at a walk: on the body, on something dragged, or on a round thing that turns on its pin
   carry: (x, _on, by) => {
-    const turns = x.pin > 0 && x.round >= LAW.rolls, lies = !turns && !limp(x) && x.long >= LAW.pole;
+    const turns = x.pin > 0 && x.round >= LAW.rolls, lies = !turns && !limp(x) && !x.hollow && x.long >= LAW.pole;
     const c = turns ? LAW.roll / Math.sqrt(x.wide) + (1 - x.round) * LAW.bump + (LAW.rubs * x.pin) / x.wide : lies ? LAW.drag : LAW.back;
     const pull = (by * (by > LAW.body ? LAW.yoke : 1)) / (LAW.g * c * LAW.pace) - x.kg;
-    return Math.max(0, Math.min(pull, turns ? LAW.axle * sound(x) * (x.pin / 0.05) ** 3 : lies ? pull : Math.max(LAW.arms, x.hollow * LAW.load)));
+    return Math.max(0, Math.min(pull, turns || lies ? LAW.axle * sound(x) * ((turns ? x.pin : x.thick) / 0.05) ** 3 : Math.max(LAW.arms, x.hollow * LAW.load)));
   },
   // kilos brought to the heat asked for in an hour, by a fire: only the heat above what is asked for can go into the charge
   heat: (x, on) => (x.at > on.at && x.heat >= LAW.burns ? (x.burn * x.heat * 1e6 * (LAW.pot + LAW.oven * wallShare(x.wall)) * (x.at - on.at)) / (x.at - LAW.air) / ask.heat(on) : 0),
@@ -351,7 +351,7 @@ const isFire = (x: Stuff) => x.heat >= LAW.burns && x.at > LAW.kindle;
 const ACT: Record<string, (a: A, t: A, s: number[]) => Try> = {
   // A blow breaks what is brittle and leaves the keenest edge its grains allow.
   strike: (a, t, [f]) => (sound(a) < LAW.snap && a.hard >= LAW.rock && !a.plastic && !loose(a) && !a.firm && t.hard >= a.hard - LAW.softer && sound(t) >= sound(a) && t.kg >= LAW.hammer && !limp(t)
-    ? { name: `struck ${a.name}`, hours: LAW.look, kg: a.kg * LAW.flake * f, s: { ...PLAIN, long: a.long * LAW.flakeLong, wide: a.wide * LAW.flakeLong, thick: a.thick * LAW.flakeThick, edge: a.long * LAW.flakeLong, keen: keenest(a) } } : no()),
+    ? { name: `struck ${a.name}`, hours: LAW.look, kg: a.kg * LAW.flake * f, s: { ...PLAIN, long: a.long * LAW.flakeLong, wide: a.wide * LAW.flakeLong, thick: a.thick * LAW.flakeThick, edge: a.wide * LAW.flakeLong, keen: keenest(a) } } : no()),
   // Rubbing warms, wears away and grinds small. Two dry stems give fire, a rough hard face gives an edge, and seed between hard things gives meal.
   rub: (a, t, [k]) => {
     if (a.heat >= LAW.burns && t.heat >= LAW.burns && a.stiff >= LAW.rigid && t.stiff >= LAW.rigid && a.carbon < LAW.reducing && a.damp < LAW.dry)
@@ -360,12 +360,12 @@ const ACT: Record<string, (a: A, t: A, s: number[]) => Try> = {
       return { name: `rubbed ${a.name}`, hours: a.kg / rate('rub', t, a), s: { kcal: a.kcal + a.locked * LAW.meal, locked: a.locked * (1 - LAW.meal), seed: 0, long: a.long * LAW.mealSize, wide: a.wide * LAW.mealSize, thick: a.thick * LAW.mealSize, inAir: Math.min(a.inAir, LAW.stale) } };
     const keen = Math.min(k, keenest(a));
     if (!limp(a) && !a.plastic && !loose(a) && !a.firm && a.hard >= LAW.soft && t.hard >= a.hard && t.grain >= LAW.rough && !limp(t) && a.keen !== keen)
-      return { name: `keen ${a.name}`, hours: (LAW.whet * a.long * keen * a.thick ** 2 * hv(a.hard) * (a.edge > 0 ? LAW.hone : 1)) / 4 / (t.grain / (t.grain + LAW.grit)), s: { edge: a.long, keen } };
+      return { name: `keen ${a.name}`, hours: (LAW.whet * a.wide * keen * a.thick ** 2 * hv(a.hard) * (a.edge > 0 ? LAW.hone : 1)) / 4 / (t.grain / (t.grain + LAW.grit)), s: { edge: a.wide, keen } };
     return no();
   },
   // A harder edge takes a piece off the length.
   cut: (a, t, [p]) => (cuts(t, a) && !a.plastic && !loose(a) && !a.firm && a.long * p > LAW.loose
-    ? { name: `piece of ${a.name}`, hours: parting(a, t, a.wide * a.thick), kg: a.kg * p, s: { ...PLAIN, round: a.round, long: Math.max(a.long * p, a.wide), wide: Math.max(a.thick, Math.min(a.long * p, a.wide)), thick: Math.min(a.long * p, a.thick), edge: Math.min(a.edge, a.long * p), keen: a.edge > 0 ? a.keen : 0 } } : no()),
+    ? { name: `piece of ${a.name}`, hours: parting(a, t, a.wide * a.thick), kg: a.kg * p, s: { ...PLAIN, round: a.round, long: Math.max(a.long * p, a.wide), wide: Math.max(a.thick, Math.min(a.long * p, a.wide)), thick: Math.min(a.long * p, a.thick), edge: a.edge, keen: a.keen } } : no()),
   // A wedge parts a thing along its grain, where it is weakest.
   split: (a, t, [n]) => (t.edge > 0 && t.hard >= a.hard - LAW.softer && !limp(t) && !a.plastic && !loose(a) && !a.firm && (a.cleave < 1 || limp(a)) && a.wide * n >= 0.001
     ? { name: `split ${a.name}`, hours: parting(a, t, a.long * a.thick, true), kg: a.kg * n, s: { ...PLAIN, wide: Math.max(a.wide * n, a.thick), thick: Math.min(a.wide * n, a.thick) } } : no()),
