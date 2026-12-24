@@ -80,7 +80,7 @@ if (mode === 'run') {
   const spread = (n, f, show) => { const r = []; for (let k = 0; k < 1000; k++) { const v = f(Array.from({ length: n }, () => Math.floor(draw() * n))); if (Number.isFinite(v)) r.push(v); } r.sort((a, b) => a - b); return n > 1 && r.length ? `(${show(at(r, 0.025))} to ${show(at(r, 0.975))})` : ''; };
   const range = (A, f, show = pc) => { const v = f(A); return Number.isFinite(v) ? `${show(v)} ${spread(A.length, (d) => f(d.map((i) => A[i])), show)}`.trim() : 'none'; };
 
-  const towns = (A) => A.flatMap((w) => w.towns), later = (A, k) => towns(A).flatMap((t) => (t[k] ?? []).slice(1)), per = (a, b) => (A) => sum(later(A, a)) / sum(later(A, b));
+  const towns = (A) => A.flatMap((w) => w.towns), later = (A, k) => towns(A).flatMap((t) => (t[k] ?? []).slice(1)), per = (a, b) => (A) => (later(A, a).length ? sum(later(A, a)) / sum(later(A, b)) : NaN); // older files do not have every count
   const windows = (A, k) => towns(A).flatMap((t) => { const r = []; for (let y = 0; y + k < t.pop.length; y += k) if (t.pop[y] >= 20) r.push([t.pop[y], t.pop[y + k] / t.pop[y] - 1]); return r; });
   // the usual change: the root of the mean square of the logarithm, which is how the figures for real villages were worked out
   const usual = (k) => (A) => { const v = windows(A, k).filter((x) => x[0] >= 100 && x[1] > -1).map((x) => Math.log(1 + x[1])); return v.length ? Math.sqrt(mean(v.map((x) => x * x))) : NaN; };
@@ -105,7 +105,7 @@ if (mode === 'run') {
       const live = all.filter((t) => t.pop[y - t.founded] !== undefined), size = live.map((t) => t.pop[y - t.founded]), of = (k) => sum(live.map((t) => t[k]?.[y - t.founded] ?? 0)) / W.length;
       console.log(`  year ${String(y).padStart(2)}: ${n1(live.length / W.length)} towns, ${n0(sum(size) / W.length)} people, ${n0(of('houses'))} houses of which ${n0(of('empty'))} empty, ${n1(of('ruins'))} in ruins; town size ${at(size, 0.1)} / ${at(size, 0.5)} / ${at(size, 0.9)} (tenth, half, nine tenths)`);
     }
-    console.log(`  growth of the whole island ${range(W, grew, pc2)} a year; towns given up ${range(W, given, pc2)} of town-years, ${all.filter((t) => t.ruined >= 0).length} in all`);
+    console.log(`  growth of the whole island ${range(W, grew, pc2)} a year; (22) towns given up ${range(W, given, pc2)} of town-years, ${all.filter((t) => t.ruined >= 0).length} in all`);
     console.log('\nHOW MUCH A TOWN CHANGES');
     for (const k of [10, 20, 40].filter((k) => k <= W[0].years)) {
       const w = windows(W, k).map((x) => x[1]), share = (keep) => (A) => { const x = windows(A, k); return x.filter((y) => keep(y[1])).length / x.length; };
@@ -122,18 +122,18 @@ if (mode === 'run') {
     if (all.some((t) => t.stay.length)) console.log(`  (19) of grown people, ten years later: still there ${range(W, stay(1))}, moved away ${range(W, stay(2))}, dead ${range(W, stay(3))}`);
     console.log('\nCAN YOU SEE IT');
     const F = fall(W);
-    if (F.length) console.log(`  (18) ${F.length} town-years at least a fifth below the fullest year: people ${range(W, fell(0))} of the peak, lived-in houses ${range(W, fell(3))}, all houses ${range(W, fell(1))}; empty ${range(W, fell(2))}`);
-    console.log(`  houses gained in a year, of every 1,000 ${range(W, (A) => 1000 * per('gained', 'houses')(A), n1)}, lost ${range(W, (A) => 1000 * per('lost', 'houses')(A), n1)}; empty ${range(W, per('empty', 'houses'))}`);
+    if (F.length) console.log(`  ${F.length} town-years at least a fifth below the fullest year: people ${range(W, fell(0))} of the peak, lived-in houses ${range(W, fell(3))}, all houses ${range(W, fell(1))}; empty ${range(W, fell(2))}`);
+    console.log(`  (18) houses gained in a year, of every 1,000 ${range(W, (A) => 1000 * per('gained', 'houses')(A), n1)}, lost ${range(W, (A) => 1000 * per('lost', 'houses')(A), n1)}; empty ${range(W, per('empty', 'houses'))}`);
     console.log(`  town-years with fewer houses than the year before: ${sum(all.map((t) => t.houses.filter((h, y) => y && h < t.houses[y - 1]).length))} of ${sum(all.map((t) => t.houses.length - 1))}`);
     console.log('\nNEW TOWNS');
     if (W[0].parties) { const P = (k) => sum(W.map((w) => w.parties[k])); console.log(`  (20) founded ${range(W, founded, n1)} a world. Parties of settlers ready to go ${P('ready')}, of which kept at home for want of food ${P('unfed')}`); }
-    for (const k of [5, 10, 20]) { const K = known(W, k), on = K.filter((t) => alive(t, k)); if (K.length) console.log(`  (21) ${K.length} founded at least ${k} years before the end: still there ${range(W, lasts(k))}, with ${on.length ? `${[0.1, 0.5, 0.9].map((x) => at(on.map((t) => t.pop[k]), x)).join(' / ')} people (tenth, half, nine tenths) after setting out as ${n0(mean(on.map((t) => t.settlers ?? 0)))}` : 'nobody'}`); }
+    for (const k of [5, 10, 20]) { const K = known(W, k), on = K.filter((t) => alive(t, k)); if (K.length) console.log(`  (21) ${K.length} founded at least ${k} years before the end: still there ${range(W, lasts(k))}, with ${on.length ? `${[0.1, 0.5, 0.9].map((x) => at(on.map((t) => t.pop[k]), x)).join(' / ')} people (tenth, half, nine tenths)${on[0].settlers ? `, who set out as ${n0(mean(on.map((t) => t.settlers)))}` : ''}` : 'nobody'}`); }
     console.log('\nIS THE MAP TOO SMALL');
     const days = sum(all.map((t) => (t.pop.length - 1) * YEAR)), live = all.filter((t) => t.ruined < 0), three = (k) => [0.1, 0.5, 0.9].map((x) => at(live.map((t) => t[k]), x)).join(' / ');
     console.log(`  fewer than three empty houses on ${pc(sum(later(W, 'short')) / days)} of days. Years in which a town looked for a lot and found none ${range(W, refused)}`);
     console.log(`  room left at the end, houses ${three('roomHouses')}, farms ${three('roomFarms')} (tenth, half, nine tenths of towns)`);
     console.log(`  towns with no room for one more house ${pc(live.filter((t) => !t.roomHouses).length / live.length)}, for one more farm ${pc(live.filter((t) => !t.roomFarms).length / live.length)}`);
-    for (const [a, b] of [[0, 60], [60, 120], [120, 180], [180, 240], [240, 9999]]) { const x = live.filter((t) => t.pop.at(-1) >= a && t.pop.at(-1) < b), m = (f) => n1(mean(x.map(f))); if (x.length) console.log(`    size at the end ${a} to ${b === 9999 ? 'more' : b - 1}: ${x.length} towns, room for ${m((t) => t.roomHouses)} houses and ${m((t) => t.roomFarms)} farms, ${m((t) => t.farms.at(-1))} farms and ${m((t) => t.shops.at(-1))} workshops working, ${m((t) => t.shut.at(-1))} businesses shut`); }
+    for (const [a, b] of [[0, 60], [60, 120], [120, 180], [180, 240], [240, 9999]]) { const x = live.filter((t) => t.pop.at(-1) >= a && t.pop.at(-1) < b), m = (f) => n1(mean(x.map(f))); if (x.length) console.log(`    size at the end ${a} to ${b === 9999 ? 'more' : b - 1}: ${x.length} towns, room for ${m((t) => t.roomHouses)} houses and ${m((t) => t.roomFarms)} farms, ${m((t) => t.farms.at(-1))} farms and ${m((t) => t.shops.at(-1))} workshops working${x[0].ruins ? `, ${m((t) => t.shut.at(-1))} businesses shut` : ''}`); }
   }
 
   const P = ALL.filter((w) => w.variant === 'old').map((o) => [o, ALL.find((w) => w.variant === 'base' && w.seed === o.seed)]).filter((p) => p[1]);

@@ -27,6 +27,20 @@ size. Pass marks are written down before anything is measured, and failures are 
 It is not a proven model of society. On its last blind exams it fully passed 9 of 29 questions. Do not use it to predict or judge
 real people. The scores are in [docs/exam-results.md](docs/exam-results.md) and the current state is in [docs/status.md](docs/status.md).
 
+## Things have to be made
+A house takes a crew of builders, timber, nails and days of work, and while they build they make nothing else. So does a barn, a workshop, a
+school. A family that cannot pay a builder puts up a hut with its own hands. Everything wears. People mend what they can and pay for the rest,
+and a house nobody looks after falls in and turns back to grass. Tools and carts are made in the same workshops and wear out too. A farm
+without tools gets less than half as much done, and a merchant without a cart carries what one back can bear.
+
+![Three builders on the roof of a house, with a panel that says how far they are](pictures/house-going-up.jpg)
+![A small town in its tenth year, with empty houses fallen in among those people live in](pictures/houses-fallen-in.jpg)
+
+There are three kinds of house, and builders use the best their town knows and the owner can pay for. How good a town's houses get, how
+many stand empty and whether a shrinking town loses houses is not written down anywhere. What *is* written by hand, and which numbers are guesses, is
+in [docs/houses.md](docs/houses.md). This is new and has not been measured on many worlds yet. In the first small ones food and goods became dearer,
+and in most of them more people died, so part of it may still be wrong.
+
 ## Where it is going
 The goal is a whole world. Today it is one island of about six towns and 1,000 people, who start out as settled farmers. Still to come:
 
@@ -40,6 +54,7 @@ The goal is a whole world. Today it is one island of about six towns and 1,000 p
 - Small towns have too much crime per person, tied to hunger, and bigger towns do not have more, as real cities do
   ([what we found](docs/crime-diagnosis.md)).
 - People's contentment barely changes from year to year.
+- Timber, stone and iron come from nowhere in particular: a workshop makes "goods", and houses, tools and cloth are all made of them.
 - It is slow: a simulated year of five towns takes from several seconds to most of a minute. Runs of centuries are untested.
 
 ## Finding your way around

@@ -6,11 +6,16 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
 
 ## Run it
 - `npm run dev`, then http://localhost:5183
-- `npm test` (12 checks, about 25 s) and `npm run build`
+- `npm test` (50 tests, about a minute and a half; 5 are marked `todo` and show known faults) and `npm run build`
 - `node scripts/exam4.ts run out.json <seed>`, then `node scripts/exam4.ts mark out*.json` (same for `exam6.ts`).
   About 13 to 28 minutes for 10 to 12 worlds at once on a 14-thread computer.
 - `node scripts/warbench.mjs . <seed> 1 300`: many wars from one world, about a minute. Armies only, no daily life.
 - `node scripts/couples.mjs . <seed> 270`: couples' likeness and break-ups on a small island, 270 seconds.
+
+## Since version 22, not yet given a version number
+- **Things have to be built, and wear out**: houses, farms, workshops, the town's buildings, tools and carts. Settlers come to bare ground. The rules, the
+  guesses and what to expect are in [houses.md](houses.md). Nothing has been concluded from a large run yet.
+- **Small children live on other people** ([small-children.md](small-children.md)).
 
 ## What changed in version 22
 - **Shops, taverns, schools, clinics and town halls have posts in proportion to the town** (`sim.ts`, `newDay`). Small towns kept the staff of a
@@ -70,7 +75,7 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
 6. A new sealed exam by an independent examiner who does not read the rules.
 7. Speed. 40 worlds ran for 80 years in 10 to 16 minutes each on GitHub's machines, about 10 s a year. Longer is untested, and 100,000 years is out of
    reach without a much faster, coarser mode.
-8. A small child who has lost its mother is in no more danger here than any other. In real early societies it always is.
+8. Settle whether building, tools and carts cost lives they should not, and why (number 16 in [houses.md](houses.md)).
 
 ## Working rule
 Always fix the root cause. Never tune numbers until the world shows what we want. Measure the cause first, write predictions

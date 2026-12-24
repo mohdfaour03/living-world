@@ -1,6 +1,7 @@
 # Do villages grow and shrink, and can you see it? (23 December 2026)
 
 Asked by someone watching the map: villages do not seem to grow or shrink. Nothing in the simulation has been changed for this.
+**This page describes version 7d53498. Since then houses are built, wear out and fall in: see [houses.md](houses.md).**
 `scripts/villages.mjs` counts people, houses and empty houses in every town, once a year.
 
 ## What the rules say
@@ -95,7 +96,8 @@ or work would have stopped them sooner was not measured.
 
 **Can the report be trusted?** Its figures were counted again from the raw worlds with separate code. All agree, but for one harmless
 rounding (48.7% or 48.5% of towns grew by over a tenth, depending on whether exactly a tenth counts). The number of strangers was checked a second way,
-from the head count alone: 11.9 in 1,000 a year against 11.6. Two lines should not be used:
+from the head count alone: 11.9 in 1,000 a year against 11.6. Two lines of that report should not be used. The script has since been mended (24 December)
+and gives all the other figures on this page again from the same 40 worlds:
 - "0.0 shut" is wrong. A business that shuts is taken off the lists the script counts (`sim.ts:488` to `:497`), so it could never see one. Farms do shut: in
   2,503 of 11,689 years a town had fewer working farms than the year before.
 - "Found no lot 79%" misleads. It counts a full town again every day. In only 4% of years (3 to 5) was a town refused a house.
