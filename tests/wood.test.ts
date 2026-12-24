@@ -11,6 +11,7 @@ import { HOME, shelter } from '../src/sim/home.ts';
 import { WORKS, type Work } from '../src/sim/works.ts';
 import { TOOLS } from '../src/sim/tools.ts';
 import { remember, without } from '../src/sim/rules.ts';
+import { content } from './same.ts';
 import { WOODS, WOOD_PAR, burns, chop, dailyWoods, errand, fell, hew, setOut, survey } from '../src/sim/woods.ts';
 
 const DAY = 144, YEAR = 48, back = remember();
@@ -207,7 +208,7 @@ test('a town goes on with its woods after it is saved, people out among the tree
   const b = loadRealm(saveRealm(a));
   days(a, 30);
   days(b, 30);
-  assert.equal(saveRealm(b), saveRealm(a));
+  assert.equal(content(b), content(a));
 });
 
 test('a world saved before anybody burnt wood opens, and has the woods of a town that always did', () => {

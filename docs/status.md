@@ -16,6 +16,13 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
 - **Things have to be built, and wear out**: houses, farms, workshops, the town's buildings, tools and carts. Settlers come to bare ground. The rules, the
   guesses and what 160 worlds showed are in [houses.md](houses.md). Towns now lose houses as well as gain them. Deaths rose from 19.8 to 23.1 per 1,000 a year.
 - **Small children live on other people** ([small-children.md](small-children.md)).
+- **A family shares what there is to eat, and a child's coins buy bread for the house** ([small-children.md](small-children.md)). The first try at sharing made things
+  worse and was corrected. Over 160 worlds 42% fewer small children starve (27 to 56), and hunger among children of five to fifteen halves.
+- **Wood is felled, carried and burnt** ([wood.md](wood.md)); **roads are trodden and bridges built** ([ways.md](ways.md)); **boats are ordered, sailed and lost** ([boats.md](boats.md));
+  **neighbours help to build** ([hands.md](hands.md)). Together, over 160 worlds, about 5% more people die than without them (2.2 to 7.6), hunger is the same, and houses improve more slowly.
+  Which of the four the deaths come from is being measured.
+- **Sixteen faults where these rules meet were found by tests and mended** (`tests/check.test.ts`). Six were in older rules; those have switches in `src/sim/mended.ts`.
+- All sets of rules are listed in `src/sim/rules.ts`. With every one of them off, the world is version 22 to the last digit.
 
 ## What changed in version 22
 - **Shops, taverns, schools, clinics and town halls have posts in proportion to the town** (`sim.ts`, `newDay`). Small towns kept the staff of a

@@ -118,6 +118,7 @@ test('a merchant takes the boat when it is the cheaper way, with a paid hand, an
 test('without a boat they go by road, and one is ordered once the trade they miss would have paid for it', () => {
   const w = port(0), { R, T } = w;
   for (const b of places(T)) b.cash += 600;
+  places(T)[0].carts = 3; // carts enough, also while some are out for wood: it is a boat they lack, and a cart asked for would stand in the way here, where nobody deals with it
   const p = away(w);
   assert.ok(!p.sea && !p.boat);
   assert.ok(R.quays[3].worth > 0, 'nobody noticed');

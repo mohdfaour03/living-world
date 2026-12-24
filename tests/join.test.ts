@@ -165,8 +165,9 @@ for (const type of ['farm', 'workshop'] as const) test(`a ${type} that is still 
   assert.ok(standing(b) && list(), `not finished after ${n / DAY} days`);
   assert.ok(n > 2 * DAY, `a ${type} up in ${(n / DAY).toFixed(1)} days`);
   assert.ok(paid > 0 && paid <= till + 1e-6, `paid out ${paid} of ${till}`);
-  watch(B, 6);
-  assert.ok(type === 'farm' ? b.stockFood + b.consigned > 0 : b.stockGoods + b.consigned + b.tools! > 0, 'finished, and still nothing is made there');
+  let made = 0; // the most that lay there on any of six evenings: in a bad week a new place can also fail and be cleared out
+  for (let d = 0; d < 6; d++) { watch(B, 1); made = Math.max(made, type === 'farm' ? b.stockFood + b.consigned : b.stockGoods + b.consigned + b.tools!); }
+  assert.ok(made > 0, 'finished, and still nothing is made there');
 });
 
 /** Nobody can be in, live in or work in what is not there, and every number has to be one. */

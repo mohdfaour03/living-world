@@ -292,6 +292,7 @@ test('a job with one day left gets one builder', () => {
   assert.ok(h.work!.crew.length > 1, 'a whole house, and one builder');
   h.work!.left = 0.9;
   h.work!.come = h.work!.goods;
+  h.work!.iron = 0; // and the nails are there (iron.ts): a site that waits for them is pegged, which is more work
   morning(T, false);
   assert.equal(h.work!.crew.length, 1);
 });
