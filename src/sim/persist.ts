@@ -68,7 +68,7 @@ function packTown(sim: Simulation) {
       moodByHour: Array.from(sim.obs.moodByHour),
       moodHours: Array.from(sim.obs.moodHours),
     },
-    world: { tiles: Array.from(sim.world.tiles), buildings: sim.world.buildings, full: sim.world.full, noField: sim.world.noField, piece: sim.world.piece, standing: sim.world.standing, far: sim.world.far, felled: [...sim.world.felled] },
+    world: { tiles: Array.from(sim.world.tiles), buildings: sim.world.buildings, full: sim.world.full, noField: sim.world.noField, piece: sim.world.piece, standing: sim.world.standing, far: sim.world.far, taken: sim.world.taken, felled: [...sim.world.felled] },
     // the hour-by-hour journals of the dead are dropped to keep files small; their life stories stay
     people: sim.people.map((p) => ({ ...p, rels: [...p.rels], journal: p.alive ? p.journal.slice(-JOURNAL) : [] })),
     living: sim.living.map((p) => p.id),
@@ -212,6 +212,6 @@ function unpackTown(sim: Simulation, d: any) {
   // saved before buildings had an age: they get one, as when a world begins, or every roof in the place would give way at once
   if (!w.buildings.some((b) => b.made !== undefined)) oldHouses(sim, false);
   w.felled = new Map(d.world.felled);
-  if (d.world.felled) Object.assign(w, { piece: d.world.piece, standing: d.world.standing, far: d.world.far });
+  if (d.world.felled) Object.assign(w, { piece: d.world.piece, standing: d.world.standing, far: d.world.far, taken: d.world.taken });
   else oldWoods(sim, false); // and before anybody felled a tree: the woods of a town that always had
 }

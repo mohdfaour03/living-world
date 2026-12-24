@@ -101,7 +101,7 @@ test('who has no work cuts for those who pay: not a coin comes from nowhere', ()
   h.logs = 0;
   const rich = h.residents.map((id) => T.people[id]).sort((a, b) => T.age(b) - T.age(a))[0];
   for (const id of h.residents) T.people[id].money = 0;
-  rich.money = 200;
+  rich.money = 1000;
   for (const on of [true, false]) { // with a cart, which costs its owner's horses, and on the back
     h.logs = 0;
     p.money = on ? 50 : 0;

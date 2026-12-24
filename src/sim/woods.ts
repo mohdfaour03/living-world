@@ -85,9 +85,10 @@ function nextPiece(sim: Simulation) {
   W.standing += stock(W, best, sim.day);
   W.far = f[best] / 72; // twelve points a tick, six ticks an hour
 }
-/** So much wood is felled. */
-export function fell(sim: Simulation, m3: number) {
+/** So much wood is felled, for the fire or for something that is made. */
+export function fell(sim: Simulation, m3: number, fire = false) {
   const W = sim.world;
+  W.taken[fire ? 0 : 1] += m3;
   if (W.piece >= 0) W.standing -= m3;
   while (W.piece >= 0 && W.standing <= 0) {
     W.tiles[W.piece] = TILE.STUMPS;
@@ -189,7 +190,9 @@ export function errand(sim: Simulation, p: Person, age: number, hour: number): E
   if (!on('fire') || W.piece < 0 || age < 10 || age > 75 || p.sick) return null;
   const [dawn, dusk] = LIGHT[sim.season];
   if (hour < dawn || hour > dusk) return null;
-  const enough = 60 * sim.wageLevel; // three weeks' rent, as in works.ts: who has that much can pay others to go
+  // Paying somebody costs what their time is worth and the horses besides, about twice what one's own time is worth. For the middle
+  // adult a day's pay is worth a day's work, so with twice their savings the coins weigh less than the hours. The reckoning is a GUESS.
+  const enough = 2 * sim.median;
   const out = (h: Building) => sim.living.some((q) => q.act.kind === 'wood' && q.act.dest === h.id);
   let h: Building | null = null, urge = 0, pays: Person | null = null;
   const own = p.homeId >= 0 ? B[p.homeId] : null, s = own ? short(own) : 0;
@@ -276,7 +279,7 @@ export function chop(sim: Simulation, p: Person): boolean {
     }
     if (sim.tick < a.until) return false;
     a.load = a.bring!;
-    fell(sim, (a.load * DAY) / DENSE);
+    fell(sim, (a.load * DAY) / DENSE, true);
     a.arrived = false;
     return false;
   }

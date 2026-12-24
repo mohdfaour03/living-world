@@ -59,6 +59,8 @@ export class World {
   piece = -1;
   standing = 0;
   far = 0;
+  /** cubic metres felled since the record began: for fires, and for everything that is built */
+  taken: [number, number] = [0, 0];
   /** the day each tile was last cut, for those that have not grown back whole */
   felled = new Map<number, number>();
   /** walking distance to that piece, worked out when somebody first goes there */
