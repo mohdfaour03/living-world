@@ -561,11 +561,11 @@ test('a million choices with learning take under 2 seconds', (t) => {
   deeds += 24;
   // a yardstick for how busy the laptop is: twenty million throws of the dice, which is all this loop does
   const yard = () => { const d = lore.dice(1); let s = 0; const t0 = process.hrtime.bigint(); for (let i = 0; i < 20_000_000; i++) s += d.next(); return Number(process.hrtime.bigint() - t0) / 1e6 + s * 0; };
-  const times = [run(), run(), run()], busy = yard(), best = Math.min(...times.map((x) => x[0]));
+  const before = yard(), times = [run(), run(), run()], busy = Math.max(before, yard()), best = Math.min(...times.map((x) => x[0]));
   t.diagnostic(`a million choices with learning: ${times.map((x) => `${Math.round(x[0])} ms by the clock (${Math.round(x[1])} ms of the processor)`).join(', ')}; twenty million throws of the dice: ${Math.round(busy)} ms`);
   // The laptop is shared by five builders in this round, and both the clock and the processor's own time swing by a factor of two
-  // with what the others run. So the 2 seconds are held only when the yardstick says the laptop is quiet (250 ms; the quietest
-  // seen in the round was 208). Otherwise the test says what it measured and counts as skipped, not as passed.
+  // with what the others run. So the 2 seconds are held only when the yardstick, taken before and after, says the laptop is quiet
+  // (250 ms; the quietest seen in the round was 208). Otherwise the test says what it measured and counts as skipped, not as passed.
   if (busy > 250) return void t.skip(`the laptop is busy (twenty million throws of the dice took ${Math.round(busy)} ms): ${Math.round(best)} ms by the clock at best`);
   assert.ok(best < 2000, `${Math.round(best)} ms at best, with twenty million throws of the dice taking ${Math.round(busy)} ms`);
 });

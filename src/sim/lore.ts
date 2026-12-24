@@ -846,6 +846,7 @@ export function drive(levels: Levels, weights: Levels): number {
 }
 
 let C_AT = new Int32Array(64), C_V = new Float64Array(64); // the ways a choice weighs: their places, and what each is believed to bring
+const FAR = 6; // a normal throw passes 6 once in a thousand million: not a rule of the world, only where reckoning stops
 /**
  * What to do next. Looks only at ways the person knows whose part of the day is `part`, and of those at no more than HEAD.look +
  * HEAD.stray (12 + 2): the 12 believed best that can be begun now, and 2 more drawn at random from the rest that can be begun now.
@@ -860,8 +861,8 @@ let C_AT = new Int32Array(64), C_V = new Float64Array(64); // the ways a choice 
  * units of each kind of stuff times what a unit is worth to this person, with a minus for what goes in. time: what a tick of their
  * time usually brings, so that the sum is what the way brings above what the same ticks bring them anyway (the rule of the best
  * rate of return: Charnov 1976). doubt: a throw of the dice around 0 (a normal throw, as wide as 1) times the root of spread /
- * (evidence + 1); a way that has never varied for them is not doubted. "Believed best" is the same sum without the doubt, which
- * is what pays() gives.
+ * (evidence + 1); a way that has never varied for them is not doubted, and no throw is made for a way that only a throw beyond
+ * six could make the largest. "Believed best" is the same sum without the doubt, which is what pays() gives.
  * Returns the number of the way with the largest sum, or -1 when they know no way that can be begun now.
  * Changes nothing in the head except that it is first brought up to `day`: evidence loses half its weight in HEAD.half years.
  */
@@ -959,7 +960,12 @@ export function choose(h: Head, dice: Dice, day: number, part: number, levels: L
   for (let q = 0; q < top; q++) {
     const i = C_AT[q], sp = spread[i];
     let v = C_V[q];
-    if (sp > 0) v += throwOf(dice) * Math.sqrt(sp / (ev[i] + 1));
+    if (sp > 0) {
+      // No throw for a way that could only win with a throw beyond FAR: that saves most throws and loses one choice in a thousand million.
+      const short = most - v, wide = sp / (ev[i] + 1);
+      if (best >= 0 && short > 0 && short * short >= FAR * FAR * wide) continue;
+      v += throwOf(dice) * Math.sqrt(wide);
+    }
     if (best < 0 || v > most) {
       best = i;
       most = v;
