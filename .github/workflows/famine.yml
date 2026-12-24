@@ -6,12 +6,12 @@ on:
       script:
         description: which of the scripts in scripts/ to run
         type: choice
-        options: [famine, crime, knowhow, villages, houses, cradle, homes, boats, wood, hands, ways, iron, herds, mills]
+        options: [famine, crime, knowhow, villages, houses, cradle, homes, boats, wood, hands, ways, iron, herds, mills, lore]
       size:
         description: years,towns,people per town
         default: '20,5,150'
       variants:
-        description: which what-ifs to run (villages has base and old, houses has old, new, noshops, notools and more)
+        description: which what-ifs to run (villages has base and old, houses has old, new, noshops, notools and more, lore has old, watch, choose, nogates, half and more)
         default: 'base nodrought barns roads'
       worlds:
         description: name of the set of worlds

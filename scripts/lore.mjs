@@ -27,11 +27,8 @@ const [mode, ...rest] = process.argv.slice(2);
 
 // A way is five things; its number differs from run to run, so everything is added up under the things themselves.
 const keyOf = (w) => `${w.deed}/${w.what}/${w.with}/${w.part}`;
-// What the towns call their deeds, stuff, roles and needs, if deeds.ts says so. Without it the report prints the numbers.
-const wordsOf = (deeds) => {
-  const list = (x) => (Array.isArray(x) ? x.map((d) => (typeof d === 'string' ? d : (d?.name ?? d?.is ?? ''))) : x && typeof x === 'object' ? Object.entries(x).reduce((a, [k, v]) => ((a[v] = k), a), []) : null);
-  return { deed: list(deeds?.DEED_NAME ?? deeds?.DEEDS ?? deeds?.DEED), kind: list(deeds?.KIND_NAME ?? deeds?.STUFF_NAME ?? deeds?.STUFF), role: list(deeds?.ROLE_NAME ?? deeds?.ROLE), need: list(deeds?.NEED_NAME ?? deeds?.NEEDS ?? deeds?.NEED) };
-};
+// What the towns call their deeds, things, places, needs and parts of the day (deeds.ts). Without them the report prints the numbers.
+const wordsOf = (deeds) => ({ deed: deeds?.DEED_NAME, kind: deeds?.KIND_NAME, need: deeds?.NEED_NAME, part: deeds?.PART_NAME });
 
 if (mode === 'run') {
   const [out, seed, variant = 'choose'] = rest, [years, towns, population] = (rest[3] ?? '20,5,150').split(',').map(Number);
@@ -45,7 +42,10 @@ if (mode === 'run') {
   }
   if (deeds) Object.assign(deeds.LORE, V.lore);
   if (lore) for (const k in V.head) lore.HEAD[k] *= V.head[k];
-  const chooses = typeof deeds?.chooses === 'function' ? deeds.chooses : null; // who chooses by the head, where only a share does
+  // Where only a share of the people choose [3]: somebody is of that share once the towns have let them choose, and of the others when
+  // they have been grown and in town for longer than anybody watches and still follow the old rules. Until then they are not counted.
+  const chooses = deeds && deeds.LORE.share < 1 && typeof deeds.chooser === 'function' ? deeds.chooser : null;
+  const since = new Map(), picked = new Set(), watching = (deeds?.LORE.from ?? 0) * YEAR;
 
   const ways = {}, groups = new Map(), mine = new Map(); // what ways brought: all adults; adults of one town and trade; each adult
   const tradeOf = (sim, p) => (p.jobId >= 0 ? sim.world.buildings[p.jobId].type : 'none');
@@ -85,7 +85,10 @@ if (mode === 'run') {
       for (const p of T.living) {
         if (p.starving) s.hungry++;
         if (!chooses || T.age(p) < 16) continue;
-        if (chooses(T, p)) { s.chooserDays++; if (p.starving) s.chooserHungry++; } else { s.otherDays++; if (p.starving) s.otherHungry++; }
+        const id = `${T.idx}:${p.key}`;
+        if (!since.has(id)) since.set(id, day);
+        if (chooses(T, p)) picked.add(id);
+        if (picked.has(id)) { s.chooserDays++; if (p.starving) s.chooserHungry++; } else if (day - since.get(id) > watching) { s.otherDays++; if (p.starving) s.otherHungry++; }
       }
     }
     if (day % YEAR === YEAR - 1) rows.push({ y: (day + 1) / YEAR, heads: s.heads, hungry: s.hungry, deaths: sum((T) => T.totals.deaths), thefts: sum((T) => T.totals.thefts) });
@@ -96,24 +99,36 @@ if (mode === 'run') {
   const checks = R.towns.filter((T) => T.living.length >= 60).map((T) => Object.fromEntries(analyse(T).map((p) => [p.id, p.verdict])));
 
   // What people believe at the end, and who holds as bad a way that pays others like them better than what they do [6].
-  // "What they do" is the way they did most often in a part of the day over the last years. A way of that part is "held as bad" when they
-  // know it and believe it pays less by the hour. It "pays others like them better" when people of their town and trade, they themselves
-  // left out, got more from it by the hour than this person got from their own way. Five doings at least on each side.
-  const believed = {}, wrong = { adults: 0, hold: 0 };
+  // "What they do" is the way they did most often over the last years for one deed and one thing, such as buying bread. Another way of
+  // that deed and thing, at another place or in another part of the day, is "held as bad" when they know it and believe it pays less by
+  // the hour. It "pays others like them better" when people of their town and trade, they themselves left out, got more from it by the
+  // hour than this person got from their own way. Five doings at least on each side. A handful of doings differ by chance, so the count
+  // is also made where the others got a quarter more, and twice as much (GUESSES; the plan names no margin). The last count sets any way
+  // begun in the same part of the day beside what they did most in that part, which compares sleeping with buying.
+  const believed = {}, wrong = { adults: 0, hold: 0, quarter: 0, twice: 0, loose: 0 };
   const rate = (t) => (t.pays / Math.max(1, t.ticks)) * HOUR;
   if (lore) for (const T of R.towns) for (const p of T.living) {
     if (T.age(p) < 16 || !p.head) continue;
-    const list = lore.list(p.head), own = mine.get(p.key) ?? {}, group = groups.get(`${T.idx}|${tradeOf(T, p)}`) ?? {}, usual = {};
+    const list = lore.list(p.head), own = mine.get(p.key) ?? {}, group = groups.get(`${T.idx}|${tradeOf(T, p)}`) ?? {};
     for (const r of list) { const b = (believed[keyOf(r)] ??= { n: 0, pays: 0, ticks: 0, sure: 0 }); b.n++; b.pays += r.pays; b.ticks += r.ticks; b.sure += r.sure; }
-    for (const r of list) { const k = keyOf(r), o = own[k]; if (o && o.n >= 5 && (!usual[r.part] || o.n > own[keyOf(usual[r.part])].n)) usual[r.part] = r; }
-    if (!Object.keys(usual).length) continue;
+    const misled = (like, by = 1) => {
+      const usual = {};
+      for (const r of list) { const o = own[keyOf(r)]; if (o && o.n >= 5 && (!usual[like(r)] || o.n > own[keyOf(usual[like(r)])].n)) usual[like(r)] = r; }
+      return list.some((r) => {
+        const u = usual[like(r)], k = keyOf(r), g = group[k], o = own[k];
+        if (!u || u === r || !g || rate(r) >= rate(u)) return false;
+        const others = { pays: g.pays - (o?.pays ?? 0), ticks: g.ticks - (o?.ticks ?? 0) };
+        const theirs = rate(own[keyOf(u)]);
+        return g.n - (o?.n ?? 0) >= 5 && rate(others) - theirs > (by - 1) * Math.abs(theirs);
+      });
+    };
+    if (!list.some((r) => own[keyOf(r)]?.n >= 5)) continue;
     wrong.adults++;
-    if (list.some((r) => {
-      const u = usual[r.part], k = keyOf(r), g = group[k], o = own[k];
-      if (!u || u === r || !g || rate(r) >= rate(u)) return false;
-      const others = { pays: g.pays - (o?.pays ?? 0), ticks: g.ticks - (o?.ticks ?? 0) };
-      return g.n - (o?.n ?? 0) >= 5 && rate(others) > rate(own[keyOf(u)]);
-    })) wrong.hold++;
+    const same = (r) => `${r.deed}/${r.what}`;
+    if (misled(same)) wrong.hold++;
+    if (misled(same, 1.25)) wrong.quarter++;
+    if (misled(same, 2)) wrong.twice++;
+    if (misled((r) => r.part)) wrong.loose++;
   }
   writeFileSync(out, JSON.stringify({ seed, variant, years, towns: R.towns.length, s, rows, hours, late, seconds, checks, ways, believed, wrong, words: wordsOf(deeds), split: !!chooses }));
 } else if (mode === 'report') {
@@ -139,7 +154,7 @@ if (mode === 'run') {
   const sd = (x) => Math.sqrt(x.reduce((a, b) => a + (b - avg(x)) ** 2, 0) / Math.max(1, x.length - 1));
   const worked = (r) => Object.values(r.late).filter((l) => l.adult > 0).map((l) => (24 * l.work) / l.adult); // hours of work in a grown person's day, town by town
   const W = runs.find((r) => r.words?.deed)?.words ?? {};
-  const word = (k) => { const [d, what, wth, part] = k.split('/').map(Number), n = (x) => (x < 0 ? (W.need?.[-1 - x] ?? `need ${-1 - x}`) : (W.kind?.[x] ?? W.role?.[x] ?? `thing ${x}`)); return `${W.deed?.[d] ?? `deed ${d}`} ${n(what)}, ${n(wth)}, part ${part}`; };
+  const word = (k) => { const [d, what, wth, part] = k.split('/').map(Number), n = (x) => (x < 0 ? (W.need?.[-1 - x] ?? `need ${-1 - x}`) : (W.kind?.[x] || `thing ${x}`)); return [W.deed?.[d] ?? `deed ${d}`, what ? n(what) : '', n(wth), W.part?.[part] ?? `part ${part}`].filter(Boolean).join(' · '); };
   const held = (G, id) => { const v = G.flatMap((r) => r.checks.map((c) => c[id])).filter((x) => x && x !== 'wait'); return v.length ? v.filter((x) => x === 'match').length / v.length : NaN; };
   const ids = [...new Set(runs.flatMap((r) => r.checks.flatMap((c) => Object.keys(c))))];
 
@@ -149,10 +164,10 @@ if (mode === 'run') {
     console.log(`${v}: ${G.length} worlds of ${G[0].years} years, 95% range over worlds`);
     line('[1] deaths a thousand people and year', G.map((r) => (1000 * YEAR * span(r, 'deaths', 0, r.years)) / r.s.heads), 2);
     line('[2] share of people starving on a day', G.map((r) => r.s.hungry / r.s.heads), 4);
-    if (G.some((r) => r.split)) line('[3] days gone hungry, those who choose against those who do not', G.map((r) => r.s.chooserHungry / r.s.chooserDays / (r.s.otherHungry / r.s.otherDays)), 2);
+    if (G.some((r) => r.split)) { line('[3] share of days gone hungry, grown people who choose', G.map((r) => r.s.chooserHungry / r.s.chooserDays), 4); line('    and those of the same towns who follow the old rules', G.map((r) => r.s.otherHungry / r.s.otherDays), 4); }
     line('[4] seconds for a simulated year', G.map((r) => r.seconds), 2);
     line('[5] thefts a thousand people and year', G.map((r) => (1000 * YEAR * span(r, 'thefts', 0, r.years)) / r.s.heads), 2);
-    if (G.some((r) => r.wrong.adults)) line('[6] share of adults who hold as bad a way that pays others like them better', G.map((r) => r.wrong.hold / r.wrong.adults));
+    if (G.some((r) => r.wrong.adults)) { line('[6] share of adults who hold as bad a way that pays others like them better', G.map((r) => r.wrong.hold / r.wrong.adults)); line('    where it paid the others a quarter more at least', G.map((r) => r.wrong.quarter / r.wrong.adults)); line('    where it paid the others twice as much at least', G.map((r) => r.wrong.twice / r.wrong.adults)); line('    with any way of that part of the day set beside what they do', G.map((r) => r.wrong.loose / r.wrong.adults)); }
     line(`[7] hours of work in a grown person's day, last ${LAST} years`, G.map((r) => avg(worked(r))), 2);
     line('    spread of that between the towns of a world', G.map((r) => sd(worked(r))), 2);
     line('[8] hours begging in a grown person\'s day', G.map((r) => (24 * (r.hours.beg ?? 0)) / r.s.adultHours), 4);
@@ -169,7 +184,7 @@ if (mode === 'run') {
     if (best.length) console.log('  the ten ways that paid best by the hour: what they paid, what people believe they pay, how often done, how many know them');
     for (const [k, d] of best) { const t = think[k]; console.log(`    ${word(k).padEnd(56)} ${((HOUR * d.pays) / d.ticks).toFixed(4).padStart(9)} ${(t ? (HOUR * t.pays) / Math.max(1, t.ticks) : NaN).toFixed(4).padStart(9)} ${String(d.n).padStart(8)} ${String(t?.n ?? 0).padStart(7)}`); }
     // [8] is begging among the three deeds that paid best by the hour, world by world? Only where the towns give their deeds names.
-    const beg = W.deed?.findIndex((n) => /beg/i.test(n ?? '')) ?? -1;
+    const beg = W.deed?.indexOf('beg') ?? -1;
     if (beg >= 0 && G.some((r) => Object.keys(r.ways).length)) {
       line('[8] worlds in which begging is among the three best-paid deeds', G.map((r) => {
         const by = {};
@@ -188,6 +203,11 @@ if (mode === 'run') {
     against(`[8] hours begging, ${v} against old (without the conditions: 5 or more)`, v, 'old', (r) => r.hours.beg ?? 0, (r) => r.s.adultHours);
     const lost = ids.filter((id) => held(of('old'), id) >= 0.5 && !(held(of(v), id) >= 0.5));
     console.log(`  [9] ${v}: checks that held in half the towns under the old rules and no longer do (choosing: 3 at most): ${lost.length ? lost.join(', ') : 'none'}; mood follows the clock in ${(100 * held(of(v), 'mood-clock')).toFixed(0)}% of towns`);
+  }
+  if (of('half').some((r) => r.split)) {
+    const H = of('half'), tot = (k) => H.reduce((a, r) => a + r.s[k], 0), draw = () => { const D = H.map(() => H[Math.floor(dice() * H.length)]), t = (k) => D.reduce((a, r) => a + r.s[k], 0); return t('chooserHungry') / t('chooserDays') / (t('otherHungry') / t('otherDays')); };
+    const draws = Array.from({ length: 1000 }, draw).filter(Number.isFinite).sort((x, y) => x - y);
+    console.log(`  ${'[3] days gone hungry, those who choose against the others of their towns (0.7 to 1.5)'.padEnd(78)} ${tot('otherHungry') ? `${(tot('chooserHungry') / tot('chooserDays') / (tot('otherHungry') / tot('otherDays'))).toFixed(2)} times` : `${tot('chooserHungry')} days against none`}${H.length > 1 && draws.length ? ` (${draws[Math.floor(draws.length * 0.025)].toFixed(2)} to ${draws[Math.floor(draws.length * 0.975)].toFixed(2)})` : ''}, ${H.length} worlds`);
   }
   const after = (r) => span(r, 'thefts', VARIANTS.choosecatch.halve - 1, Math.min(r.years, VARIANTS.choosecatch.halve - 1 + AFTER)), lived = (r) => span(r, 'heads', VARIANTS.choosecatch.halve - 1, Math.min(r.years, VARIANTS.choosecatch.halve - 1 + AFTER));
   against(`[5] thefts in the ${AFTER} years after a thief is caught half as often, choosing (1.2 to 3)`, 'choosecatch', 'choose', after, lived);
