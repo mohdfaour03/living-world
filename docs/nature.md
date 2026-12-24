@@ -113,7 +113,7 @@ tests hold it within the range its sources give. A sixth number, `chip`, is reck
 
 Where the measured points are from, and how I know each:
 - 1.1 tonnes in a day: Warde, *Energy Consumption in England and Wales*, p. 85, as cited in `src/sim/woods.ts`. The upper end of 2.5 is a cord a day, from memory. The lower end is mine.
-- 3.6 times: Saraydar and Shimada 1971, as cited in `src/sim/tools.ts`. A search summary of a garbled page gave 3.3, 3.6 and 6.4 for such trials. The range of 2 to 5 was set before the first result.
+- 3.6 times: Saraydar and Shimada 1971, as cited in `src/sim/tools.ts`. A search summary of a garbled page gave 3.3, 3.6 and 6.4 for such trials. The range of 2 to 5 was set before the first result. A summary found afterwards has steel two to four and a half times faster in older trials.
 - 50 and 5 days: a search summary of a French study, as cited in `src/sim/herds.ts`, which also says another source has four times and not ten. That gives the 20 and the 4.
   Two and a half days is an acre a day, from memory. The upper ends are mine.
 - 3 kilos an hour: Hora and others 2025, 3 to 5 in trials and 3 for beginners, as cited in `src/sim/mills.ts`.
@@ -165,7 +165,7 @@ For comparison, what the tests build: the stone tool is 3 deeds deep, the turnin
 **What looks wrong to me,** and is left as it is because I have no measured point for it:
 - A rubbed antler cuts 50 kilos of tough stem an hour, and a shell blade on a handle 65. That is half of what the hardened metal tool does, and about twice what the
   ground stone tool does. Antler and shell blades were used, and I doubt they were that good. In this law hardness only costs time for whetting. The finding that bronze
-  is as good as steel keeps that number low. Somebody should find a trial with antler or bone blades before a band lives on this page.
+  is as good as steel keeps that number low. A search on 24 December found no timed trial with antler or bone blades, only that they were "also effective". Somebody should find one before a band lives on this page.
 - A boulder of 20 kilos with an edge rubbed on it counts as a digging thing, at 9 to 13 square metres an hour. The law of how well a body swings a thing falls off too gently for
   things that are far too heavy.
 - Sown grain costs about two hours a kilo with the metal blade, against one hour for wild grain. Farming pays only where the wild is crowded or the ground is rich. That may be right, and
