@@ -21,6 +21,8 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
 - **Wood is felled, carried and burnt** ([wood.md](wood.md)); **roads are trodden and bridges built** ([ways.md](ways.md)); **boats are ordered, sailed and lost** ([boats.md](boats.md));
   **neighbours help to build** ([hands.md](hands.md)). Together, over 160 worlds, about 5% more people die than without them (2.2 to 7.6), hunger is the same, and houses improve more slowly.
   Which of the four the deaths come from is being measured.
+- **Iron and smiths** ([iron.md](iron.md)), **oxen, cows and hay** ([herds.md](herds.md)), **querns and mills** ([mills.md](mills.md)), joined on 24 December on the branch `forged`.
+  In six small worlds the land yields about 15% less per farm hand with them and bread is 17% dearer, mostly because farms are short of oxen. 160 worlds are running.
 - **Sixteen faults where these rules meet were found by tests and mended** (`tests/check.test.ts`). Six were in older rules; those have switches in `src/sim/mended.ts`.
 - All sets of rules are listed in `src/sim/rules.ts`. With every one of them off, the world is version 22 to the last digit.
 

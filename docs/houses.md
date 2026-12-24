@@ -60,8 +60,8 @@ the tools it has worn out, that a merchant with too much to carry asks for a car
 Not written anywhere: how good a town's houses are, how many stand empty, how much of the craftsmen's time goes into building and tools, how well
 equipped a town is, when brick becomes common, whether a town that loses people loses houses, and whether a new town lives.
 
-**Not in the rules at all,** though it was in real villages: stone, nails and tiles have no place they come from (they are "goods", like cloth and pots), and tools are one "set" and not axes,
-ploughs and saws. Timber comes from the woods now ([wood.md](wood.md)), and neighbours help ([hands.md](hands.md)). What this page showed was measured before that.
+**Not in the rules at all,** though it was in real villages: stone and tiles have no place they come from (they are "goods", like cloth and pots). Nails are iron that a smith has worked, and tools are axes, ploughs and
+bench tools, since [iron.md](iron.md). Timber comes from the woods now ([wood.md](wood.md)), and neighbours help ([hands.md](hands.md)). What this page showed was measured before that.
 
 ## Which numbers are guesses
 

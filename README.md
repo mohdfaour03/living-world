@@ -41,6 +41,16 @@ many stand empty and whether a shrinking town loses houses is not written down a
 in [docs/houses.md](docs/houses.md). In 160 worlds towns lost houses when people left and built when they came, which never happened before. It has a price: bread is a tenth
 dearer and a sixth more people die, about 23 in 1,000 a year against 20. Real villages, which had to pay for their houses too, had about 30. Houses still improve too fast.
 
+**Since then, not yet on the live site.** Wood is felled, carried home and burnt, and a house with no fire is cold ([docs/wood.md](docs/wood.md)). Roads are
+where people have walked, and a bridge is where towns paid for one ([docs/ways.md](docs/ways.md)). Towns on the water have boats built, sail them and lose
+some ([docs/boats.md](docs/boats.md)). Neighbours help to put up a house and expect the same ([docs/hands.md](docs/hands.md)). Iron is dug where there is ore or bought
+where there is none, and a smith makes it into axes, ploughshares and nails ([docs/iron.md](docs/iron.md)). Oxen pull the plough and the cart, cows give milk, and
+somebody has to mow the hay ([docs/herds.md](docs/herds.md)). Grain is ground at the quern or carried to a mill that somebody had built ([docs/mills.md](docs/mills.md)).
+Each page says what is written by hand, which numbers are guesses, what was expected before the large runs, and what they showed.
+
+![A windmill with turning sails, cows on the green and oxen in a pen](pictures/windmill-and-animals.jpg)
+![A smith at a glowing forge](pictures/smithy-at-work.jpg)
+
 ## Where it is going
 The goal is a whole world. Today it is one island of about six towns and 1,000 people, who start out as settled farmers. Still to come:
 
@@ -54,7 +64,7 @@ The goal is a whole world. Today it is one island of about six towns and 1,000 p
 - Small towns have too much crime per person, tied to hunger, and bigger towns do not have more, as real cities do
   ([what we found](docs/crime-diagnosis.md)).
 - People's contentment barely changes from year to year.
-- Timber, stone and iron come from nowhere in particular: a workshop makes "goods", and houses, tools and cloth are all made of them.
+- Stone, cloth, pots and tiles are still "goods" that a workshop makes out of nothing in particular. Timber, iron, flour, milk and meat no longer are (not yet on the live site).
 - It is slow: a simulated year of five towns takes from several seconds to most of a minute. Runs of centuries are untested.
 
 ## Finding your way around
