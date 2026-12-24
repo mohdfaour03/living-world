@@ -11,11 +11,12 @@
 //
 // What this file still imposes by hand. The form of every rule: that wants add up as weight times lack squared, that a belief moves
 // by 1 / (evidence + 1), that a choice weighs 12 + 2 ways and a try calls as many to mind, that the largest of belief plus doubt
-// wins, that doubt is a normal throw, that likeness is a cosine, that stuff is worth what it brought where it went in. The 17
+// wins, that doubt is a normal throw, that likeness is a cosine, that stuff is worth what the ways that use it up bring. The 17
 // numbers of HEAD and OUT, every one a guess. And four things callers must know. A kind of stuff has a worth only once the person
 // has used some up in a way the head saw, or the caller gave one. Nothing that pays later is learned from what an act brings at
-// once. No way is ever forgotten, only weighed less. And 'odd' marks nearly every way that is done often, because a result two
-// spreads off comes about one time in twenty and the mark is for good.
+// once. No way is ever forgotten, only weighed less. 'Odd' marks nearly every way that is done often, because a result two
+// spreads off comes about one time in twenty and the mark is for good. And the head has no measure of enough: a loaf is worth the
+// same whether one is by or a thousand, so the caller has to say when no more can be got, as the old rules of the towns still do.
 //
 // The numbers a caller hands over
 //   deed, kind of stuff, role   whole numbers from 0 that the caller gives out itself. The head compares them and never looks inside.
@@ -923,7 +924,8 @@ const FAR = 6; // a normal throw passes 6 once in a thousand million: not a rule
  * (evidence + 1); a way that has never varied for them is not doubted, and no throw is made for a way that only a throw beyond
  * six could make the largest. "Believed best" is the same sum without the doubt, which is what pays() gives.
  * Returns the number of the way with the largest sum, or -1 when they know no way that can be begun now.
- * Changes nothing in the head except that it is first brought up to `day`: evidence loses half its weight in HEAD.half years.
+ * Changes nothing in the head except that it is first brought up to `day`: evidence loses half its weight in HEAD.half years, and
+ * what stuff is worth is reckoned anew on the first call of a day.
  */
 export function choose(h: Head, dice: Dice, day: number, part: number, levels: Levels, weights: Levels, can?: (way: number) => boolean): number {
   if (day > h.day) age(h, day);
