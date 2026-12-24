@@ -4,6 +4,8 @@ import type { Building } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import { Pix, ink, inks, patch, speck, tone, wobbleX } from './pix.ts';
 import { BEAM, COBBLE, DIRT, DOOR, GRASS, FLOWER, GLASS, LEAVES, LINE, MOSS, NEW, ROOF, S, SHUTTER, SNOW, WALL, look, ruinAge, shape, sight, stepOf, wallAt, wearOf } from './looks.ts';
+import { stack } from './given.ts';
+import { firewood } from './woods.ts';
 import { age, mending, rising, ruin, type Room, type Spot } from './sites.ts';
 
 interface Openings { windows: [number, number, number, number][]; chimney: [number, number] | null }
@@ -17,7 +19,7 @@ const blank = (b: Building) => new Pix(b.w * S + PAD.l + PAD.r, b.h * S + PAD.t 
 const kept = new Map<string, Sprite>();
 /** The picture of a building as it is today. `room`: whether there is space beside it for a trestle and for heaps. */
 export function picture(b: Building, season: number, day: number, room: Room): Sprite {
-  const key = `${b.type}${b.id}@${b.x},${b.y},${b.w},${b.h}/${season}/${room.left ? 1 : 0}${room.right ? 1 : 0}/${sight(b, day)}`;
+  const key = `${b.type}${b.id}@${b.x},${b.y},${b.w},${b.h}/${season}/${room.left ? 1 : 0}${room.right ? 1 : 0}${stack(b) > 3 ? room.end ?? 1 : ''}/${sight(b, day)}`;
   const old = kept.get(key);
   if (old) return old;
   if (kept.size > 900) kept.clear();
@@ -45,6 +47,7 @@ export function picture(b: Building, season: number, day: number, room: Room): S
     sound(g, b, season, out);
     age(g, b, season, wearOf(b));
   }
+  if (b.type === 'house' && !(b.ruin && !w) && w?.is !== 'new') firewood(g, shape(b), stack(b), b.id, season, room.end ?? 1);
   kept.set(key, out);
   return out;
 }

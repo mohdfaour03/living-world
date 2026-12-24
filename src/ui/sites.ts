@@ -227,7 +227,7 @@ function trestle(g: Pix, x: number, y: number) {
 }
 
 /** Room for the trestle to the left and for the heaps to the right: false where there is water, or a tree. */
-export interface Room { left: boolean; right: boolean }
+export interface Room { left: boolean; right: boolean; end?: -1 | 0 | 1 } // end: on which side of the house firewood can be stacked
 
 /**
  * A building going up. Eight pictures: the plot pegged out, the footings, half a frame, the frame, the rafters,

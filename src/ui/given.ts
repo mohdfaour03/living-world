@@ -31,6 +31,15 @@ export const lost = (G: Region, i: number) => Math.max(0, Math.min(1, (G as Ways
 export const boatsOf = (b: Building) => Math.max(0, Math.floor(((b as Building & { boats?: number }).boats ?? 0) + 0.999)); // half worn out is still a boat, as with carts
 export const boatsKnown = (sim: Simulation) => sim.world.buildings.some((b) => (b as Building & { boats?: number }).boats !== undefined);
 export const boatsIn = (sim: Simulation) => { let n = 0; for (const b of sim.world.buildings) if (!b.gone) n += boatsOf(b); return n; };
+const most = new WeakMap<object, number>();
+/** How far the boat being made here has got: -1 there is none, 0 the keel, 1 her ribs, 2 half planked, 3 nearly done. */
+export function onStocks(b: Building): number {
+  const o = b.making?.find((x) => (x.is as string) === 'boat');
+  if (!o) return -1;
+  const all = Math.max(o.left, (o as { all?: number }).all ?? 0, most.get(o) ?? 0); // the most work that was ever left to do is all there was
+  most.set(o, all);
+  return o.left >= all ? 0 : Math.min(3, 1 + Math.floor((1 - o.left / all) * 3));
+}
 /** The way a party takes over water, if it does. */
 export const seaWay = (p: Party) => (p as Party & { sea?: Route }).sea;
 /** Where a party is, in island tiles, and which way it is heading. */
