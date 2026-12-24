@@ -88,3 +88,24 @@ If 8 fails, look at winter first. Help is sent to towns up to 3.5 days away and 
 winter and 53 before. `mud` off shows whether that is it.
 
 ## What it showed
+40 worlds of 40 years (not the 80 planned, to keep a run under an hour), five ways, commit 255dceb, with all the other rules of that day on. In brackets is the 95% range over the worlds.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | A journey takes 0.9 to 1.1 times as long as on drawn roads; in winter 1.15 to 1.4 times the summer one | 3.02 days against 3.05; winter 1.34 times (1.33 to 1.35) | held |
+| 2 | 5 to 25% of the road is made road, at any time | 12.2% (11.6 to 12.9), and inside the range at 99% of all looks | held |
+| 3 | Towns that lose a fifth of their people have less made road ten years on, two times in three | 37% of 156 cases (31 to 44) | **missed** |
+| 4 | 70 to 95% of busy crossings have a bridge | 97% (96.5 to 98.2) | **missed**, just above |
+| 5 | A fallen bridge is missed for 0.5 to 5 years | 0.56 years in the middle case; 188 of 197 built again | held, at the short end |
+| 6 | Less than a third of a deserted road is still seen after 25 years | 12% (1 to 39), nine towns | cannot tell |
+| 7 | 0.4 to 0.8 times as many road tiles as if every pair of towns had its own | 0.21 (0.19 to 0.22) | **missed** |
+| 8 | Hunger and deaths: no change beyond chance | deaths 25.0 against 25.0 per 1,000, hungry 0.7% against 0.7% (levels, not paired) | held as far as it goes |
+
+Four held, three missed, one cannot be told.
+
+**In plain words.** Journeys take as long as when the roads were simply drawn, a third longer in winter. Roads run together far more than I expected: towns share one trunk road and
+there is about a fifth of the road there would be if every pair had its own. Nearly every busy crossing has a bridge, and a fallen one is back within the year, which is quicker than the
+court records suggest. Nobody is worse off for it.
+
+**The miss that matters** is number 3. A town that has lost a fifth of its people keeps its made road in two cases out of three. One household still sends one person a year, and it takes few
+households to keep what is there. So a shrinking town does not show in its roads here, and it should.
