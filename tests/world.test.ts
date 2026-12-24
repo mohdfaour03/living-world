@@ -103,3 +103,22 @@ test('two people who keep meeting on good terms become friends, and quarrels cos
   for (let i = 0; i < 80; i++) interact(T, a, b, T.world.byType.park?.[0] ?? T.world.buildings[0]);
   assert.ok(T.rel(a, b.id).aff > start + 0.2, `liking went from ${start} to ${T.rel(a, b.id).aff}`);
 });
+
+test('the dice keep to 32 bits: the first throws are the old ones, and late in a long run they do not come round again', async () => {
+  const { RNG } = await import('../src/sim/rng.ts'), { MENDED } = await import('../src/sim/mended.ts');
+  const was = MENDED.dice;
+  try {
+    MENDED.dice = true; const a = new RNG(12345); MENDED.dice = false; const b = new RNG(12345);
+    for (let i = 0; i < 100000; i++) { MENDED.dice = true; const x = a.next(); MENDED.dice = false; assert.equal(x, b.next(), `throw ${i}`); }
+    const period = (on: boolean, limit: number) => { // how soon the same four throws come round again, from a state such as a town reaches after 600 million throws
+      MENDED.dice = on; const r = new RNG(1); r.state = 2 ** 60 + 12345;
+      const first = [r.next(), r.next(), r.next(), r.next()], last: number[] = [];
+      for (let i = 1; i <= limit; i++) { last.push(r.next()); if (last.length > 4) last.shift(); if (last.length === 4 && last.every((x, j) => x === first[j])) return i; }
+      return Infinity;
+    };
+    assert.equal(period(false, 9e6), 8388608, 'the old dice: every 8,388,608 throws');
+    assert.equal(period(true, 2e7), Infinity, 'none within 20 million throws');
+    MENDED.dice = true; const c = new RNG(7); for (let i = 0; i < 1000; i++) c.next();
+    assert.ok(Number.isSafeInteger(c.state) && Math.abs(c.state) < 2 ** 32, 'the state stays a whole number of 32 bits');
+  } finally { MENDED.dice = was; }
+});

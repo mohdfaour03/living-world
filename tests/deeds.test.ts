@@ -15,6 +15,7 @@ import { siteOf } from '../src/sim/works.ts';
 import { errand, setOut } from '../src/sim/woods.ts';
 import { milling, shoulder } from '../src/sim/mills.ts';
 import { content } from './same.ts';
+import { RULES } from '../src/sim/rules.ts';
 
 const DAY = 144, YEAR = 48;
 const make = (seed: string) => new Realm({ seed, towns: 2, population: 60 });
@@ -34,11 +35,21 @@ const EMPTY = (() => { const h = lore.born(1, 8, YEAR); lore.learn(h, 0, lore.in
 
 test('with every switch of the head off, the saved world is the one of dyn-base', () => {
   off();
+  // dyn-base had the old dice (rng.ts): with them the saved world is the same to the last digit
+  RULES.MENDED.dice = false;
   const R = make('fen');
   run(R, YEAR);
+  RULES.MENDED.dice = true;
   // counted in a copy of dyn-base (59f5e82): two towns of 60 after one year. Three towns of 120 over three years were compared on
   // fen, gorse, hazel, ivy and juniper by hand, with the same result
   assert.equal(sum(content(R)), 'f256b7448acbfdbf');
+  // with the mended dice it is the same world, written with another number for where the dice stand: a year of two small towns
+  // is fewer throws than the 4.9 million after which the old dice began to part from the mended ones
+  const noDice = (X: Realm) => { const d = JSON.parse(content(X)); delete d.rng; for (const t of d.towns) delete t.rng; return JSON.stringify(d); };
+  const M = make('fen');
+  run(M, YEAR);
+  assert.equal(sum(noDice(M)), sum(noDice(R)), 'the mended dice make another world within a year');
+  assert.notEqual(sum(content(M)), sum(content(R)), 'the state of the dice is written the same: was the switch read?');
   assert.ok(R.towns.every((t) => t.people.every((p) => !('head' in p))), 'nobody carries a head while the switches are off');
   assert.ok(!saveRealm(R).includes('"lore"'), 'and no town keeps dice for them');
 });

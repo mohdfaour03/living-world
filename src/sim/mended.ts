@@ -6,4 +6,5 @@ export const MENDED = {
   away: true, // nobody founds a business while they are on the road
   once: true, // a newcomer is entered in their new home once, not twice
   maps: true, // remembered ways are worked out afresh when something is built, so that a saved world carries on exactly
+  dice: true, // the dice keep to 32 bits, so that their throws do not come round again in a long run (rng.ts)
 };

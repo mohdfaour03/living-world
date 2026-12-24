@@ -1,4 +1,9 @@
 // Seeded random number generator (mulberry32). Same seed => same world, same lives.
+// Until 24 December 2026 the state was never cut to 32 bits. It grew by 1.8 thousand million a throw, passed what a number holds
+// exactly after 4,917,759 throws, and from then on lost its lowest bits one by one: after some 600 million throws, late in a long run
+// of a large town, the same throws came round again every 8 million. The first 4.9 million throws are the same either way, so short
+// worlds do not change. MENDED.dice off gives the old dice, for worlds that have to be had again to the last digit.
+import { MENDED } from './mended.ts';
 export class RNG {
   private s: number;
   constructor(seed: number) {
@@ -12,7 +17,7 @@ export class RNG {
     this.s = v;
   }
   next(): number {
-    let t = (this.s += 0x6d2b79f5);
+    let t = MENDED.dice ? (this.s = (this.s + 0x6d2b79f5) | 0) : (this.s += 0x6d2b79f5);
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;

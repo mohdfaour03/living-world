@@ -18,6 +18,7 @@ const VARIANTS = {
   noiron: 'iron comes from nowhere again, and tools are one set', nomills: 'grain is bread without anybody grinding it', noherds: 'no animals: ploughs and carts go by themselves',
   three: 'none of iron, mills and animals', threeold: 'the same, and the six corrections of older rules off as well',
   threenurse: 'the same, but merchants may again leave a child at the breast', threemaps: 'the same, but remembered ways are not worked out afresh when something is built',
+  threedice: 'the same, but with the old dice, whose throws come round again in long runs',
   nowood: 'nobody has to fell, fetch or burn wood', noways: 'roads and bridges are simply there', noboats: 'there are no boats',
   nohands: 'neighbours do not help, and a house of one\'s own gets on overnight',
   lifehalf: 'everything wears out twice as fast', lifedouble: 'and half as fast',
@@ -25,7 +26,7 @@ const VARIANTS = {
 };
 const HANDS = ['seen', 'stay', 'help', 'spare', 'stalls'];
 const OFF = { nohome: ['HOME'], noshops: ['WORKS.shops'], notools: ['TOOLS'], noneed: ['WORKS.need', 'WORKS.lanes', 'WORKS.land'], notable: ['CARE.table'], nopurse: ['CARE.purse'],
-  noiron: ['IRON'], nomills: ['MILLS'], noherds: ['HERDS'], three: ['IRON', 'MILLS', 'HERDS'], threeold: ['IRON', 'MILLS', 'HERDS', 'MENDED'], threenurse: ['IRON', 'MILLS', 'HERDS', 'MENDED.nurse'], threemaps: ['IRON', 'MILLS', 'HERDS', 'MENDED.maps'],
+  noiron: ['IRON'], nomills: ['MILLS'], noherds: ['HERDS'], three: ['IRON', 'MILLS', 'HERDS'], threeold: ['IRON', 'MILLS', 'HERDS', 'MENDED'], threenurse: ['IRON', 'MILLS', 'HERDS', 'MENDED.nurse'], threemaps: ['IRON', 'MILLS', 'HERDS', 'MENDED.maps'], threedice: ['IRON', 'MILLS', 'HERDS', 'MENDED.dice'],
   nowood: ['WOODS'], noways: ['WAYS'], noboats: ['BOATS'], nohands: HANDS.map((k) => 'WORKS.' + k), plain: ['IRON', 'MILLS', 'HERDS', 'WOODS', 'WAYS', 'BOATS', ...HANDS.map((k) => 'WORKS.' + k)] };
 const set = ({ RULES, without }, v) => { // the switches of all the rules, see src/sim/rules.ts
   if (v === 'old' || v === 'alone') { const keep = { ...RULES.CARE }; without(); Object.assign(RULES.CARE, keep, v === 'old' && { table: false, purse: false }); }
