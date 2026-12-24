@@ -95,7 +95,7 @@ function pond(g: Pix, cx: number, cy: number, rx: number, ry: number, season: nu
   }
 }
 
-const CHUNK = 12; // tiles: a town is painted in pieces this big, so that no single frame has to wait for all of it
+const CHUNK = 8; // tiles: a town is painted in pieces this big, so that no single frame has to wait for all of it. A piece of 8 takes some 4 ms, one of 12 took 9 and made every season turn with a stutter
 const FAR = ink('#16212b');
 const BAYERISH = (x: number, y: number) => (((x & 3) * 5 + (y & 3) * 11 + ((x ^ y) & 1) * 7) % 16) / 16 + 0.03;
 const isRoad = (t: number) => t === TILE.ROAD || t === TILE.PLAZA || t === TILE.BRIDGE;

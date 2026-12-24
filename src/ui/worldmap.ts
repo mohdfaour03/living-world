@@ -421,11 +421,13 @@ export class WorldMap {
         m.lights.forEach(([lx, ly], h) => { if (hash2(i * 50 + h, 5) < 0.6) g.fillRect(x + lx * k, y + ly * k, k, k); });
       }
       if (!gone) {
-        // the hall and its banner
-        g.fillStyle = '#d8d2c4';
-        g.fillRect(x - 2 * k, y - 3 * k, 5 * k, 5 * k);
-        g.fillStyle = '#5d6aa6';
-        g.fillRect(x - 2 * k - 1, y - 5 * k, 5 * k + 2, 2 * k);
+        // the hall, once there is one, and the banner
+        if (R.towns[i].world.byType.townhall.length) {
+          g.fillStyle = '#d8d2c4';
+          g.fillRect(x - 2 * k, y - 3 * k, 5 * k, 5 * k);
+          g.fillStyle = '#5d6aa6';
+          g.fillRect(x - 2 * k - 1, y - 5 * k, 5 * k + 2, 2 * k);
+        }
         g.fillStyle = '#3b2b22';
         g.fillRect(x, y - 12 * k, Math.max(1, k / 2), 7 * k);
         g.fillStyle = townColor(R, i);

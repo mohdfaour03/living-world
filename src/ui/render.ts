@@ -3,7 +3,7 @@
 import { TOOLS } from '../sim/tools.ts';
 import type { Simulation } from '../sim/sim.ts';
 import { TILE } from '../sim/world.ts';
-import type { Building, Person } from '../sim/types.ts';
+import { DAYS_PER_SEASON, type Building, type Person } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import type { Party } from '../sim/realm.ts';
 import { Layer, MARGIN, S, paintRoom } from './paint.ts';
@@ -390,7 +390,9 @@ export class Renderer {
       this.next = new Layer(sim, sim.season, this.spare);
       this.spare = undefined;
     }
-    if (this.next && ready && this.next.work(6 * more, x, y)) {
+    // the further the season has got on, the more is painted at a time: slowly it goes unseen, at full speed it keeps up
+    const late = 1 + 3 * (sim.day % DAYS_PER_SEASON);
+    if (this.next && ready && this.next.work(Math.min(60, 6 * more * late), x, y)) {
       this.next.refresh(); // whatever changed while it was being painted
       this.next.work(30, x, y);
       this.spare = this.art.cv;

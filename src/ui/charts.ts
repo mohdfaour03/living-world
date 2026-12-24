@@ -33,17 +33,16 @@ const rolling = (h: Sample[], f: (s: Sample) => number, n = 12) => {
   return out;
 };
 
-// Counts of buildings. Worlds saved before they were written down go without the chart.
-const ROOFS: [string, 'houses' | 'empty' | 'sites' | 'ruins'][] = [['Houses', 'houses'], ['Empty', 'empty'], ['Being built', 'sites'], ['In ruins', 'ruins']];
+// Counts of buildings. Worlds saved before they were written down go without these charts. The few empty, unfinished and
+// fallen ones have an axis of their own: beside fifty houses they would lie flat along the bottom.
+type Count = 'houses' | 'empty' | 'sites' | 'ruins';
+const counts = (list: [string, Count][]) => (h: Sample[]) => list.filter(([, k]) => h[h.length - 1]?.[k] !== undefined).map(([name, k], i) => ({ name, color: SLOTS[i], values: h.map((s) => s[k] ?? NaN) }));
+const whole = (v: number) => (Number.isFinite(v) ? String(Math.round(v)) : '–');
 
 const CHARTS: ChartDef[] = [
   { title: 'Population', fmt: (v) => String(Math.round(v)), series: one('People', (s) => s.pop) },
-  {
-    title: 'Houses',
-    fmt: (v) => (Number.isFinite(v) ? String(Math.round(v)) : '–'),
-    zero: true,
-    series: (h) => ROOFS.filter(([, k]) => h[h.length - 1]?.[k] !== undefined).map(([name, k], i) => ({ name, color: SLOTS[i], values: h.map((s) => s[k] ?? NaN) })),
-  },
+  { title: 'Houses', fmt: whole, zero: true, series: counts([['Houses', 'houses']]) },
+  { title: 'Empty houses, building sites, ruins', fmt: whole, zero: true, series: counts([['Empty', 'empty'], ['Being built', 'sites'], ['In ruins', 'ruins']]) },
   {
     title: 'Births and deaths, per season',
     fmt: (v) => String(Math.round(v)),
