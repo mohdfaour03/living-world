@@ -15,6 +15,8 @@ const VARIANTS = {
   nohome: 'a draughty or crowded house harms nobody',
   notable: 'at home whoever comes first eats a whole meal or none, as before',
   plain: 'wood, roads, bridges, boats and helping hands cost nobody anything, as before',
+  noiron: 'iron comes from nowhere again, and tools are one set', nomills: 'grain is bread without anybody grinding it', noherds: 'no animals: ploughs and carts go by themselves',
+  three: 'none of iron, mills and animals',
   nowood: 'nobody has to fell, fetch or burn wood', noways: 'roads and bridges are simply there', noboats: 'there are no boats',
   nohands: 'neighbours do not help, and a house of one\'s own gets on overnight',
   lifehalf: 'everything wears out twice as fast', lifedouble: 'and half as fast',
@@ -22,7 +24,8 @@ const VARIANTS = {
 };
 const HANDS = ['seen', 'stay', 'help', 'spare', 'stalls'];
 const OFF = { nohome: ['HOME'], noshops: ['WORKS.shops'], notools: ['TOOLS'], noneed: ['WORKS.need', 'WORKS.lanes', 'WORKS.land'], notable: ['CARE.table'], nopurse: ['CARE.purse'],
-  nowood: ['WOODS'], noways: ['WAYS'], noboats: ['BOATS'], nohands: HANDS.map((k) => 'WORKS.' + k), plain: ['WOODS', 'WAYS', 'BOATS', ...HANDS.map((k) => 'WORKS.' + k)] };
+  noiron: ['IRON'], nomills: ['MILLS'], noherds: ['HERDS'], three: ['IRON', 'MILLS', 'HERDS'],
+  nowood: ['WOODS'], noways: ['WAYS'], noboats: ['BOATS'], nohands: HANDS.map((k) => 'WORKS.' + k), plain: ['IRON', 'MILLS', 'HERDS', 'WOODS', 'WAYS', 'BOATS', ...HANDS.map((k) => 'WORKS.' + k)] };
 const set = ({ RULES, without }, v) => { // the switches of all the rules, see src/sim/rules.ts
   if (v === 'old' || v === 'alone') { const keep = { ...RULES.CARE }; without(); Object.assign(RULES.CARE, keep, v === 'old' && { table: false, purse: false }); }
   if (v === 'alone') RULES.WORKS.build = RULES.WORKS.wear = true;

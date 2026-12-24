@@ -71,8 +71,7 @@ rest of the world hardly moves.
 
 **Against the real figure.** In The Gambia motherless children up to ten died 4.66 times as often (3.15 to 6.89). Here it is 2.7 times
 under five, or 3.1 (2.8 to 3.4) when children of the same age are compared. That is the low end. But our babies fare worse at the start: 16 times
-in the first half year, against up to 7 times in the first month there. Nobody outside the house can feed an orphan here, and there
-is no animal milk.
+in the first half year, against up to 7 times in the first month there. Nobody outside the house can feed an orphan here. (There was no animal milk either when this was measured. Cows give some since [herds.md](herds.md).)
 
 **Did anything get worse?** Nothing beyond chance with the rule as it stands.
 - Deaths under five: +5% (0 to +11). It may be chance, but a rise is what the rule should bring, and up to a tenth cannot be ruled out.

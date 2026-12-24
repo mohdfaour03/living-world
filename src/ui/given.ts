@@ -6,6 +6,7 @@ import type { Region, Route } from '../sim/region.ts';
 import type { Simulation } from '../sim/sim.ts';
 import type { Building, Person } from '../sim/types.ts';
 import { HULL } from '../sim/tools.ts';
+import { becalmed } from '../sim/mills.ts';
 import { BARE, PATH } from '../sim/ways.ts';
 
 // ------------------------------------------------------------------ wood
@@ -125,10 +126,10 @@ export const pits = (G: Region) => (G as Region & { pits?: Pit[] }).pits;
 export const grinding = (p: Person) => (p.act.kind as string) === 'grind';
 /** Is the miller at the stones? */
 export const manned = (sim: Simulation, b: Building) => b.employees.some((id) => sim.people[id].inside === b.id && sim.people[id].act.kind === 'work');
-/** Whether its sails or its wheel go round now. `still` is for a day without wind or water: see turning() in mills.ts, which knows. */
+/** Whether its sails or its wheel go round now: not on a day without wind or water, which mills.ts knows (`still` is for a mill dressed by hand). */
 export function turning(sim: Simulation, b: Building): boolean {
   const m = b as More;
-  return !b.closed && !b.work && !b.ruin && !m.still && (m.stones ?? 1) > 0 && manned(sim, b);
+  return !b.closed && !b.work && !b.ruin && !m.still && !becalmed(sim, b) && (m.stones ?? 1) > 0 && manned(sim, b);
 }
 /** What is left of its stones and gear, 1 to 0. */
 export const stones = (b: Building) => (b as More).stones;

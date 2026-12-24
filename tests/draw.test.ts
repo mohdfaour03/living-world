@@ -1,13 +1,14 @@
 // The pictures and panels of iron, mills and animals. Run with: npm test
 // The states are put together by hand here: whether a world ever gets into them is for the rules that own them to show.
-import test, { afterEach } from 'node:test';
+import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Realm } from '../src/sim/realm.ts';
 import { saveRealm } from '../src/sim/persist.ts';
 import type { Simulation } from '../src/sim/sim.ts';
-import { remember } from '../src/sim/rules.ts';
+import { remember, without } from '../src/sim/rules.ts';
 
 afterEach(remember());
+beforeEach(() => without('IRON', 'MILLS', 'HERDS')); // the states are put together by hand, on a world that has none of its own
 
 class Img { data; width; height; constructor(d: Uint8ClampedArray, w: number, h: number) { this.data = d; this.width = w; this.height = h; } }
 const calls = { n: 0 };

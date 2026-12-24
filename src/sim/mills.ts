@@ -52,6 +52,8 @@ const pay = (sim: Simulation) => (9 * sim.wageLevel) / SHIFT; // coins for ten m
 const breadAt = (sim: Simulation) => sim.world.byType.market[0]?.priceFood ?? sim.usualBread;
 export const millOf = (sim: Simulation) => sim.world.byType.workshop.find((b) => b.craft === 'mill');
 const still = (sim: Simulation, b: Building) => MILLS.still && hash2(sim.day + 1, 53 + sim.idx * 7) < STILL[b.power!][sim.season];
+/** No wind, frost or low water today. For the drawing, which shows a mill it dressed by hand as well. */
+export const becalmed = (sim: Simulation, b: Building) => !!b.power && still(sim, b);
 /** Whether it is grinding now. Everybody in town can see that. */
 export const turning = (sim: Simulation, b: Building) =>
   milled() && !b.closed && b.stones! > 0 && !still(sim, b) && b.employees.some((id) => sim.people[id].inside === b.id && sim.people[id].act.kind === 'work');

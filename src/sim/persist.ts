@@ -109,7 +109,7 @@ export function saveRealm(R: Realm): string {
 }
 
 /** What newPerson writes last and leaves empty goes to the same place again, so that a loaded world is as fast as before and is saved in the same order. */
-const inPlace = <T extends object>(x: T): T => { const { turn, beasts, lived, caught, ...p } = x as T & Partial<Person>; return { ...p, turn, beasts, lived, caught } as unknown as T; };
+const inPlace = <T extends object>(x: T): T => { const { turn, blooms, beasts, lived, caught, ...p } = x as T & Partial<Person>; return { ...p, turn, blooms, beasts, lived, caught } as unknown as T; };
 /** What people have been given since older worlds were saved. */
 const sinceThen = <T extends { key?: number; id: number; birthDay: number; wear?: number; close?: number; ache?: number; early?: number; drink?: number; arts?: number; nurse?: number }>(p: T) => inPlace({ ...p, key: p.key ?? Math.abs(p.birthDay) * 7919 + p.id + 1, wear: p.wear ?? 0.15, close: p.close ?? 3, ache: p.ache ?? 0, early: p.early ?? 0, drink: p.drink ?? 0, arts: p.arts ?? 0x0707, nurse: p.nurse ?? 0 });
 

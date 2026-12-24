@@ -421,7 +421,7 @@ export class Simulation {
       journal: [],
       life: [],
       turn: undefined, // named here so that everybody has the same shape, which keeps looking things up fast
-      beasts: undefined, lived: undefined, caught: undefined,
+      blooms: undefined, beasts: undefined, lived: undefined, caught: undefined,
     };
     p.moneyLast = p.money;
     if (mother) {

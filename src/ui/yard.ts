@@ -51,7 +51,7 @@ const THING: Record<string, string> = { tools: 'a set of tools', cart: 'a cart',
 export function benchHTML(sim: Simulation, b: Building): string {
   const list = b.making ?? [];
   if (!list.length || b.gone) return '';
-  const row = (o: (typeof list)[number]) => { const who = sim.world.buildings[o.for]; return `${THING[o.is] ?? o.is}${who && who !== b ? ` for ${at(sim, who)}` : ''}, ${o.goods > 0 ? 'waiting for timber and iron' : `${some(Math.max(1, Math.ceil(o.left)), 'day')} of work to go`}`; };
+  const row = (o: (typeof list)[number]) => { const far = o.w !== undefined && o.w !== sim.idx ? sim.realm?.towns[o.w]?.townName : undefined, who = o.w === undefined || o.w === sim.idx ? sim.world.buildings[o.for] : null; return `${THING[o.is] ?? o.is}${far ? ` for somebody in ${esc(far)}` : who && who !== b ? ` for ${at(sim, who)}` : ''}, ${o.goods > 0 ? 'waiting for timber and iron' : `${some(Math.max(1, Math.ceil(o.left)), 'day')} of work to go`}`; };
   return `<div class="facts">Being made here: ${list.slice(0, 4).map(row).join('; ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}.</div>`;
 }
 
