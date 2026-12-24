@@ -135,14 +135,15 @@ function jump(k: Sight) {
   selectBuilding((list.find((b) => b.id > now) ?? list[0]).id);
 }
 
+// the rows under the colours are buttons: a click, a tap or Enter
+document.addEventListener('click', (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-jump]');
+  if (t) jump(t.dataset.jump as Sight);
+});
 // one delegated handler for every name, building link and action button that gets re-rendered
 document.addEventListener('pointerdown', (e) => {
-  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-p],[data-b],[data-act],[data-town],[data-jump]');
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-p],[data-b],[data-act],[data-town]');
   if (!t) return;
-  if (t.dataset.jump) {
-    jump(t.dataset.jump as Sight);
-    return e.preventDefault();
-  }
   if (t.dataset.town !== undefined) {
     const i = Number(t.dataset.town);
     if (view === 'town') setView('world');
@@ -830,7 +831,7 @@ function adoptRealm(next: Realm) {
 /** A line of help over the map, once for the island and once for the first town somebody walks into. */
 const HELP = {
   world: 'Every cart, column and town here is made of real simulated people. Click or tap to inspect. Scroll or pinch to zoom, all the way into a town. Space pauses.',
-  town: 'A bar over a building shows how far it has got: yellow while somebody works on it, grey while it waits. The rows at the bottom left take you to building sites and ruins, or press B.',
+  town: 'A bar over a building shows how far it has got: yellow if somebody is at it today, grey if it stands still. The rows at the bottom left take you to building sites and ruins, or press B.',
 };
 const helped = new Set<string>();
 let helpEnds = 0;

@@ -12,7 +12,7 @@ import { roofsHTML } from './inspector.ts';
 
 export type Sight = 'up' | 'mend' | 'camp' | 'plot' | 'worn' | 'ruin';
 export const SIGHTS: { k: Sight; name: string; how: string }[] = [
-  { k: 'up', name: 'Being built', how: 'bare posts, rafters, a scaffold, and a yellow bar that fills up' },
+  { k: 'up', name: 'Being built', how: 'bare posts, rafters, a scaffold, and a bar that fills up' },
   { k: 'mend', name: 'Being mended', how: 'a scaffold and a ladder against a house' },
   { k: 'camp', name: 'Camping', how: 'a tent and a fire: a family whose house is not up yet' },
   { k: 'plot', name: 'Pegged out', how: 'four pegs and a string, and nobody building yet' },
