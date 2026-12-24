@@ -16,6 +16,58 @@ import { comers, doing, idleFor } from './now.ts';
 import { boatsOf, cartsOf, helpers, millOf } from './given.ts';
 import { millText, stockHTML, tradeName } from './stock.ts';
 import { benchHTML, warmthHTML } from './yard.ts';
+import * as lore from '../sim/lore.ts';
+
+/**
+ * What the towns call the deeds, things, places, needs and parts of the day of a way (deeds.ts). A head holds only numbers.
+ * main.ts hands the words over when the page loads, and a test hands over its own. Where a word is missing the number is shown.
+ */
+export interface Words {
+  deed: readonly string[];
+  kind: readonly string[];
+  need: readonly string[];
+  part: readonly string[];
+  chooser?: (sim: Simulation, p: Person) => boolean;
+}
+export const WORDS: Words = { deed: [], kind: [], need: [], part: [] };
+/** Takes the words out of what deeds.ts exports: DEED_NAME, KIND_NAME, NEED_NAME, PART_NAME and chooser. */
+export function wordsFrom(file: unknown): void {
+  const d = (file ?? {}) as Record<string, unknown>, list = (x: unknown) => (Array.isArray(x) ? (x as string[]) : []);
+  Object.assign(WORDS, { deed: list(d.DEED_NAME), kind: list(d.KIND_NAME), need: list(d.NEED_NAME), part: list(d.PART_NAME), chooser: typeof d.chooser === 'function' ? d.chooser : undefined });
+}
+const SHOWN = 12; // ways listed for one person: those they have done most often themselves
+const signed = (x: number, digits: number) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(digits).replace(/\.?0+$/, '');
+
+/**
+ * What this person knows how to do, what they think comes of each, how sure they are and whom they had it from: their head, read
+ * out and never changed. Empty for somebody without a head, which is everybody while the switches of the head are off.
+ */
+export function headHTML(sim: Simulation, p: Person, words: Words = WORDS): string {
+  const head = (p as { head?: lore.Head }).head;
+  if (!head) return '';
+  const rows = lore.list(head).sort((a, b) => b.times - a.times || b.evidence - a.evidence);
+  let h = `<h3>What they know how to do <span class="dim">(${rows.length} ${rows.length === 1 ? 'way' : 'ways'})</span></h3>`;
+  if (words.chooser) h += `<div class="facts">${words.chooser(sim, p) ? 'Chooses what to do next by this list.' : 'Follows the old rules for what to do next, and learns from what comes of it.'}</div>`;
+  if (!rows.length) return h + '<div class="facts dim">Knows no way of doing anything yet.</div>';
+  const kind = (k: number) => esc(words.kind[k] || `thing ${k}`);
+  h += '<div class="beliefs">';
+  for (const r of rows.slice(0, SHOWN)) {
+    const what = [words.deed[r.deed] || `deed ${r.deed}`, r.what > 0 || !words.kind[r.what] ? kind(r.what) : '', kind(r.with), words.part[r.part] || `part ${r.part} of the day`].filter(Boolean);
+    // a need is shown as on the bars above, in points of a hundred; stuff in its own units, with a minus for what goes in
+    // What would show as nought is left out.
+    const needs = r.kinds.map((k, j) => (k < 0 && Math.abs(r.amounts[j]) >= 0.0005 ? `${esc(words.need[lore.need(k)] || `need ${lore.need(k)}`)} ${signed(100 * r.amounts[j], 1)}` : '')).filter(Boolean);
+    const stuff = r.kinds.map((k, j) => (k >= 0 && Math.abs(r.amounts[j]) >= 0.005 ? `${kind(k)} ${signed(r.amounts[j], 2)}` : '')).filter(Boolean);
+    const brings = [needs.length ? `for their needs ${needs.join(', ')}` : '', stuff.length ? `in things ${stuff.join(', ')}` : ''].filter(Boolean).join('; ');
+    const minutes = Math.round(r.ticks * (1440 / TICKS_PER_DAY));
+    const whom = sim.people.find((q) => q.key === r.from);
+    const from = r.from === lore.NOBODY ? 'found it themselves' : whom ? `had it from ${plink(sim, whom.id)}` : 'had it from somebody who never lived in this town';
+    h += `<div><b>${what.map((w, i) => (i ? w : esc(w))).join(' · ')}</b>. Thinks it brings ${brings || 'nothing they can name'}, comes to something ${Math.round(100 * r.came)} times in 100 and takes ${minutes >= 90 ? `${(minutes / 60).toFixed(1)} hours` : `${minutes} minutes`}. `;
+    h += `Sure of it ${Math.round(100 * r.sure)} in 100. ${r.times ? `Done ${r.times} ${r.times === 1 ? 'time' : 'times'}` : 'Never done it'}, ${from}${r.odd ? ', and it once surprised them' : ''}.</div>`;
+  }
+  h += '</div>';
+  if (rows.length > SHOWN) h += `<div class="facts dim">And ${rows.length - SHOWN} more that they have done less often.</div>`;
+  return h;
+}
 
 /** One row per value: which way someone leans, and how far. */
 export function valuesHTML(v: number[]): string {
@@ -111,8 +163,9 @@ export function personHTML(sim: Simulation, p: Person, following: boolean): stri
     const late = owl(p, age);
     if (age >= 12 && Math.abs(late) > 1) facts.push(late > 0 ? 'night owl' : 'early riser');
     if (age >= 16 && p.lived !== undefined) { const k = soft(sim, p); if (k > 1.5) facts.push('still making up their mind about life'); else if (k < 0.75) facts.push('set in their ways'); }
+    const knows = headHTML(sim, p);
     const arts = ARTS.filter((_, k) => (p.arts >> k) & 1);
-    if (arts.length) facts.push(`knows ${arts.length > 3 ? `${arts.length} better ways of working, among them ` : ''}${arts.slice(-3).map((a) => a.name).join(', ')}`);
+    if (arts.length && !knows) facts.push(`knows ${arts.length > 3 ? `${arts.length} better ways of working, among them ` : ''}${arts.slice(-3).map((a) => a.name).join(', ')}`);
     const sore = (p.old ?? []).filter((e) => e[1] > 0.15 && sim.realm?.towns[e[0]]);
     if (sore.length) facts.push(`holds the war against ${sore.map((e) => esc(sim.realm!.towns[e[0]].townName)).join(' and ')}`);
     if (p.broken) facts.push('grew up with parents who had parted');
@@ -120,7 +173,7 @@ export function personHTML(sim: Simulation, p: Person, following: boolean): stri
     if (p.early > 0.12) facts.push('went hungry as a child');
     if (p.crimes) facts.push(`${p.crimes} theft${p.crimes > 1 ? 's' : ''}`);
     if (p.jobId < 0 && age >= 16 && age < 65 && p.daysUnemployed > 0) facts.push(`out of work ${p.daysUnemployed} ${p.daysUnemployed === 1 ? 'day' : 'days'}`);
-    h += `<div class="facts">${facts.join(' · ')}</div>`;
+    h += `<div class="facts">${facts.join(' · ')}</div>${knows}`;
   }
 
   h += '<h3>Character</h3><div class="bars">';
