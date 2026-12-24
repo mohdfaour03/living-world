@@ -116,3 +116,29 @@ The ranges come from the sources named or are marked as mine.
 Number 3 should come out the same with `growhalf`, only with about twice the bare land. If the walk then grows without end, a guess decides the answer.
 
 ## What it showed
+40 worlds of 40 years, four ways, commit 3d32096, with all the other rules of that day on. In brackets is the 95% range over the worlds.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | 1.0 to 1.8 cubic metres felled for the fire, a head and year | 1.19 (1.18 to 1.19) | held |
+| 2 | 8 to 24 hours a home and year | 12.7 (12.5 to 13.0) | held |
+| 3 | 0.25 to 0.6 hectares a head in stumps or young growth after 40 years; the walk 0.8 to 1.3 times what it was | 0.45 (0.43 to 0.47); 1.04 times (1.02 to 1.05) | held |
+| 4 | Towns over 180 people walk 1.02 to 1.3 times as far as towns under 100 | 1.43 times (1.39 to 1.46) | **missed** |
+| 5 | A home is cold on fewer than 2% of winter days, the poorest fifth at least 1.5 times as often | 0.2%; 5.7 times (5.0 to 6.5) | held |
+| 6 | 8 to 25% of the wood goes into buildings, tools and carts | 44% (43 to 45) | **missed** |
+| 7 | Deaths against `old`: a range that includes none, upper end below +10% | +0.7% (-2.5 to 4.1) | held |
+| 8 | Days gone hungry: the same, upper end below +20% | -9% (-29 to 16) | held |
+
+Six held, two missed.
+
+**In plain words.** People fetch about as much wood as English villagers are thought to have burnt, it takes them a day or two a year, and the woods round a town hold: after forty years a town
+has cut about half a hectare a head and walks hardly further than at the start. Almost nobody sits in the cold, and those who do are the poor. Nobody dies of it or goes hungrier.
+
+**The two misses.** Building takes far more of the trees than I expected, nearly half. Rackham reckoned with half and Warde with a tenth, so this is within what historians argue about, but the guesses for
+how many trees are in a house decide it, and they are guesses. Big towns walk further than I thought.
+
+**What nobody was told.** Without anybody selling wood (`nosell`), people spend a quarter more time fetching it, seven times as many homes go cold, and more die: +4.1% (0.6 to 7.6). That a few coins
+to somebody without work keep the old and the busy warm was not written anywhere.
+
+**A fault in this run.** One cart could fetch wood for a dozen people at once (found by a test the same day, and mended in 4b909a3). So hauling was too cheap here, and lines 2 and 5 are likely
+to come out somewhat worse when this is run again.

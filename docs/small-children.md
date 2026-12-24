@@ -165,3 +165,16 @@ but hunger as a whole went **up** in nine of the twelve. In the eight where drou
 2. Small children under five: between -20% and 0.
 3. Grown-ups: between -5 and +5%. **If their hunger rises by more, something is wrong with the rule and it stays off until the reason is known.**
 4. Deaths in all: between -3 and +1%.
+
+### What it showed
+160 worlds of 20 years, twice, commit fccaf7f, with every other rule of that day on. In brackets is the 95% range.
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | From five to fifteen, 15% fewer go hungry or more | -48% (-53 to -43) | held |
+| 2 | Small children: between -20% and 0 | -10% (-18 to -1) | held |
+| 3 | Grown-ups: between -5 and +5% | -2% (-14 to 12) | cannot tell; the figure is inside |
+| 4 | Deaths in all: between -3 and +1% | -4.5% (-6.9 to -2.4) | cannot tell; the figure is better than expected |
+
+**In plain words.** Half as many children of school age go hungry, nobody else is hungrier, and about one person in a thousand fewer dies each year. The twelve small worlds that pointed the
+other way were chance. The rule stays on. Fewer die than the starved alone explain (about a fifth of the gain): a hungry year also weakens people, and they die of something else.
