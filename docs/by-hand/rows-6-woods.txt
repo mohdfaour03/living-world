@@ -1,0 +1,286 @@
+# Wood, roads, boats, animals, mills, small children: woods.ts, ways.ts, boats.ts, herds.ts, mills.ts, care.ts
+
+== invest | formula | fix | learn | woods#3 | 1
+W Whether a mill, a boat or a bridge gets built is one written sum each, worked by a party the code appoints. For a mill it is the single richest person, who needs a return above a tenth a year, read off every pantry in town, and 1.6 times the cost in hand. For a boat it is the fullest till in town, and only once the trade missed for want of one would have paid a year's upkeep and a quarter. For a bridge it is the town chests, when ten years of saved cart time exceed the cost. Nobody else may invest, nobody acts on a hunch and nobody misjudges the sum, though it uses today's figures and the result can still disappoint. The boats page reports boats earning twice their cost with nobody building more, because of this rule, and that the rule was changed after one town ended up with five.
+L mills.ts:229-254 invest(), 216-226 prospect(), 49 YIELD, 180; boats.ts:181-184 embark() and 198-199 dailyBoats() with tools.ts:406-416 askCart(); ways.ts:186-192, 199-210 build(), 36 YEARS, 241
+I Anybody with savings may put them into a mill, a boat or a bridge. What they expect it to earn comes from what they have seen such things earn: their own hours at the quern, a neighbour's boat, a mill in a town they trade with. They set that against what lending really brings in their town. Some will be wrong and lose the money, and a thing that pays well draws a second one.
+
+== sent | formula | fix | acts | woods#4
+W For road work, a bridge camp, a boat's crew and the miller's job, people are picked by a rule and sent. They weigh it against nothing and cannot say no. Hay-making turns are handed out by rule too, though the person then weighs mowing in the ordinary score at a fixed 1.25 and may not turn up. Because nobody decides, special lines have to keep out the mayor, nursing mothers and the only grown-up in a house with a small child.
+L ways.ts:112-120 free() and send(), 212-213 and 223 (bridge crew); boats.ts:132-137 crew(); herds.ts:144-150 with mind.ts:747; mills.ts:237-239 and 260-261; care.ts:107 needed()
+I Each of these is an offer of work for pay, or a duty with a penalty, which a person takes or leaves by the same choice they use for the rest of their day. A mother with nobody to leave the child with then declines by herself and no exemption is needed.
+
+== roadduty | script | fix | custom | woods#5, woods#26
+W Every household in every town owes the road one unpaid day a year, on six fixed days at the end of spring, and half of each day is written off because "people came late, or sent a boy". No town made this law, none can drop it, and it is outside the law system. It is why towns make and keep roads at all, about one tile of made road for every four households. The roads page says that by the reckoning used for bridges no town would ever make a road, which "is why it is a duty here and not a choice".
+L ways.ts:180-184 duty(), 252 stepWays() (days 6 to 11 of the year), 169-173 sent(), 32 HEART; law.ts has no such law
+I Road work as something a town decides through its own politics, a levy of days or coin that can be proposed, voted, dodged and fined like any other law, or something those who gain by it pay for, such as carters hiring a gang or a toll on the stretch. Whether somebody turns up and how hard they work is then their own choice. If no town then makes a road, that is the honest result of the costs in this file.
+
+== woodbuy | formula | fix | learn | woods#6
+W Whether a home fetches its own wood or waits to buy it is a threshold. With more than twice the middle adult's savings it waits for a seller until three quarters of its stack is gone. Only people without a job carry for pay, to the paying home whose stack is lowest. The head of the file lists who buys and who carries as "not written anywhere". The wood page says the bar for buying was raised after runs in which four fifths of the wood was bought, and that the poor were let in after runs in which they could not buy at all.
+L woods.ts:167, 172, 176-183, errand()
+I No threshold. A person sets what the hours would cost them, meaning what else those hours have brought them before, against what a carrier asks, and anybody may carry if the pay beats their other uses of the day. Who buys then follows from wages, distance and the asking price.
+
+== - | formula | strong | learn | woods#7
+W How much somebody wants to go for wood or to grind is a hand-made score. For wood it is 0.3 plus 0.7 times how low the stack is, plus 0.3 if the house is cold, and for flour 0.3 to 0.8 by how little is left. A home "likes" twelve days of fire in hand and grinds when under a day's bread.
+L woods.ts:172, 175 and 183 errand(), 49 AHEAD, 150 keep; mills.ts:123 and 126 milling(), 102 lacks(); weighed against work and rest in mind.ts:755-758
+I Being cold and eating poorly as needs a person feels, and the trip to the wood or the hour at the quern as things that have relieved them before at a known cost in time. It is the same learned choice as for food and sleep, with no score of its own.
+
+== burns | formula | fix | body | woods#8
+W How much a home burns is a sum of head count, season and how draughty the house is. Nobody can burn less when wood is far or dear, or more to be warmer, and a home is either warm or as cold as outdoors. The sum is the whole demand for firewood. The 1.19 cubic metres a head that the wood page reports as a result is this line read back.
+L woods.ts:25-34 DAY, heads, COOK, WARM and burns(), 148-152 dailyWoods(); the cold flag at 151 is used in home.ts:38
+I Heat as physics. How cold it is outside and how leaky the walls are set how much warmth a given fire keeps in. How big a fire to keep is then a choice, made as far as being cold bothers the household more than the wood costs it.
+
+== noweather | script | strong | land | woods#9 | 1
+W There is no weather in these rules. Winter mud, high water at fords, how much wood a winter takes, the days a mill cannot turn, the months grass grows and cows give milk are tables by season, the same every year, and floods, storms and still days are dice. Each table is separate, so a wet year never brings mud, floods, good grass and a running mill together, and no winter is harder than the last.
+L ways.ts:27-29 and 73-76 (mud, high water), 34 and 236 (flood); boats.ts:50 and 203-204 (storm); mills.ts:45 and 54 STILL; woods.ts:32 WARM; herds.ts:19 and 110; care.ts:147 FLOW
+I One weather process for the island: warmth, rain and wind by the day, with wet and dry years coming in runs. Mud comes from rain on soft ground, river level from rain upstream (fords, floods, low water at the mill), wind turns sails and raises the sea, cold sets the fire, warmth and rain grow the grass.
+
+== strays | outcome | strong | deal | woods#10
+W Animals with no owner are handed out by rule, to the farm with fewest oxen, or where there is no farm to the richest person in town. A closing farm's animals and hay go free to the first farm on the list, and at the cattle fair whoever has most money is served first. That animals drift to those who already have most is put in by these lines, not found.
+L herds.ts:220-224 takeIn(), 234-238 handOver() (from sim.ts:524), 239-243 bequeath(), 244-248 shareOut(); economy.ts:316 fair()
+I One rule of property for everything. What nobody inherits is sold to whoever offers most, or falls to the town, which sells it. A closing farm's stock is sold to pay what it owes. At a fair each seller takes the best offer made, which need not come from the richest.
+
+== oldherds | firstday | fix | runin | woods#11
+W An old village begins with a full team on every farm and eleven cows for a hundred people, and the cows are given to whoever has most money, two each to the richest tenth. An ox costs 66 and a cow 50 in every town on its first day. The herds page expects homes with a cow to be richer than those without by at least half. On day one that is true because this line says so.
+L herds.ts:68-87 oldHerds(); 33 and 74
+I The start comes out of the rules: buying, calving, inheriting and selling in hungry years run through the years before the record opens, with the real households of that town.
+
+== cowcap | bound | fix | land | woods#12
+W A household keeps at most two cows and sells every ox and any third cow. A farm sells every cow and wants no more oxen than one for each worker, eight at most, and two over. Nobody can become a grazier or a dairy farmer, herds cannot gather in few hands or grow to what the grass would carry, and a ninth ox is worth nothing to a farm.
+L economy.ts:294-295 lots(), 311-312 fair(); herds.ts:25 full, 26 TEAM
+I No cap. Each keeper holds as many as they can feed and find worth feeding. The limits are then hay, pasture and what milk, calves and draught bring in, all of which are already counted.
+
+== nomilk | outcome | fix | body | woods#14
+W A baby without milk dies 14.4 times as often in its first half year and 1.9 times as often up to two. The figures are typed in from a study. The page on small children says so itself: "no discovery".
+L care.ts:132-140 unprotected(), used in sim.ts:1286
+I Illness as a process in the house. What a baby is fed in place of milk, water or gruel, carries the risk, and that depends on who is ill there, how crowded it is and whether there is a fire to boil with. Milk then protects because it is clean. It is a large job, and no simple version is known.
+
+== - | bound | fix | measure | woods#15
+W A town may have only one mill, with one miller. A second mill is refused while one stands and is open, and its posts are set to one every morning. A big town queues at one pair of stones however long the queue gets, and no two millers ever compete.
+L mills.ts:231 invest(), 53 millOf(), 187 keep()
+I Drop the cap and let the same judgment run when a mill already stands, counting only the custom its queue and its distance leave over. Each household goes to whichever mill costs it least.
+
+== - | outcome | strong | deal | woods#16
+W The miller's toll is a sixteenth of the grain, a fortieth of each meal, for ever and in every town. It settles whether the mill beats the quern for a household, what a mill earns, and so whether one is built. The mills page admits the toll weighs too heavily here because bread is dear, and that more people keep to the quern than should.
+L mills.ts:29 TOLL; used at 104 cheaper(), 157 millwork(), 225 prospect()
+I Whoever runs the mill sets the toll and moves it by what happens, up while people still queue and down when the stones stand idle. Households go on comparing it with their own hours.
+
+== - | outcome | fix | learn | woods#17
+W Whoever walks to the mill takes along the grain of up to five households they are on good terms with, without asking and with nothing owed in return. It decides whether a mill is worth using at all. The mills page says the rules were changed after looking: "At first no mill was ever built, because everybody carried only their own handful there."
+L mills.ts:114-121 milling() (liking above 0.3), 129-132 shoulder(); assumed by the investor at 221
+I Asking and being asked, as is already done for help with a house. The neighbour says yes or no, both remember it, and a favour is owed back. Whether mills then pay is a result.
+
+== firstroads | firstday | strong | runin | woods#18
+W The roads and bridges of the first day come from a made-up past. For 18 years each town sends out 15 cargoes a year, shared out by one over the distance and only to its neighbours for the first nine. Bridges stand where the rule would have built them, and each town has as much made road as its duty could keep. That is mostly where the roads stay, since worn ground is cheaper and draws the next party.
+L ways.ts:88-109 wearIn(), 38 TRIPS, 174-179 firstRoads()
+I Begin the record on untrodden ground when the first town is founded and let the real traders, movers and settlers wear the roads. Or, if old towns are wanted, run the real rules silently for those years in place of invented traffic.
+
+== commonwood | outcome | strong | land | woods#19
+W The whole town cuts at one piece of wood at a time, the nearest to the middle of town, which belongs to nobody and is free to all. Standing wood has no price and no owner, and nobody is shut out. The wood page gives "woods open to everybody" as a reason so few sit in the cold.
+L woods.ts:60-71 trees() and nextPiece(), 78 toWood()
+I Woodland as property like houses. A piece has an owner, a person or the town as a common under a rule the town itself made, who sells the cutting or lets people in. Cutters go to the piece that costs them least from where they live.
+
+== commongrass | outcome | strong | land | woods#20
+W All of a town's animals graze one common of nine square kilometres round it, open to anybody's beast, and when grass is short every animal gets the same smaller share. The herd can never be driven further out or the common closed. A fallow third of every field is counted as grazing whether or not the town knows to rest its fields.
+L herds.ts:89-97 grass(), 37-38 ROUGH and GRASS, 113 and 118 dailyHerds(); the fallow at 95
+I Grass as something that grows on each piece of land and is eaten down by the beasts put on it. Who may put beasts where is a right somebody holds or a rule the town makes.
+
+== cattleplague | script | fix | body | woods#21
+W A cattle plague strikes a town by a throw of dice, about once in 200 years, kills 62 in a hundred over twelve days, then leaves that town alone for five years. It travels only with a merchant who buys cattle in a stricken town.
+L herds.ts:40 PLAGUE, 114-115 dailyHerds(), 163 haggle(), 166-170 sicken()
+I Illness carried by the animals themselves. A beast is well, ill or recovered, and passes it to those it shares a pasture, a byre or a road with, faster where they are crowded and thin. Where it first breaks out can still be chance. How far it goes is then the herd's own doing.
+
+== - | formula | strong | learn | woods#22
+W When an animal is killed is written. On one fixed autumn day whatever seven tenths of full feed will not carry to spring is slaughtered, calves first and cows last. A household eats its animal only when somebody in it starves and it has neither a day's bread nor the price of it. The herds page says the second rule was changed after runs in which households "killed their calves on the first hungry day".
+L herds.ts:121-123 and 138-140 dailyHerds(), 51 lacks()
+I The keeper sets what each animal is worth to them (milk, work, calves, what it would sell for) against the feed it needs and the hunger in the house, on any day, and may sell it, buy hay or take the risk.
+
+== - | formula | strong | deal | woods#23
+W From day 12 to day 32 a farm's people mow before any other field work until the whole winter's hay is in, and a household's free members are put to mowing until its own need is covered. Hay cannot be bought or sold, a bad year cuts the hay but a good year never adds to it, and what is left when the last cow goes simply rots. The hired mower for old couples was added after runs in which they lost their cow every autumn.
+L herds.ts:183-189 mow() (called at mind.ts:447), 144-150 dailyHerds(), 190-197 hayday(), 116
+I Hay as a good like any other, mown by whoever finds it worth their day and sold to whoever keeps beasts. A farm then weighs the hay against the corn those days would have grown.
+
+== - | formula | strong | learn | woods#24, culture#54
+W What a farm will give for an ox and a household for a cow are written sums. A farm buys while short of a full team and two over and while the price is under a year's saved wages. A household buys a cow only in the first half of the year, with twice the price in hand, at no more than two years' milk. A merchant with twice the price buys up to four beasts where they are a fifth cheaper than at home. The code and the herds page mark these numbers as guesses.
+L economy.ts:291-326 lots() and fair(); herds.ts:153-165 haggle()
+I What an animal is worth to a buyer is what they have seen one bring, their own or a neighbour's. They offer up to that, and are sometimes wrong.
+
+== - | outcome | strong | deal | woods#25
+W The towns that use a ford always agree on a bridge and split the bill by their share of the crossings, out of the town chests. Only towns at war with the builder stay out. Food and nails for the crew are taken from every barn and bench in proportion at the market price. The public chest pays, never the carters who gain, and no town ever holds out, haggles or leaves it to the others.
+L ways.ts:193 spare(), 197 take(), 202-210 and 215-220 build()
+I Each town, or each merchant who crosses, decides what the bridge is worth to them and offers that, and the bridge is built when the offers cover it. One may hold out, and a builder may charge a toll to get the money back.
+
+== boatuses | list | strong | acts | woods#27
+W A boat carries only a merchant's cargo, settlers to an empty site, the last people out of an abandoned town and a war prize. Nobody fishes, and movers, relief grain and armies go by road even where a boat lies ready. The boats page says a guess about the catch "would decide how many people the coast feeds", and fishing was left out for that reason.
+L boats.ts:147-156 passage(), 175-187 embark(), 228-238 castOff(); the only callers are realm.ts:405-487, 789, 965 and 1428
+I A boat as a thing its owner may put to any use that floats: fishing as work whose catch depends on the water, carrying people for a fare, carrying anybody's goods.
+
+== - | bound | strong | learn | woods#28
+W Nobody puts to sea in winter, and no settler sets out in winter, by rule. A quarter of the year has no sea trade.
+L boats.ts:150 passage(), 230 castOff(); realm.ts:405 and 777
+I The storm rule already makes winter three times as dangerous. Let merchant, owner and crew weigh that against the gain, and some will sail.
+
+== - | outcome | strong | deal | woods#29
+W The owner of a boat gets a third of whatever a voyage earns above going by road, and a hand asks more to sail to a port whose people think differently from his own. That settles how the gain from sea trade is split between merchant, owner and crew, and so whether a boat pays. The run found 2.1 times its cost.
+L boats.ts:44 SHARE, 179 embark() (fee), 164 and 179 (pay divided by ease, which realm.ts:410 works out from how alike two towns' values are)
+I Asking prices and offers, as for the other prices. An owner with an idle boat takes less, and a merchant with no other boat in port gives more.
+
+== - | bound | strong | land | woods#30
+W Cut ground cannot be cut again for twelve years and always grows back: three years of stumps, then thicket, then wood. Nothing eats the young growth, though the same town now keeps cattle. It is why the woods round a town hold, which the wood page gives as its third result.
+L woods.ts:40 SPROUT and POLES, 58 stock(), 63 trees() (only full wood is cut), 120-129 regrow()
+I People cut whatever stands, with more work for each tonne from thin growth, so that how long a piece is left follows from walking further against cutting poorer wood. Grazing beasts eat the shoots where nobody keeps them out.
+
+== oldwoods | firstday | strong | runin | woods#31
+W An old town begins with a ring of young growth of every age, just enough to keep it in wood for ever, and every home with a third to all of a twelve-day stack. A town starts in balance with its woods, which is most of why the walk hardly changes in forty years.
+L woods.ts:103-119, oldWoods()
+I Run the felling and regrowth rules through the town's past with the people it really had, or start old towns from untouched wood and accept the first lean decades.
+
+== fuel | list | strong | matter | woods#32
+W Wood is the only fuel and can be had in three written ways: fetch your own, fetch for an old parent, fetch for a house that pays. It cannot be stacked for sale, sold at the market or carted to another town. There are no woodmongers, no fuel market and no other fuel when trees run out. The wood page lists peat, dung and furze as left out.
+L woods.ts:162-199 errand() (the whole menu), 252-262 unload()
+I Firewood as a good like grain. Anybody may cut it and offer it at a door or in the market, and anything that burns may be tried.
+
+== - | outcome | strong | learn | woods#33
+W Grown children fetch wood for a parent over sixty who lives elsewhere and whose stack is half gone, with a fixed keenness of 0.7. Old people are looked after by their children in this one matter and no other.
+L woods.ts:174-175, errand()
+I Care for one's kin as a general pull on a person's choices, as strong as the tie between the two. Fetching wood, mowing or sharing bread for a parent would all follow from it.
+
+== caretime | nowhere | strong | acts | woods#34
+W Nursing a baby, minding a small child, milking, herding, mucking out and breaking in an ox take nobody's time. A child counts as minded if anybody of eight or more happens to be in the house, and a mother nurses if she lives there, wherever she spends the day. So children never compete with work for anybody's day, and who stays at home with them cannot come out of anything.
+L care.ts:108 minded(), 111-130 feed(), 18 canNurse(); herds.ts has no line for the daily work
+I Care as something done in a person's day like any other work, with the child's need pulling on those tied to it. Who gives up what for it is then a result.
+
+== - | outcome | fix | deal | woods#35
+W A cow's milk goes first to the under-fives of its own house, then to other houses with small children and no cow, which pay the price of bread for it up to half their money, and the rest counts as ordinary food. Every cow gives milk every year whether or not she has calved. Nobody else ever drinks or sells milk.
+L care.ts:145-170 milking() (MILK, and FLOW at 147), 116-121 feed()
+I Milk as a good with its own asking prices and offers, drunk by whoever in the house the giver chooses. A cow is in milk because she calved.
+
+== cattleonly | list | strong | matter | woods#36
+W The only animals are cattle: oxen, cows and calves. There is no horse, sheep, pig or hen, and the sheep count is always 0. So there is no wool, no bacon and no horse before a cart. The herds page says sheep "mattered most of what is missing here".
+L herds.ts:42 KINDS, 44 none
+I A kind of animal as a set of properties (what it eats, how fast it breeds, what it pulls, gives and weighs), so that more kinds are data. Which a town keeps then follows from its land. Where the kinds come from in the first place is beyond anything known here.
+
+== - | outcome | strong | deal | woods#37
+W The miller is paid the town's hourly rate for the hours he ground, his wage is held between 1 and 1.25 times the usual, and everything else from the toll is the owner's.
+L mills.ts:182-199 keep() (the bounds at 193, the split at 195), 207-213 advance()
+I A rent or a wage agreed between owner and miller, changed when either can do better elsewhere.
+
+== - | formula | strong | learn | woods#38
+W The choice between mill and quern is a sum that counts everybody's hour at the same town pay, whether a child's or a craftsman's, and an hour of walking or queueing as half an hour of work.
+L mills.ts:104 cheaper(), 35 EASY, 51 pay; the same town-wide hour in woods.ts:193
+I Each person's own hour, worth what they could otherwise do with it. Walking and waiting count for what they have found them to cost.
+
+== - | recipe | strong | none | woods#39
+W People like bread better than pottage by a fixed amount. A dinner of pottage takes a twentieth off their enjoyment. It is the only reason anybody grinds at all, since pottage fills as well.
+L mills.ts:37 PLAIN, 62-68 bread()
+I Nothing better is known. A taste has to come from somewhere, and making it differ from person to person would still be a number.
+
+== - | outcome | guess | know | woods#40
+W A storm takes one boat in five of those at sea with its cargo and everybody aboard, and nobody is ever lost on a river. An owner reckons to lose 4% of a boat a year whatever has in fact been lost. The boats page found 0.8% of boats lost a year, a fifth of what owners here are told to expect.
+L boats.ts:42 RISK and 128 upkeep(), 50 and 201-204 dailyBoats(), 206-221 wreck()
+I An owner's idea of the danger comes from the wrecks they have heard of. Who lives through a wreck depends on how far from shore it happens.
+
+== - | recipe | guess | matter | woods#41
+W How many trees go into a building is a table: 4, 3.3 and 2.2 cubic metres for each "good" in a hut, a frame and a brick house. The extra days for hauling are counted against a "usual" walk of one hour that was read off earlier runs. The table decides how much of the wood goes into building, 44% where the author expected 8 to 25. The wood page says "the guesses for how many trees are in a house decide it".
+L woods.ts:51-55 TREES and WOOD_PAR, 94-101 hew() and haul()
+I A building made of counted timber, felled and hauled by its crew as firewood is, so many trips at so much a load. No "usual walk" is then needed.
+
+== - | outcome | guess | none | woods#43
+W A household's money is taken to be that of its richest grown member, who pays for wood, milk, a cow and hay, and anybody of fourteen or more in the house may spend the coins of the children in it. Of the children's coins the page says: "This is written in by hand: nobody here decides whether to hand over their coins."
+L woods.ts:158 wealth(); herds.ts:49 richest(), 51 lacks(); care.ts:91-101 wards(), purse() and payFor()
+I Nothing better is known that is not itself a rule. The general form would be people choosing what to give to those they live with.
+
+== - | trait | guess | body | woods#44
+W Nursing follows a fixed curve: all a child needs for half a year, then less until a weaning day fixed for each woman for life, at 15 to 24 months. A mother gives full milk unless she is almost starved, another nursing woman in the house gives an orphan half its milk at no cost to herself, and a nursing woman conceives at 0.12 of the usual rate.
+L care.ts:15-35 weaning(), canNurse() and milk(), 13, 37-43 nursing(); sim.ts:1375
+I Milk as something a woman's body makes out of what she eats, less when she is hungry. Weaning comes when her circumstances end it (a new pregnancy, work away from the child, too little food), and a second child at the breast costs her as much as the first.
+
+== - | outcome | guess | none | woods#45
+W Five mothers in a thousand die in childbirth, more if weak, a rate typed in. The page says "the 5 in 1,000 is ours."
+L care.ts:142-143 childbed(); sim.ts:1696
+I Nothing better is known.
+
+== - | outcome | guess | body | woods#46
+W Animals are numbers, not creatures. Each year a fixed share is "past work" and is killed (8 oxen and 12 cows in a hundred), cows calve at a fixed rate with a bull "taken for granted", and a calf is grown after three years on average. No keeper chooses which beast to kill or keep, and an ox needs no breaking in.
+L herds.ts:28-31 ILL, OLD, CALVES, GROWN and MEAT, 128-134 dailyHerds()
+I Each animal with an age, a sex and a condition, as each person has. It calves after carrying, weakens with age, and its keeper decides when it goes.
+
+== - | recipe | guess | land | woods#47
+W What animals do for a farm is two sums. A full team is an ox for each worker up to eight, without any the same people get 69% of the work done, and thin oxen count half. Manure helps in proportion to the animals for each farmhand, up to two each, with no carting. The herds page calls the loss without a team "the number that matters most".
+L herds.ts:20-27 LOSS, full, TEAM and WEAK, 182 teamed() (in the crop line at mind.ts:447); 39 DUNG, 198-205 dung() (used in arts.ts:56-58)
+I Ploughing as work at so much land a day for an ox team and so much for a man with a spade, inside the weeks there are to sow in. What is lost without oxen then depends on the size of the field and the hands. Dung as a quantity the beasts make where they stand, carried to a field by somebody's work.
+
+== - | formula | guess | deal | woods#48
+W When a cart goes out two oxen are taken from whichever farm can best spare them, without asking, and farms with oxen over lend them to farms that are short every day, in the order of the list. The fee for a firewood cart goes to the cart's owner, not the oxen's.
+L herds.ts:207-219 teamAt(), drive() and harness(), 172-180 teams(); woods.ts:204-206
+I The oxen's owner hires them out or not, at what they ask.
+
+== - | bound | guess | deal | woods#49
+W The price of an ox or a cow is one number for the whole town. It moves by a hundredth a day and never falls below what the meat would fetch, reckoned at 65% of the bread price of its meals. So the price takes a hundred days to fall by two thirds after a plague or a hungry autumn when everybody sells.
+L economy.ts:322-324, fair()
+I Each seller's own asking price and each buyer's own offer. The floor then needs no line, because a keeper who is offered less than the meat is worth kills the beast.
+
+== - | recipe | guess | matter | woods#50
+W Every bridge is the same: ten days of work and six goods for a crew of four, whatever the river, rotten in 15 years whether used or not, mended when three tenths worn. A tile of made road is 32 days of work with no materials and is a track again after three years whatever the traffic.
+L ways.ts:31, 33 and 35 (ROAD, BRIDGE, CREW, DUE), 206 build(), 233-234 turn()
+I A bridge sized by the river it spans, built of counted timber that rots as wet wood does and is worn by what crosses it. A road worn by the carts that use it.
+
+== gangorder | formula | guess | custom | woods#51
+W What the road gang works on is a fixed order: mend what is worn, then finish what is half made, then the busiest piece of track nearest the gate, never past half way to the next town and never a river. The roads page lists "that the made road begins at the gate" as not written, but the last key of this ordering prefers the tile nearest town.
+L ways.ts:144-159, next()
+I Whoever decides the work, the town or those who pay, picks the stretch that costs their own carts most.
+
+== - | recipe | guess | matter | woods#52
+W A boat is 13 days of work, 7 goods and 40 kilos of iron, carries exactly three cartloads with two aboard, makes 110 tiles a day at sea and 44 on a river, waits half a day in each port and is used up after ten years whether it sails or not. That sets what sea freight costs against the road, which the boats page works out at eight to one, and so that two thirds of the trade between ports goes by water.
+L tools.ts:57 HULL; boats.ts:27-40 SPEED, PORT, LOAD, CREW and LASTS, 193-197 dailyBoats()
+I A hull of a chosen size built from counted timber, with load and crew that follow from the size, and speed that follows from the wind of the day.
+
+== - | bound | guess | land | woods#53
+W A town can have boats only if the sea, or a river that has already run 25 tiles, lies within three tiles of it. That settles which towns can ever trade by water, 61% of them.
+L boats.ts:19-22 REACH and RIVER, 56-72 depths(), 73-87 chart()
+I A river as deep as the rain on the land it drains makes it, a boat that needs so much water, and a town further from the shore carting its goods there at the cart's price instead of being cut off at three tiles.
+
+== - | formula | guess | learn | woods#54
+W Whether a cargo goes by water is an exact sum over the prices in both towns with fixed shares. A merchant stakes three quarters of his money, buys at 65% of the price and wants at least 3 coins more than the road would leave. Most of the sum is the trade rule of the island carried over.
+L boats.ts:160-169 venture(), 175-187 embark()
+I A merchant who learns from his own trips and those he hears of what each way has cost and brought.
+
+== - | trait | guess | acts | woods#55
+W Who goes as deckhand is a score: the merchant's kin first, then people without work, then "the curious", meaning those high on a personality number. It decides who is at sea, and so who drowns.
+L boats.ts:132-137, crew()
+I A berth offered for pay and taken by whoever it suits.
+
+== - | recipe | guess | matter | woods#56
+W A mill is a fixed bill: 50 days and 42 goods by water, 36 days and 42 goods by wind, one pair of stones that grinds 1000 meals a day, gear worn through in eleven years and half replaced when half is gone.
+L mills.ts:42 KIND, 31 RATE, 47 GEAR, 148 millwork(), 200-205 keep(), 262-265 putUp()
+I A mill built from its parts (wheel or sails, shaft, gears, stones), each made of counted material, grinding as much as the stream or the wind of the day gives it power for.
+
+== - | other | guess | none | woods#57
+W Because a day here stands for six real ones, one walk to the wood or the mill brings home six loads, and one trader's journey wears the road like six while movers and armies count once. It sets how much time fetching takes, and makes traders the ones who wear the roads.
+L woods.ts:44-45 BACK and CART; mills.ts:32-34 LOADS and LOAD; ways.ts:22 and 64 REAL
+I Nothing better is known while a year has 48 days. It goes away only if the clock is changed.
+
+== - | nowhere | minor | closed | woods#58
+W The wood for tools, carts, boats, bridges and the smith's charcoal comes off the standing trees without anybody walking there or cutting it, and trees on a piece that gets built over simply vanish. A smith's charcoal is free of labour.
+L woods.ts:90-91 whittle() (called from tools.ts:293, iron.ts:189 and 196, ways.ts:219), 73-77 look()
+I Felling and hauling for a workshop as errands like those for firewood, paid for by whoever ordered the thing. Land cleared for a field or a house yields its timber to whoever clears it.
+
+== - | nowhere | minor | closed | woods#59
+W Settlers go by water when it is quicker and the fare is under two fifths of the town chest, which pays it. If they drown, their coins reappear in the chest of the town they left ("no mint makes new"). A boat left without its owner is given to the farm with the fewest boats, and a boat bought from a closed workshop is paid for into the town chest.
+L boats.ts:147-156 passage() with realm.ts:809; boats.ts:206, 217 and 220 wreck(), 222-227 moor(); tools.ts:433 leaveCart() and 424
+I Settlers pay their own passage or the town votes it. Coin that goes down is gone, and the island has to live with less of it or find a way to make more. A stray boat belongs to whoever brought it in or is sold to the best offer.
+
+== - | nowhere | minor | matter | woods#60
+W Every home has a quern that nobody made and that never wears out, every pantry has some flour on the first day, and flour beyond a month's eating is thrown away. Grinding by hand is open to everybody at no cost in goods.
+L mills.ts:36 KEEPS, 172 and 174-175 dailyMills(); the quern has no line at all, 137 grist() just uses it
+I A quern as a thing somebody makes and sells, which wears.
+
+== - | formula | minor | land | woods#62
+W A water mill goes on the first free lot within two tiles of water and a windmill on the first free lot outside the streets. A pond counts as a stream and the wind is the same everywhere.
+L world.ts:353-365 millSite(), called at mills.ts:250
+I A site's power, the fall and flow of the stream and how open it is to wind, decides what a mill there can grind, and the builder picks among sites by that and by the walk.
+
+== cheapestway | nowhere | minor | know | woods#63
+W Every party knows the cheapest way across the whole island as the ground lies this season, so a new short cut or a fresh bridge is used by everybody at once.
+L ways.ts:70-87 survey(), 60-65 tread()
+I Travellers know the ways they and those they have talked to have gone, and now and then try another.

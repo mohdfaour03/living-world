@@ -1,0 +1,286 @@
+# The island: trade, movers, new towns, war, weather, the map: realm.ts, region.ts
+
+== trade | formula | fix | learn | realm#2 | 1
+W Once a day each town runs one reckoning that looks at every other town, works out the most profitable cargo and its exact size, and only then drafts a person to carry it. A town starts at most one venture a day, it is always the best one on the island, and it must promise more than 3 coins. No merchant ever decides to trade.
+L realm.ts:391-489, trade(); the search is 403-438 and the draft 440-452
+I "Buy here, carry there, sell" as one of the things a person can choose, next to work and shopping. Each person holds their own dated picture of prices in places they have been or heard about. They buy from one farm or workshop at a price that seller accepts. They learn from what their own trips and their acquaintances' trips brought in, whether profit, loss or robbery, whether to go again and where. Merchants, routes, the number of carts on a road and return cargoes then come out of the run.
+
+== war | formula | fix | learn | realm#3 | 1
+W A town goes to war when a sum beats a line drawn by dice. The sum has six hand-weighted reasons (grudges, memory of the last war, hunger, the ruler's temper, the people's temper, trouble at home) and four more terms (the ratio of strengths, weariness, trade, distance). The line is 0.46 plus dice of up to 0.45, tried on a 30% throw every sixth day at the best target within 3.8 days, and only if the town knows itself to be at least 0.85 as strong as the other side and its allies. The reason the chronicle gives is the label of the largest term. Three textbook ideas are terms of the sum: trade between two towns lowers it, low trust at home raises it, and one-man rule gives the ruler's temper a weight of 0.6 instead of 0.38. No ruler, council or citizen decides, and a town without a ruler never starts a war.
+L realm.ts:1250-1277, council()
+I The people to whom the town's charter gives a voice decide on a proposal to attack. Each decides from their own stake: their own grievances and old wounds, their own hunger, what the last fight did to them and to people they know, and what they have heard of the other town's strength. One-man rule then matters because one person's reasons are all there is. The list of possible proposals (attack, make peace, ally) would still be written by hand unless acts are built from smaller ones, such as sending armed people to a place or handing over goods.
+
+== move | formula | fix | learn | realm#4 | 1
+W A family moves when a score beats a "hold" score with fixed weights for house, business, friends, age and family size. The score is built from every town's exact figures that morning (jobs, pay, prices, sickness, hunger, war, faith, welfare, creed), plus a "push" sum and dice. Dice pick about one person in 28 a day in each town to do the weighing. Two of the four island patterns the project checks are single terms here. Each day of road costs 0.16 ("most movers do not go far"), and each year of age over 24 adds 0.013 to staying ("movers are mostly young adults"). The villages page traces "whole towns walk out at once" to this rule, because a family weighs one bad week as if it would last for ever.
+L realm.ts:612-621 appeal(), 626-636 bestMove(), 637-659 wander()
+I Leaving as a choice a person makes from what they know: what kin and friends who moved report, what travellers say, what they saw on their own trips. They think about it when something happens to them, such as losing work or the house. They value it with the same learning as any other act, asking whether people like them who went ended up fed, housed and in work. Chain migration, short moves and the age curve then have a chance to appear without a term for each.
+
+== warsize | outcome | fix | learn | realm#5 | 1
+W Every war starts small by a formula, and after each battle a throw of dice decides whether it goes on, in which case its size is multiplied by 1.3 to 2.4. The starting "heat" is 0.12 plus half of how far the wish for war passed the line, kept between 0.08 and 0.7. Multiplying a size by a random number again and again is the standard way to produce the pattern the exam marks, that the deadliest fifth of wars take 60 to 95% of the lives. The status page says it openly: this is "an assumption put in by hand", its strength "was first chosen with the exam's mark in view", and doubling two of the numbers breaks the pattern. The comment above the function says the size "is nowhere decided in advance", which is true of each war and not of the pattern.
+L realm.ts:1284 declare(), 1436-1445 aftermath()
+I Remove "heat". The size of the next round is the number of particular people willing to go, each for their own reasons: kin of the dead, the hungry, those who did well out of the last raid, against those who are tired, wounded or have a harvest to bring in. If most wars then stay small and a few grow, that is a finding. If they do not, the honest report is that the island does not explain the pattern.
+
+== spots | list | fix | land | realm#6
+W Towns can only ever stand on a few spots that the program picks on day one, three more than the starting towns and ten at most, and a spot once abandoned is never used again. With five towns at the start there can be three foundings in all of history and then never another. The picking score also writes in that towns lie by rivers and coasts and keep 13 to 27 tiles apart.
+L realm.ts:129 constructor and 775 settle(); the spots are picked in region.ts:105-143, Region constructor
+I No list of spots. A settlement is wherever people put up houses. People who travel, such as merchants, herders, woodcutters and soldiers, come to know stretches of land, and a group that wants to leave picks ground from what its members know of water, soil, wood and the distance to kin. This needs the land itself to be tiles with properties on the island map.
+
+== landcraft | outcome | strong | land | realm#7
+W What each place is good at is two made-up numbers, one for fields and one for workshops. They are counted from the kinds of tile nearby with hand weights (river counts 2.5 times plain for fields, mountain 1.4 times hill for workshops), and then stretched so that every island has a best place and a worst. Field quality always runs from 0.42 to 0.90 and workshop quality from 0.18 to 0.62, however alike the land of the island is. The first lines of the file say that where a town sits "is what gives towns a reason to trade".
+L region.ts:144-166, Region constructor; passed on at realm.ts:157 and used at sim.ts:964 and mind.ts:452
+I Tiles with their own soil, water, slope, timber, ore and clay. A farm's yield comes from the tiles it tills and a workshop's output from the materials it can get, as is already done for timber and ore. Towns then differ because their ground and what they built on it differ, and trade follows from that.
+
+== tie | outcome | strong | know | realm#8
+W What two towns feel for each other is one number between -100 and 100, moved by fixed amounts such as +0.5 for each caravan, +16 for a gift of grain, -5 for a brawl, and 45 at birth for a daughter town. Whether two towns trade, ally, help each other or fight turns on this number, and no person holds it.
+L realm.ts:185-190 tie(); the amounts are at 371, 579, 592, 767, 936, 1039, 1064, 1097, 1287, 1299, 1414, 1484 and 1495
+I Keep no feeling at town level. People already carry memories of being robbed, raided, undercut or welcomed, and "old wounds" against a town. Each person's view of another town is those, spread by the talk rules that exist. Anything that needs a town's attitude reads it off its people at that moment, and it counts only through the persons who decide.
+
+== knowisland | nowhere | strong | know | realm#9 | 1
+W Everyone knows every other town's exact head count, wages, free jobs, food stocks, share of hungry and sick, and fighting strength as of that morning. A merchant sizes a cargo to the other town's population, a family reacts to a neighbour's bad week the same day, the hungry know which town's barns are full, and a council knows the enemy's strength to the decimal. Only prices travel as news, and they fade over 40 days. A town with no market is taken to have bread at 1.5 and goods at 12.
+L realm.ts:248-284 refreshStats(); read at 408 and 426 (trade), 614-617 (moving), 1002 (aid), 1145 (raids), 1235 and 1260-1262 (war)
+I One rule for knowing. A person knows what they saw and what they were told, with its date, and passes it on when they talk. Parties already carry price news this way. Extend it to anything a traveller can see: empty houses, full barns, sickness, armed men. Error, rumour and delay then need no rule.
+
+== battle | outcome | fix | acts | realm#11
+W A battle is one comparison of two sums. Each fighter counts 0.45 plus something for health, mood and earlier wars, the defenders get a fifth more, both sides are multiplied by dice of 0.8 to 1.2, and the larger number wins. Arms, iron, walls, ground, food and surprise do not exist. The number of defenders who turn out is a formula of the attackers' number and the war's "heat", and the fight is always at the attacked town on the day the army arrives.
+L realm.ts:1340-1345, battle()
+I A fight as many small meetings between particular people. Each can strike, give way or run. The chance of a hit comes from body, practice and what they hold, and iron tools and smiths exist. The choice to stand comes from their own fear and what is at stake for them. The winner is whoever still holds the ground. No cheaper honest version is known, since any single formula for "who wins" is this rule again.
+
+== battledead | outcome | fix | acts | realm#12
+W How many die in a battle is a table. Winners lose a base of 3 to 11% and losers 10 to 22%, more when the sides are even, times dice and times the war's "heat", and each death is drawn by dice. The war-size pattern counts these deaths, and they feed bitterness, weariness and the next round.
+L realm.ts:1346-1368, battle()
+I It comes with the fight itself, in which the dead are the people who were hit and did not get away. Until then it is a hand-set rate and reports should call it that.
+
+== - | formula | fix | learn | realm#13
+W The size of an army is a fixed share of those fit to fight, 62% times the war's "heat" from the leading town and 35% from its subjects. A score of temper, goal, joblessness, faith and warlike convictions only decides which persons fill it. Nobody refuses and nobody volunteers. "Fit" is itself a list: aged 18 to 47, health above 0.55, not pregnant, not the ruler, no birth in the last 60 days. A subject town stays home on a 30% die.
+L realm.ts:1305-1315 fit() and muster(), 1316-1330 march()
+I Each person decides whether to go when called, from their own reasons: a grievance, the pay or plunder they expect, fear of a law that makes them serve, a field that needs them, a child at home. The army is whoever came.
+
+== - | bound | fix | learn | realm#14
+W A war ends when 40 days pass without a move, when both towns are "weary" above 0.8, or after 14 battles at most. A truce of four to eight years drawn by dice then forbids the two towns to fight, five years after a conquest and three after a revolt that is let go. Nobody makes peace or agrees terms. While the war lasts a 15% daily die decides whether anything happens, and the side with the higher "drive" marches.
+L realm.ts:1447-1464 press() and 1483 endWar(); 1417 and 1244
+I No timer and no cap. A war is over when nobody is willing to march, each for their own reasons, and it can start again next month if they are. Terms such as a payment or a marriage would have to be offers between persons with a voice in each town.
+
+== conquest | formula | fix | acts | realm#15
+W Whether a beaten town becomes a subject is a score set against a line drawn by dice. The score has the winning ruler's temper, the ratio of strengths, +0.4 if the war was about a rebel town, and less for a mere raid. A subject then pays 12% of its chest every season and counts half in its lord's strength. The code reads the text of the war's reason as logic. A conquering ruler who holds "every person in their place" copies their own form of government onto the town.
+L realm.ts:1411-1426 in battle(), 1488-1497 tribute(), 1206, 1420-1422
+I Rule over another town as something people have to do. The victors leave armed men there or come back for the tribute. The beaten decide each time whether to hand it over, bargain or resist, given who stands in front of them. "Subject" is then a description of what is happening and not a flag.
+
+== alliance | script | fix | custom | realm#16
+W An alliance is made when the liking number passes 42 and a daily one-in-a-hundred die falls right, and it ends when the number drops under 14, without anyone proposing or agreeing to it. An ally is never attacked. Allies join a war on a 65% die, and a town that fails it is recorded as a betrayer and loses 25 points of liking.
+L realm.ts:1017-1026 neighbours(); 1259; 1292-1302 declare()
+I A promise between particular people with a voice in each town, made because they expect something from it, such as a threat both know of, a marriage or a debt, and kept or broken by those people when the day comes. If the project cannot yet build promises between persons, it is more honest to say alliances are not modelled than to keep the die.
+
+== - | outcome | strong | know | realm#17
+W By rule, two towns with the same leading creed like each other more and two with different creeds less, like-minded towns more and unlike ones less, with up to 20 points added for trade and up to 12 for kin. Blocs of one faith and "trade makes friends" are put in.
+L realm.ts:990-994, neighbours()
+I Drop the resting level together with the liking number. The rule for how a traveller and a local get on already looks at how alike the two persons are. If people of one creed do get on better, blocs will show in what people remember of each other.
+
+== - | outcome | strong | learn | realm#18
+W A line says merchants would sooner deal with towns that think like their own. Likeness of average convictions and the liking number make carriage up to 29% cheaper or more than twice as dear, and trade is forbidden outright below a liking of -45. The text of the switch states the outcome: "Merchants favour towns that think like theirs and avoid those they resent".
+L realm.ts:407 and 410, trade(); culture.ts:39
+I Once merchants are persons this line can go without a replacement. A merchant who was insulted, cheated or beaten in a town remembers it and goes there less. One with kin or friends there hears more of its prices. Likeness then counts only as far as it changes how meetings go.
+
+== settle | script | fix | learn | realm#19
+W A town sends out settlers when a die falls, once a season, with odds of 3 to 18% added up from four yes-or-no tests: no room for a field, no room for a house, soil under 0.86, fewer than 85% in work. Only one party may be on the road on the whole island, none sets out in winter, and towns are tried in list order, so the first town on the list gets the first chance each season.
+L realm.ts:773-785, settle()
+I Households that cannot get land or work decide to go, each for itself, and those who know each other go together. A party is whoever made up their minds, at whatever size that is.
+
+== - | trait | strong | learn | realm#20
+W The founders of a new town are drafted: people aged 19 to 45 who own no business, the most "open" personalities first, until there are 20 to 34 of them and at most a quarter of the town. So the people of every daughter town are the mother town's most open.
+L realm.ts:786-805, settle()
+I The founders are those who chose to go. Whether they turn out to be the bold, the landless or the quarrelsome is then something to look at.
+
+== - | formula | strong | know | realm#21
+W Settlers always go to the nearest marked spot within five days without looking at the land, and the mother town always gives them up to 1,200 coins or 40% of its chest and pays their boat. Nobody votes the grant.
+L realm.ts:788-793 and 807-816, settle()
+I The place follows from what the settlers know of land. The grant is a decision of those with a voice over the chest, like any other spending under the town's charter, and they may refuse.
+
+== - | outcome | fix | measure | realm#22
+W A town that falls under 12 people is given up in one morning. Everybody walks to the nearest town, even when it has no room, and the chest, the lenders' pot and every business's till are shared out equally among the grown-ups. Nobody may stay on as a hamlet or a single farm, and owners lose their tills to everyone.
+L realm.ts:296 daily(), 942-974 abandon(); 545
+I No threshold. People leave one household at a time by the ordinary rule for moving. A place with two families left is a place with two families, and a town is a ruin on the day its last person has gone.
+
+== - | formula | strong | closed | realm#23
+W What it costs to move a load is a formula: for food 5% of its worth plus 8% times the days of road to the power 0.8, for goods 3% plus 3%. The money goes into the farms' tills at home, not to anyone who carts, feeds animals or takes a toll. It is the distance term behind the pattern "trade follows gravity". The costs that do exist as things, such as cart wear, oxen and the merchant's days away, come on top or are not counted.
+L realm.ts:419 and 466-473, trade()
+I Cost as the sum of what a journey uses up: food that people and animals eat on the way, wear of the cart, the days the merchant and any hired carter are not doing something else, and tolls where somebody collects them. Most of these already exist as things.
+
+== roadfood | nowhere | strong | closed | realm#24
+W Nobody on the road eats. Merchants, crews, moving families and whole armies are frozen until they arrive, and those who come home arrive at least half fed. An army costs its town only the absent hands, however far it goes and however long it stays out, and a moving family walks for days on nothing.
+L realm.ts:334-344 send(); armies leave with no food at 1329 and movers at 713; the freeze is mind.ts:89 and the free meal sim.ts:1939
+I Travellers carry food and eat it, as settlers already load 1.7 meals a head a day. How far an army can go, how big it can be and in which season then follow from what can be carried or taken on the way, and a caravan's true cost shows.
+
+== cargo | formula | strong | learn | realm#25
+W The reckoning sizes each cargo with the program's own price law for the other town. It knows that town's head count and sends exactly as much as would bring the price there down to cost. The one island pattern the project lists as emerging by itself, that prices differ less between towns that trade, is close to being stated here.
+L realm.ts:422-433, trade(); the price law it mirrors is sim.ts:984-989; the check is realmPatterns.ts:76-90
+I It goes when the merchant is a person. They take what they can afford and carry and find out on arrival what it fetched. Gluts and shortfalls then happen, and price gaps close as far as merchants learn to close them.
+
+== - | trait | strong | learn | realm#26
+W The merchant is the highest scorer among 40 people drawn at random, on money, an "open" personality, a daring habit, wanting wealth, having no job, and +0.8 for having traded before, which writes in a merchant class. The hard lines are at least 60 coins, aged 19 to 66, not the ruler, not nursing. The stake is always up to three quarters of the purse.
+L realm.ts:440-455, trade()
+I It goes when trading is a person's own choice. Those who tried it and did well keep at it, which gives a merchant class that nobody wrote.
+
+== - | formula | strong | deal | realm#27
+W When a merchant buys, every farm or workshop in town gives up the same share of its stock at 65% of the shop price without being asked. What a town "can spare" is 60% of everything above 0.8 meals and 0.03 goods a head, so merchants can draw a town's barns down toward 0.8 meals a head. The same forced sale supplies settlers, and relief grain at a flat 0.6 coins.
+L realm.ts:400, 433 and 459-465, trade(); 845-847; 1007-1013
+I A sale between two persons. The owner sells what they are willing to sell at a price they accept, given what they expect to need and what the shop would pay.
+
+== - | list | strong | matter | realm#28
+W The trade reckoning carries only "food" and "goods", with bar iron along as a third: 420 meals or 26 goods on a cart, 40 or 2.5 on a back. Besides that, a merchant who has sold may drive home up to four cattle, and a village without a smith has tools made in the next town. Timber, cloth, salt or a new kind of thing somebody starts to make cannot become a trade of its own, so no town can become known for anything but grain or "goods".
+L realm.ts:414 and 402, trade(); herds.ts:153-165 haggle(); iron.ts:102-112 smithFor()
+I Trade in whatever things exist. Once things are made from materials with properties, a load is any set of things with weight and bulk, and what a cart holds follows from those.
+
+== - | bound | strong | learn | realm#29
+W A town may have one caravan out plus one more for every 40 people, and none may leave while a drought lasts. So trade follows town size partly by rule, and no grain moves in the weeks when it is scarcest.
+L realm.ts:395-396, trade()
+I No cap. As many go as there are people who choose to, carts to hire and goods to buy. In a dearth an owner who expects to go hungry will not sell, and a town can forbid export by law if those with a voice want that.
+
+== parties | list | strong | acts | realm#30
+W People leave town in seven written kinds of party only: to trade, to carry aid, to move, to settle, to march to war, and as the road-duty gang or the bridge camp. Nobody visits kin, courts or marries in another town, looks for seasonal work, drives animals to pasture, carries a message or goes to look at land.
+L realm.ts:28-50, the Party type and its kind, used by send() at 334; ways.ts:44-45 and 116-120
+I One kind of journey. A person or a group goes to a place for a reason of their own with what they carry, and does there what a person can do in any town: work, buy, sell, talk, court, steal, fight. The written kinds become cases of it.
+
+== - | outcome | strong | know | realm#31
+W Whoever moves loses every tie they had. All friendships are wiped, who their parents and children are is erased unless those moved with them, their trust in the new town is reset by a formula, their good name counts for a fifth, a belief that things are unfair is dropped, and the bonds within the family are set to 0.7. Only settlers who set out together keep their ties to each other. Friends left behind cannot draw others after them, no news comes back through them, and no inheritance, help in old age or hiring of kin reaches across towns. On arrival 70% of grown newcomers ask for work at once, by dice.
+L realm.ts:689-695 uproot(), 731-732, 734-768 admit(); hands.ts:153-160
+I Keep the ties across towns. The reference type for a person in another town exists. Let the ties fade by the ordinary rule for ties nobody keeps up. Chain migration and news from away then need no rule.
+
+== - | bound | strong | deal | realm#32
+W Nobody may move to a town that has no empty house or free plot, and the group that moves is always the married couple with their children under 18 who live with them. Nobody lodges with kin, no grown child or grandparent comes along, and the ruler can never leave.
+L realm.ts:599-610 household(), 623-625 hasRoom(), 631 bestMove()
+I Movers arrive and then look for a roof by the same rules as anyone in the town who has none: lodge with kin who will have them, rent, or build. The group is whoever decided to go together.
+
+== - | formula | fix | learn | realm#33
+W A quarrel between towns is settled by dice. Either the offending town's chest pays the other chest 15% of itself, 150 coins at most, or one drafted "avenger" strikes somebody in the other town, who dies about one time in eight. The avenger is the top scorer on being disagreeable, on "nerve" and on belief in force, is in the other town and home again in no time, and faces no law. The person first wronged gets nothing.
+L realm.ts:1053-1099, reckon()
+I The wronged person and their kin decide what to do with the grievance: demand payment, strike back or let it lie. The offender and theirs decide whether to pay. Each town's law treats a killing by an outsider as it treats any killing. Payment, if there is one, passes between those people.
+
+== ambush | formula | strong | acts | realm#34
+W A cart is robbed on a die thrown when it arrives, with odds from the days of road and from how many people in the two towns score 0.66 on a "desperate" sum of hunger, poverty, temper, belief in force and earlier offences. The robber never leaves home and the load becomes theirs. They are found out 40% of the time and then get four days in the lock-up whatever the town's law says, and the merchant dies on an 8% die. Boats cannot be robbed at all.
+L realm.ts:1101-1104 desperate(), 1106-1118 ambush(), 1119-1138 loot(), called at 558; 571
+I Robbery as an act of a person who is on that road at that time, chosen the way theft inside a town is chosen, against a merchant who is passing. The town's own rules for theft catch and judge them.
+
+== forage | script | strong | acts | realm#35
+W A starving person with a high "desperate" score raids a farm in the nearest well-stocked town on a daily 8% die and has 6 to 16 meals at home the same day, from up to three days away, and is seen 35% of the time. No journey takes place, nobody can defend a barn, and a raider who is seen faces nothing but points on the towns' grievance count.
+L realm.ts:1140-1166, forage()
+I Going to another town for food as a journey that a hungry person can choose, to buy, beg, work or steal there by the rules for those acts, taking the days it takes.
+
+== - | formula | strong | acts | realm#36
+W Whether a traveller and a local fall out is a chance with fixed weights: 13% to begin with, more the less alike their convictions, more if the local holds "our own come first", is in a bad mood or bears an old wound. Two disagreeable people come to blows 40% of the time. A good meeting adds 0.22 to the towns' liking and takes 6% off an old wound, by rule.
+L realm.ts:366-374, mingle()
+I Use for strangers the same rule as for how any two people get on when they talk, with what each knows and remembers of the other's town as part of it. No separate formula for travellers.
+
+== wrongs | list | strong | know | realm#37
+W Wrongs between towns come in seven written kinds with fixed weights: insults 1.1, exiles' stories 1.5, cheap imports 2.2, a raid 1.5 or 5, a brawl 5, a seized cargo 6, a robbery 2.5 or 7. At 11 points there is a "quarrel".
+L realm.ts:1036-1047 incident(); the weights are at 369, 564, 766, 1132, 1163 and 1179
+I No counter. The person who was robbed, struck or put out of work remembers it, as they already do, and tells others. Whether somebody acts on it is that person's choice.
+
+== - | trait | strong | learn | realm#38
+W A ruler's appetite for war and conquest is read straight off personality: 0.7 for being disagreeable, 0.15 for being anxious, 0.2 for wanting standing or wealth. It enters the start of wars, revolts, reprisals, conquest, whether a war goes on and who moves next. A town without a ruler has a fixed 0.2.
+L realm.ts:1209-1214 ambition(); used at 1236, 1242, 1269, 1411, 1441 and 1458
+I The ruler as a person who wants what anybody wants, such as standing, wealth and safety for kin, and has learned what got it. A ruler whose raid filled the chest and raised their name tries again. One who lost a son does not.
+
+== revolt | formula | fix | acts | realm#39
+W A subject town breaks away when a sum passes 0.45 and a 12% die falls. The sum has low trust at home, dislike of the lord, the ratio of strengths, the ruler's temper, the lord being at war, and less weariness. The lord then marches or lets go on another die.
+L realm.ts:1231-1248, council()
+I It comes with rule being something people do. A revolt is the day the people of the town refuse the tribute or drive out the lord's men.
+
+== - | recipe | strong | acts | realm#40
+W A winning army takes 40% of the beaten town's chest and of the food in its shops, scaled by the war's "heat", and all of it goes to the winners' town chest and shops. One boat may be taken too. Houses, barns, herds, tools and purses are never touched and the soldiers get nothing, so no person has a reason of their own to fight for gain.
+L realm.ts:1402-1409 battle(), received at 536-539 in arrive(); the boat at 1428-1429
+I Soldiers take what they find and can carry from the places they enter, and keep or share it by their town's custom. Plunder is then a reason to march and a rich town is a target.
+
+== - | outcome | strong | learn | realm#41
+W After a battle everyone over eight in both towns gets a set dose of "old wound" against the other town, the town's "weariness" rises by a formula, everyone's trust moves by +0.02 or -0.04, and the ruler's name by +0.2 or -0.25. Rallying to a ruler who wins and blaming one who loses are written in.
+L realm.ts:1379-1395, toll inside battle()
+I Each person's feeling from what happened to them: whom they lost, whether they fought and were hurt, whether their barn was emptied, what those who were there told them. "Weariness" is then the number of people who no longer want to go.
+
+== strength | formula | strong | know | realm#42
+W A town's strength is a head count in which every healthy person aged 18 to 49 counts between 0.75 and 1, a subject town counts half, and weariness takes off up to 40%. Every council reckons with this number: whom it dares to attack, whether to revolt, whether a conquest holds, who moves next in a war.
+L realm.ts:265-268 refreshStats(), 1204-1208 strength()
+I No strength number. People act on what they believe about another town's fighting men from what they have seen and heard, and the fight decides.
+
+== - | formula | strong | learn | realm#43
+W A town sends relief grain when six tests pass and a 12% daily die falls: 6% of the neighbour starving, within 3.5 days, no dislike between the towns, a ruler "agreeable" above 0.45, six coins a head in the chest, three meals a head in store. Then up to 220 meals go. Nobody carries the grain and it cannot be robbed. It lands in the hungry town's shops, raises the towns' liking by 16 and the trust of the hungry by 0.02.
+L realm.ts:997-1016 neighbours(); received at 589-595 arrive()
+I Giving as an act of particular people. Kin and friends in the other town send or bring food. A town's chest gives if those with a voice decide so. Gratitude is what the people who were fed remember.
+
+== - | recipe | strong | measure | realm#44
+W On arrival a new town gets one farm for every 25 settlers and exactly one workshop, founded by the people with the highest "nerve" score (money, doubled for wanting wealth or standing, times a daring habit). Each family is started on a hut of the cheapest kind, and everyone without work is hired at once.
+L realm.ts:916-927 plant(); 907-908
+I Nothing special for a new town. The rules by which people in any town start a field or a bench run from the first day on bare ground. New towns may then starve more often, and that would be a finding.
+
+== fourstates | list | strong | custom | realm#45
+W Between two towns only four written states exist: allied, at war, under truce, or lord and subject. Leagues, a shared ruler by marriage, tolls, trade treaties, borders and shared law cannot appear.
+L realm.ts:51-73 the Tie and War types, 105 lord, 191-198 root() and polity()
+I Nothing better that is cheap is known. These would have to come from promises and claims between persons, who owes whom what, and the project does not have that as a general thing yet.
+
+== - | firstday | strong | runin | realm#46, culture#52
+W Each of the first towns is given its own slant in convictions by dice on day one, a nudge on each of the eight axes. Towns differ in outlook from the start, and that feeds every "like-minded" term: the ease of trade, the liking number, where exiles go, the temper for war.
+L realm.ts:158 addTown(); culture.ts:71 firstValues()
+I Start all towns from the same draw and let differences grow from what each town lives through, or give the first towns a shared past by running the world for some generations before the count starts. Towns founded later already take their views from the settlers who go there.
+
+== - | script | guess | land | realm#47
+W Each town's year is one number, drawn once in spring from seven fixed waves over the island whose heights dice redraw, and kept between 0.4 and 1.7 of a normal harvest. The swing of about a quarter, the tendency of wet and dry years to come in runs (0.45) and the two limits are hand-set. Inside a year there is no rain, frost or late spring. A further term makes next year worse after a bad one, "less seed and thinner animals", though seed stocks and herds exist as things.
+L realm.ts:136-140 constructor, 317-331 turnSky()
+I The same daily weather state as for the drought, read by everything that depends on weather. Its numbers remain guesses about climate. That is acceptable for something whose causes lie outside the island, if the guesses are stated and tested by halving and doubling. Drop the carry-over term, since a farm that ate its seed or lost its oxen has a smaller crop for that reason.
+
+== - | firstday | guess | runin | realm#48
+W The world opens with all its towns standing, each with 75 to 130% of the chosen head count, nine meals a head in the barns, a form of government already picked, roads already worn in between them, and no past between any two. The comment on the barns line says why it is there: without it "every world opened with the same famine".
+L realm.ts:131-143 constructor, 164 and 168-175 in addTown(); the roads come from ways.ts:94 wearIn() through region.ts:236
+I Begin with one small group on bare ground and let the first towns, barns and roads and their dealings with each other be made, treating those first generations as a run-in. That costs run time and no new rules.
+
+== - | outcome | guess | acts | realm#49
+W Apart from iron and up to four cattle bought there, a merchant comes home without a load. The money for the cargo reaches their purse at home day by day as it sells in the other town, with nobody carrying it. No return load, stay, agent or credit is needed, and if the merchant has died the money goes to the home town's chest and not to the heirs.
+L realm.ts:575-584 in arrive(), 495-505 payMerchant(), called from sim.ts:757; herds.ts:153-165
+I The merchant is a person in the other town. They sell at once to a shop at its price or wait, hold the coins, look at what is cheap there, and carry both home, where robbers on the way back can take them.
+
+== pricenews | nowhere | guess | know | realm#50
+W News of another town's exact prices arrives by a throw of dice ("pedlars talk too") though no pedlar exists. All merchants of a town share one belief, and they trust old news less by a fixed fade over 40 days. With no news at all a town assumes prices elsewhere equal those at home.
+L realm.ts:383-390 believed(); the shared belief is the 'heard' table, also written at 512
+I News only with a carrier, and held by persons. Whoever arrives tells those they meet, and it passes on by talk. People learn how far to trust old news from how often it was wrong.
+
+== - | recipe | guess | learn | realm#51
+W What settlers take is a recipe: 1.7 meals a head for each day of road plus eight days, nails and a pot for each household plus four goods, half of their own money, the tools they worked with and one cart, the last two without paying the owners. A party stays home with less than 80% of that food.
+L realm.ts:824-852 outfit(), 853-874 packTools()
+I Each household decides what to take from what it owns, can buy and can carry. Those who took too little are the ones who fail.
+
+== - | recipe | guess | body | realm#52
+W Travel is a table. Every party covers 24 units of effort a day, plain costs 1, forest 1.7, hill 2.3, river 2.6 and mountain 6, an army takes 15% longer and a moving family 25%, and everyone takes the cheapest path across the whole island. A journey's length is fixed when it starts.
+L region.ts:7-11 the constants, 264-276 chart(); realm.ts:336-337 send()
+I Speed from who is walking and what they carry or drive. Carts, children and oxen exist as things, and the state of the ground is already tracked. People would follow the ways they know and sometimes try another. The cost of each kind of ground stays a physical guess.
+
+== - | outcome | guess | none | realm#53
+W Somebody who loses their job while another town's goods lie in the shops gets a bitter memory, and that town gets 2.2 points of blame, by rule. Nothing checks whether the imports cost that job. The town with the biggest heap in the depot is blamed.
+L realm.ts:1167-1180 undercut(), called from sim.ts:669
+I Nothing better is known that is not this rule again, short of people forming their own explanations of what happens to them. Remove it, or keep it and call it an assumption.
+
+== - | formula | guess | acts | realm#54
+W A merchant meets exactly seven random locals and a newcomer two, and at each meeting sickness passes on a 12% die and a piece of know-how on a 2 to 3% die. A sick traveller who comes home meets three more.
+L realm.ts:354-379 mingle(), called at 582 and 756; 521-524
+I A visitor lives in the town for as long as they are there, by the ordinary rules of who meets whom. The chance at each meeting stays a guess.
+
+== - | outcome | minor | acts | realm#55
+W A cargo that arrives in a town now at war with its home is always seized, cart or boat and all, into that town's shop, and a robbed or seized merchant dies on an 8% die that the record calls "bandits on the road". A load that arrives at a town given up in the meantime disappears.
+L realm.ts:557-572, arrive()
+I Seizure as an act of somebody in that town who has a reason and the means. Death as the result of a fight that took place.
+
+== - | firstday | minor | runin | realm#56
+W A new town's ground plan, with plots for a market, an inn, a school and a hall, is laid out for 110 people whatever the size of the party. With the default switches nothing else is given, and the chest and the tills start empty. With the building rules switched off, 800 coins and 200 meals also appear from nowhere, newcomers find three meals a head in the house and a bandit gets up to 140 new coins.
+L realm.ts:889 plant(); 816, 891, 753 and 1128; sim.ts:185-189
+I No plan. Plots and lanes are added as people build, which the lanes rule already does for houses. Delete the switched-off branches once nobody runs them, so that no setting can make coins or food.
+
+== - | outcome | minor | deal | realm#57
+W When a house owner moves away and has no grown heir staying, the town's chest always buys their houses at 80% of their worth, up to a quarter of the chest. Leaving costs an owner little, and towns end up owning houses.
+L realm.ts:678-682, uproot()
+I The owner sells to whoever will buy at what they will pay, or leaves the house standing.
+
+== - | formula | minor | learn | realm#58
+W A banished person goes to the town whose average convictions are most like their own, less 0.2 for each day of road, plus the share of their creed there. That sorts towns by outlook.
+L realm.ts:1181-1203, expel()
+I The same choice as any mover makes, from what the person knows.
+
+== - | firstday | minor | land | realm#60
+W Every island has the same proportions by rule: a third sea, a fifth hills and mountains, forest wherever a noise field is above 0.53, seven rivers at most. The land never changes. Rivers do run downhill by a real rule, but forest does not stand where rain and soil would put it.
+L region.ts:67-103, Region constructor
+I Acceptable as a starting stage. If weather becomes a process, let forest and the size of rivers follow rainfall.

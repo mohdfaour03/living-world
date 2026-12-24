@@ -1,0 +1,306 @@
+# One town day by day: sim.ts, with the parts of economy.ts that its daily cycle calls
+
+== price | formula | fix | deal | sim#1 | 1
+W The price of bread and of goods is worked out each morning by one formula from how much stock the whole town holds per head. Unsold stock on farms and in merchants' depots counts as supply though nobody has offered it. No seller names a price and no buyer bids. Typed in are the par prices (1.5 for bread, 14 for goods), what counts as a prudent stock (9 meals a head with neighbours, 5 alone, and 0.55 or 0.4 goods), how sharply price answers scarcity (powers of -1.1 and -0.8) and how fast it moves (9% and 7% of the gap a day). Founding, weddings, births, unrest and trade between towns all read this price.
+L sim.ts:984-996, newDay(); par prices at 57-58
+I Each seller holds their own stock and names their own price, and changes it from what happened at their own counter. Sold out early, they ask more. Left with stock that spoils, they ask less. Each household buys from the cheapest seller it knows and buys less when bread takes more of its purse. The town's price is then only the average of real sales. One small number stays, which is how big a step a seller takes.
+
+== wholesale | formula | fix | deal | sim#2 | 1
+W Every morning at six the code itself shares out the farms' food and the workshops' goods to the shops, in proportion to what each maker holds. Shelves are filled to 3 meals a head, 40 meals in each inn whatever the town's size, and 0.3 goods a head. Shops pay nothing up front, and makers are paid next day from one common pot, the same per unit however good they are. The comment says it is built so that a shop "can never be too broke to stock its shelves". So no shop can fail for want of stock, no farm can undersell another, and no wholesale price exists.
+L sim.ts:735-763, 770-790 and 813-832, wholesale()
+I Makers take what they have to a shop, a stall or straight to households and agree a price with whoever takes it. A shopkeeper buys with their own coin, or on credit that the two agree between them. A shop that cannot pay goes without stock, and a farm that asks too much keeps its grain.
+
+== twogoods | list | fix | matter | sim#3, arts#5 | 1
+W What a shop sells, and what has a town price, is two stuffs. Everything that grows is "food" and everything made is "goods", so timber, tiles, laths, cloth, pots, rope and leather are one stuff that any workshop makes. Iron, firewood, hay, flour, milk, cattle, tools, carts and boats are now each kept and counted apart, but each is one more hand-made track beside the two. A house, a cart or a boat can be built of anything a workshop makes, a town cannot be short of tiles while it has cloth, brick needs no clay, and no place supplies stone. A better way of working can only make more of the same stuff.
+L sim.ts:57-58, 770-839 wholesale(), 971-995 newDay(); types.ts:45-48; works.ts:72 Work.goods, 170-193 supply(); tools.ts:31, 51, 57; iron.ts:35 GOOD
+I Things described by what they are made of and what they do (feed, cut, keep warm, carry a load), a market that holds whatever people bring, and a price for each thing from its own buyers and sellers. A first step is to split off the building stuffs that have a source on the map, such as clay, stone, lime, flax and hides, as was done for timber and iron. This is the largest change in the project.
+
+== posts | outcome | fix | acts | sim#4
+W The number of posts in schools, clinics and town halls is set each morning to a fixed share of the working-age people: 3%, 2.5% and 3%. For shops and inns the share (10% and 8%) is a ceiling they can never pass, and below it a post is added only when the place is full and its till holds 14 days of wages. On day one farms get 25% and workshops 22%. "A village keeps a single teacher where a town keeps several" is this line, not a finding. The status page says adding it cut hunger in small towns by 35%, which shows how much hangs on it.
+L sim.ts:74-76 JOB_SHARE, 1050-1067 newDay(); day one at 603-616 staff()
+I A shop or an inn takes on a hand when more customers come than its people can serve in a day, and lets one go when they stand idle. A teacher or a healer is taken on when there are pupils or patients and somebody pays, whether parents, the sick or a council. It needs a count of customers served per hand, which the shopping code can give.
+
+== wages | formula | fix | deal | sim#5 | 1
+W Wages follow a table and a daily formula. Each trade starts at a listed wage: farm and inn 11, market 12, workshop 13, school and town hall 14, clinic 17. Pay is then cut 3% a day when the till holds under four days of wages, raised 0.4% a day when over 92% of the town is in work and the till holds five days, cut 0.3% when under 84% is in work, and may never go below 4 or above 30. Public pay follows how full the town chest is, between 6 and 24. No employer offers and no worker asks.
+L sim.ts:71-73 BASE_WAGE, 997-999 and 1024-1029 newDay(); public pay at 1065-1066; a new business starts at the table wage, 890
+I An employer offers what one more hand is worth to them, judged from their own books, meaning what the place took in with more or fewer hands. A worker takes the best offer they have heard of and refuses one they cannot live on at today's price of bread. The 92% and 84% lines, the daily steps and the bounds then have no work to do.
+
+== river | nowhere | strong | closed | sim#6, realm#10 | 1
+W Traders from outside the world buy any amount of grain and goods at a fixed price every morning. They take everything a farm holds above its share of 9 meals a head (4 in a town alone) at 0.22 a meal, and everything a workshop holds above two or three goods per post at 2.2 (0.9 and 7 in a town alone). Grain and goods leave the world and coins come into it from nowhere. No town can lay by for a bad year, a glut can hardly push bread below about 1.0 by the reader's arithmetic, and every maker has a buyer of last resort. The famine page measured 45 meals a head sold off in the year before a drought that then cost 36. The houses page says the coins that come in are most of what makes money grow.
+L sim.ts:59-61, 765-768, 791-800 (grain) and 833-839 (goods), wholesale()
+I No outside buyer. Surplus stays in the barn, where it already spoils, is sold cheaper at home, or is carried to another town by the island's own merchants. How much to store becomes the farmer's choice. The project's own trial warns it cannot be done alone: barns without limit raised hunger by 25%, because cheap grain shrank the farms under the present price and wage formulas.
+
+== places | list | fix | acts | sim#7, arts#10
+W The kinds of place a town can have are ten and fixed: house, farm, workshop, market, inn, school, clinic, town hall, park and square. Seven are workplaces and three of those are public by definition. A person can only ever found a farm or a workshop, and a mill or a smithy is a workshop with a flag. No granary, bakery, temple or warehouse can appear, nobody in an old town ever starts a market or an inn, and whether a school is paid for by the town is not something any town decides.
+L types.ts:11-21 BType; world.ts:24-35 HOURS, 45-47 byType; sim.ts:71-78 BASE_WAGE and PUBLIC, 171, 873 and 878-881 found(), 169-170
+I A building as a shell with a size and a material, plus the use somebody puts it to. A workplace as something a person puts together: a place, what goes in, what comes out and who pays. Founders try such bundles and those that pay last. A school is then public only where a council pays for it. An open list of trades needs an open list of things first.
+
+== strangers | nowhere | fix | closed | sim#8 | 1
+W Households of strangers appear from beyond the world by a daily die, 1.2% a day for a town with neighbours and 10% for a town alone, in good times and bad. Each grown stranger brings a purse (about 70 coins in the middle, at most 500), five meals a head, a working skill, schooling and most of the common know-how, and gets the soundest empty house if there is one. Nine in ten are couples with up to three children, one in ten a lone parent. The villages page, on an earlier version, measured that all the island's growth came from them: 504 people in 40 years, while births less deaths gave none.
+L sim.ts:1088-1091 newDay(), 1838-1850 arrive(), 543-586 household()
+I A closed island, where nobody arrives who was not born on it. If an outside world is wanted, it is a place with people and prices of its own that the island exchanges people with for reasons such as pay, land or hunger. Without strangers the pages say the island shrinks. That is then a true finding about its births and deaths, to be explained and not patched.
+
+== pricebounds | bound | fix | deal | sim#9 | 1
+W Bread may never cost less than 0.7 (1.1 in a town alone) or more than 4.5, goods never less than 6 (9) or more than 45, and scarcity is never counted as worse than a twentieth of the prudent stock. By the reader's arithmetic the ceiling is reached once the town's stock falls to about 37% of the prudent level, so in every real shortage bread costs exactly three times par. From there on the price tells nobody how short food is, and nobody is priced out any further.
+L sim.ts:988-989 and 992-993, newDay()
+I No bound is needed once sellers and buyers make the price. It cannot fall below what a seller will let it go for, or rise above what the purses in town hold. For the present formula nothing better is known, because without the bounds it would run to about 27 times par.
+
+== relief | nowhere | strong | closed | sim#10
+W When a market's shelf falls under half a meal a head, the town council buys grain from outside the world at a fixed price (2.5 a meal alone, 3.2 on the island), as long as the town chest holds coin and no "famine" is switched on. No council decides it. The coins leave the world, and the takings from that grain then go into the local farms' pot, so farms are paid for grain they did not grow.
+L sim.ts:801-811, wholesale(); prices at 60 and 767; mind.ts:359
+I Grain can only come from a place that has some. The council or a merchant buys it in another town at that town's price, and it has to be carried, for which caravans and boats exist. Whether a council buys at all is a decision of whoever rules, like its other laws.
+
+== drought | script | fix | land | sim#11, realm#1 | 1
+W A drought is a throw of dice. About once in 13 years, after the first year, it strikes every town on the island on the same day and cuts all harvests to 15% for 8 to 30 days. While it lasts no caravan may leave, no council may buy grain and the iron traders stay away. The die ignores the weather rule a few lines further down in the same file and hits near and far towns alike. The famine page measured that half of all hunger falls in or just after these droughts, and that hunger is 47% lower without them.
+L realm.ts:309-313, daily(); sim.ts:963-964 newDay(), 802 wholesale(), 1963-1967 famine(); realm.ts:396; iron.ts:163; also the observer's button
+I Delete the die, which alone is an hour's work. Then make weather one process: a state of rain and warmth for each part of the island that changes day by day, with seasons and with runs of like days. Crops grow by the water and warmth they got, so a drought is a run of dry weeks. Where it falls, how long it lasts and what it costs follow from the run, and a valley that was spared can sell to one that was not. The numbers of the climate stay hand-set, as physical guesses that can be checked against rainfall records.
+
+== seasons | script | strong | land | sim#12
+W An hour's work in the fields gives 0.9 of a normal yield in spring, 1.15 in summer, 1.35 in autumn and 0.6 in winter, by a table of four numbers. There is no sowing, growing or harvest. Food comes off the field every working hour, winter included, and farms need the same hands all year.
+L sim.ts:70 SEASON_YIELD, 964 newDay()
+I A crop with a life: seed taken out of the store, sown, growing with the season's rain and warmth, reaped in a short window that needs many hands, then stored and eaten down until the next harvest. The hungry weeks before harvest, dear bread in spring and the autumn rush for hands would then come by themselves.
+
+== outbreak | script | strong | body | sim#13
+W An epidemic begins when a daily die says so (0.4% a day, 2.4% in winter, times a "squalor" factor) and then tries to put one of five named illnesses into at least two people at once. The five are one illness under five names, and only a drawn severity differs. By the base odds two outbreaks in three begin in winter.
+L sim.ts:1081-1087 newDay(), 1188-1193 squalor(), 1946-1954 startOutbreak(); the names are in names.ts:38
+I Illness as something that lives somewhere: a few carriers always on the island, or in the herds, flaring when enough people who never had it live close together. The code already tracks who has had what, who met whom indoors and who travelled, so outbreaks could come from children born unprotected and from travellers. The winter peak should come from people sitting indoors together, not from a sixfold die.
+
+== births | formula | fix | learn | sim#14
+W Each woman is given at birth the number of children she wants, drawn around 3.1, a little more if she is kind, from 0 to 6, and she stops at that number alive. Until then she conceives by a daily chance (4.5% when married, 1.2% when courting) times the couple's coins over 60 (never under 0.4), times a hunger factor, times the bread-price factor, times 0.12 while a child is at the breast. That the poor and the hungry have fewer children is in the line itself, and no family can have more than six living children. The exam page lists births outside marriage and the gap after a baby dies among what was changed after the sealed exams.
+L sim.ts:383 newPerson(), 1359-1385 childbearing()
+I Keep what belongs to the body, where hunger and nursing hold conception off. The rest is a couple's choice that is learned: from how many of their own and their neighbours' children lived, whether children helped the household or ate it bare, whether there was room and land to pass on. The wanted number then moves with the world and can be copied like other habits. Some model of how people weigh a child is still needed, and nothing fully general is known.
+
+== dearth | outcome | fix | measure | sim#15
+W One factor multiplies both the chance of a wedding and the chance of a conception. It is the usual price of bread over today's price to the power 0.9, kept between 0.35 and 1.15. That weddings and births fall in dear years is the historians' finding, cited in the code and put in as a line. The exam page lists "births falling when bread is dear" among the marks that stop passing when the hand-written rules are switched off.
+L sim.ts:1131-1136 dearth(), used at 1376 and 1535
+I Delete it. Dear bread already empties purses and stomachs, and conception already depends on both. If a couple needed something real to marry on, such as a roof or a stocked cupboard, dear years would put weddings off by themselves. Whether births then follow the price as closely as in history becomes something to find out.
+
+== found | formula | fix | learn | sim#16, miss#8
+W Every third day the code decides whether somebody starts a business: surely when 14% of working-age people are idle and every business is full, otherwise by a small die of 1.2%, more when bread is dear. The founder is the best of thirty random people by coins times ambition times a daring habit, aged 20 to 60, with 130 coins, or 80 if their life goal is wealth or standing. They put in 70% of their coins, 400 at most. Which trade is a die as well, weighted by the price of bread times 0.42 times the town's field number, squared, against the price of goods times 0.045 times its workshop number, squared. Nobody looks at what the farms and workshops in town actually earn.
+L sim.ts:842-876 maybeFound(), 884 found(), called at 1105
+I Founding as one of the things a person can decide to do, weighed like the rest. They start out when what they know says it would leave them better off: what owners they know take home, what the thing would sell for, what they give up. Others learn from how it went. There is no town-wide trigger, no age band and no purse threshold, because somebody with too little simply cannot pay for the place.
+
+== lastfarms | bound | fix | learn | sim#17
+W A farm or workshop closes by a formula and a die (a "strain" score past 8, then 6% a day, or 8% a day with no hands). But the last two farms and the last two workshops can never close, and markets, inns, schools, clinics and town halls never close at all, however badly they do. The comment gives the reason: "too much else takes them for granted".
+L sim.ts:1035-1049, newDay()
+I The owner gives up when they see they would do better otherwise, working for somebody or moving away, by the same weighing as founding. There is no floor, so a town with no farm must buy its bread, start a farm, or empty. Other code looks up "the first market" and "the first farm" in many places and would have to cope with there being none.
+
+== - | script | strong | measure | sim#18
+W Each newly founded business gets a hidden "knack" by one throw of a die, fixed for its life, and every business carries a "luck" that wanders by a daily die. Together they multiply everything it produces. By the reader's arithmetic the knack is 0.65 to 1.3 for most businesses, and luck adds about a fifth up or down. Neither has anything to do with the founder's skill, schooling or know-how.
+L sim.ts:883 found() and 1015 newDay(); used at mind.ts:439
+I Differences from things that exist: the skill and know-how of owner and crew, the soil of that field, the state of its tools, oxen and carts, how the crew gets on. Bad runs from real events such as hands ill, a cart lost or that field's weather. First step: switch both off and see how much difference between businesses is left.
+
+== comfort | recipe | fix | matter | sim#19
+W Everybody's comfort drains by 0.04 a day, and buying one piece of "goods" puts back 0.3. That is all a made thing is for. It is the whole demand for what workshops make: about one piece a week for whoever has the coin, whatever it is and whatever they already own.
+L sim.ts:1307 settleDown(); the buying rule is mind.ts:374-383
+I Made things that do something and wear out by use: a pot, a coat against the cold, a bed, a tool. People want them for what they do, so demand follows need and wear. It cannot be done without things made of materials.
+
+== whole | firstday | strong | runin | sim#20, arts#17 | 1
+W A first town starts complete. It has houses for every three people plus a fifth more, a farm for every 45 people, a workshop for every 60, a market, an inn, a park, a school, a clinic and a town hall, all built and running. The shelves hold 2.5 meals and a quarter of a good a head, each inn 40 meals, each farm 30, every pantry five meals a head, every till ten days of wages and the town chest 18 coins a head. In a town alone, all the coin there will ever be, apart from the river traders', starts here. Even the bare ground settlers come to has plots for a market, an inn, a school, a clinic and a town hall pegged out.
+L world.ts:78-87 and 252-305, the World constructor; sim.ts:168-197 constructor, 457 setHome(), 584 household(), 588-592 populate(), 614 staff()
+I Begin the record after the same rules have run from bare ground for some generations, with a few families and what they carry. The code already does this for daughter towns. The first day is then what the rules left behind. This costs computing time before each world, not new rules. A very first day always remains, and the aim is to move it far enough back that it no longer shows.
+
+== - | firstday | strong | runin | sim#21
+W On day one the workplaces are staffed by lot. 88% of the posts are filled from a shuffled list, and the first person drawn into each private business becomes its owner. Towns placed on the island get 35% more farm hands and 22% fewer craftsmen than the table, because "a town that has fed itself for generations starts with enough hands on the land". It decides who the owning families are, who starts with work and who without.
+L sim.ts:599-623 staff(), 651-655 hire()
+I With a bare start, whoever builds or pays for a place owns it and whoever they take on works there. For a ready-made start nothing better than some draw is known.
+
+== - | firstday | strong | runin | sim#22
+W Every grown person the code creates, on day one or as a stranger, gets a purse from a bell-shaped draw (about 70 coins in the middle, at most 500), a working skill between 0.2 and 0.8, schooling, and a starting trust of about 0.6 that the town is fair. A child of 5 to 15 at the start is credited with schooling in proportion to its age, whether or not a school ever stood. The shape of the starting spread of wealth is chosen.
+L sim.ts:356, 363, 368-369 and 404, newPerson()
+I People start with what they would have got in such a world, which is what their household carries. For a ready-made start, run some years of history first and begin from where it ends, so that the spread of wealth and skill is one the rules produced.
+
+== - | outcome | fix | deal | sim#23
+W Somebody looking for work whose parent or partner owns a business is always taken on there, before any other test, and a post is made for them if none is free. The exam mark "farmers' sons farming" measures a pattern that this line produces directly.
+L sim.ts:703-712, tryHire()
+I An owner who wants a hand takes on whom they know and trust, and fondness and reputation between two people already exist. Family would then come first because they are known best, and only when there is work for them.
+
+== - | formula | strong | deal | sim#24
+W Getting a job is one rule. The applicant takes the best-paying free post, each wage blurred by up to 30%, at any business whose till can carry one more hand. A bad name shuts six doors in ten, and schools and clinics take only people with schooling above 0.5. The employer never chooses, and skill plays no part in being hired, so whoever asks first gets the post.
+L sim.ts:715-732 tryHire(); in a place with no town hall the jobless ask every day, 1095-1099
+I The employer compares those who ask by what they know of them: work they have seen, what is said, their own liking. The applicant compares the offers. The schooling line becomes whether the person can do the work.
+
+== - | outcome | strong | measure | sim#25
+W After eight days without work, each attempt to get a job fails outright with a chance that grows by 1.5 points a day, up to 60%. That long unemployment feeds itself is the result of the study cited in the code, put in as a line. It sits behind the "rules of human nature" switch.
+L sim.ts:713-714, tryHire()
+I Delete it and measure. If employers chose among applicants by what they know of them, somebody long idle would fall behind through skill not practised and fewer people to speak for them. For a direct penalty nothing better is known.
+
+== - | outcome | strong | deal | sim#26
+W Inside a business each person's pay is the wage times a skill factor (0.55 for none, 1.45 for the best), a quarter more for the owner, up to a tenth more or less for a habit of long hours, and is full only if they were there four fifths of the shift. The owner also takes the profit, so is paid twice by rule, and a debtor's pay is docked by a quarter.
+L sim.ts:909 and 929, payroll(); 1017
+I Pay is what was agreed when the person was taken on, and it rises when they could get more elsewhere. The owner gets what is left. A premium for skill then appears only if employers can see what a skilled hand brings in.
+
+== - | outcome | strong | deal | sim#27
+W A business with no living owner belongs to the next person hired. When an owner goes without an heir the most skilled hand becomes owner, and a closed farm or workshop is taken over by the next founder for nothing. Nothing is ever paid for a business, its till or its plot.
+L sim.ts:651-655 hire(), 672-700 leaveJob(), 530-541 reopen() and 881 found()
+I A business is property like a house. It goes with the estate to the heirs, or is sold to whoever offers most, who could be its own hands, or falls to the town to sell. Houses are already handed on and sold.
+
+== firmsize | bound | strong | land | sim#28
+W An owner takes out a fifth of whatever the till holds above seven days of a full wage bill, every day, and adds a post when the place is full and the till holds fourteen days of wages. No farm may have more than 10 hands, no workshop 11, no market 9, no inn 8, and a new business has 4 posts. A large firm can never exist.
+L sim.ts:63 SLOT_CAP, 1016-1023 and 1030-1032 newDay(); 889
+I Size limited by real things: the land a farm has, its tools and teams, what one owner can oversee. What an owner takes out is their own choice.
+
+== dole | outcome | strong | custom | sim#29
+W Every grown person without a job gets a dole from the town chest every day, 3 coins at the start and half as much again past 65, however rich they are, and every child brings three tenths of it to a grown-up in its house. A welfare state exists in every town from the first morning, and only its level moves.
+L sim.ts:1315-1342 support(); the first level at 113
+I Start with none. Relief is then what people and towns choose. Kin and neighbours give, since help that is owed back already exists, a creed's tithe gives, or a council passes a law, since the law rules already have "this group gets so much".
+
+== taxkinds | list | strong | custom | sim#30
+W The kinds of tax are fixed: a tenth of every sale, a share of every wage (15% at the start), and at death a share of any estate above 1,000 coins equal to half the mayor's "platform" number. The tax on sales can never change anywhere, and the death duty is not a law that anybody passed.
+L sim.ts:62 SALES_TAX, 113 and 921 payroll(), 1762-1767 die()
+I Taxes as laws a town makes for itself. The law rules already let a town decide that a group pays so much. Start with none and let a council that needs coin invent them.
+
+== tithe | nowhere | strong | closed | sim#31
+W Whenever the town chest holds more than 20 coins a head, 15% of the excess is taken out every day. In a town alone it vanishes as "the province's tithe". On the island it is paid into the workshops' and farms' pots for roads, walls and wells that nobody builds, so makers are paid for work that is not done.
+L sim.ts:1119-1128, newDay()
+I A council with more than it needs spends it on something real that takes hands and goods, lowers a tax, or keeps it. Roads, bridges and buildings can now be built. That is a ruler's decision and not a line.
+
+== deathcurve | outcome | strong | body | sim#32
+W Apart from hunger and sickness, people die by a daily die whose odds come from a curve: 4.5% in the first year of life, 0.9% a year up to five, and a risk that doubles about every eight years of age. A small child's "fever" is a name given afterwards. Over 62 it is "old age", and otherwise a coin picks "an accident" or "a sudden illness". No fever was caught and no accident happened. Health, wear, care, winter and each hungry year before twelve multiply the curve. The pattern page marks the matching check "built in".
+L sim.ts:1285-1291 body(); the hungry-childhood mark at 1253; patterns.ts:393
+I Ageing is nature, and a plain curve for it can stay. The deaths of small children should come from what actually reaches them: the illnesses that go round, hunger, cold and want of milk. Accidents should come from what people do, such as felling, sailing and building. The base rates then shrink to what is left unexplained.
+
+== wear | outcome | strong | body | sim#33
+W How fast a body wears out is a weighted sum: hunger 0.9, grief 1.3, loneliness 0.5, discomfort 0.3, no home 0.3, a debt over 40 coins 0.15, heavy drinking 0.35, eased by 9% for every close person up to ten. The weights and the friends' discount are the pattern itself, that the lonely, the bereaved, the indebted and the drinker die sooner. "Loneliness and death" is among the marks that stop passing without the hand-written rules.
+L sim.ts:1280-1284 body(); it feeds the risk of death at 1287
+I Bodily causes act on the body: hunger, cold, illness, long hours. The others act only through what they make people do. The indebted eat less, the lonely have nobody to bring food or fetch the healer when they are ill, the grieving drink. Most of those paths exist. For a direct link from sorrow to the body nothing better is known.
+
+== chill | script | strong | body | sim#34
+W In the twelve days of winter everybody's risk of death is multiplied by a frailty table: 0.3 for those over sixty, 0.25 for those under five, 0.05 for the rest, more for poor health, discomfort and no home. The homeless lose health every winter day. "Winter deaths" is among the marks that stop passing without the hand-written rules.
+L sim.ts:1181-1186 chill(), 1275 body()
+I Cold as a daily quantity from the weather. A house keeps it out according to its walls and its fire, and draught and firewood already exist. A body loses health when it is cold, the old and the small having less to spare. Winter deaths then depend on fuel and walls.
+
+== - | outcome | strong | learn | sim#35
+W Courting, marrying and parting are thresholds and dice. A courting pair parts by a 0.4% daily die or when fondness falls under 0.05. They marry after twelve days with fondness over 0.5 by an 8% daily die. A marriage ends below a line of fondness that is moved up by 0.06 for each partner whose parents parted and down by 0.028 for each year married and by 0.08 for a child under six. The three shifts are findings of family research put in as numbers.
+L sim.ts:1528-1544 coupleDaily(); the mark on children of a parted couple at 1629 breakup()
+I Staying or leaving as a choice like others. Each weighs life with this person, of which their own record of warmth and quarrels exists, against what they expect without. A house, children and a shared purse then hold people because they are real things that would be lost or divided. Children of a parted couple would differ only if they learned something at home.
+
+== drink | trait | strong | acts | sim#38
+W Drinking is a hand-written model. Who is at risk is set by temperament (the nervous and the careless more), men 12% more and women 12% less, drinking friends add to it, past a threshold it feeds itself, and the daily chance of getting sober is 40% better for anybody who follows a creed. A drinker pays up to 1.4 coins a day to the first inn of the town, for which nothing is poured or used up. The exam page lists "men drinking more" among what was changed after the sealed exams.
+L sim.ts:1138-1179, bottle()
+I Drink as a thing made from grain, bought at the inn and drunk there in company, with a habit that grows by use. Who drinks then follows from who goes to the inn, with whom and with what coin, and the lines for sex, temperament and creed go. How a habit takes hold of a body stays a chosen curve, and nothing better is known.
+
+== - | formula | strong | deal | sim#39
+W An empty house goes to whoever the rules send there, always the soundest one, without its owner being asked or any price compared: a newly married pair, a partner who moves out, a stranger, or a grown child leaving home by a 0.2% daily die. A child leaves home only at 23 or more, in work and with 150 coins, and pays a fee of up to 30 coins to the town, whoever owns the house.
+L sim.ts:462-467 vacantHouse(), 1430-1442 leaveNest(), 1590-1601 marry(), 1630-1637 breakup(), 1839 arrive()
+I An owner lets or sells to whoever agrees a rent or a price with them, and people choose among the houses they can pay for by what matters to them: near kin, near work, sound walls. Moving out becomes a weighing of the crowd at home against what a roof of one's own costs.
+
+== - | formula | strong | deal | sim#40
+W A single person who lives alone in a house they do not own, or has no home, moves in with others by rule. Every sixth day, with a chance of 35% if old, young or poor and 15% otherwise, they try children, parents, brothers and sisters, the employer, then the five best friends, and failing those a random stranger over thirty. The host is not asked and no rent is agreed.
+L sim.ts:1446-1478, lodge()
+I A bed in somebody's house is an offer the host makes, for rent, help or company, and the lodger takes it when it beats the alternatives.
+
+== - | formula | strong | learn | sim#41
+W People give up on a town by threshold and die: more than 40 days idle and low in mood (2% a day), or almost no trust left that the town is fair to them (0.4% a day). Only those between 18 and 60 with no partner and no young children can go this way. From a town with no neighbours they walk out of the world, coins and all.
+L sim.ts:1511-1526 giveUp(), 1829-1836 depart()
+I Moving as a comparison of here with what a person has heard of elsewhere from merchants, kin and newcomers.
+
+== inherit | outcome | strong | custom | sim#42, culture#24
+W What the dead leave goes by one custom everywhere. All the coin goes to the partner, married or only courting, failing that in equal shares to the children, failing that to the town. All the houses and the business go to one heir: the spouse, otherwise the eldest grown child, otherwise the town. Nobody makes a will, no town can have another custom, and two customs for coin and for houses are fixed side by side.
+L sim.ts:1719 and 1768-1777, die(); economy.ts:187-207, heirOf() and passOnProperty()
+I A custom that can differ and be handed on like other customs (the eldest takes all, equal shares, sons only), a sentence in a town's laws, or a will by which the dying leave to those they are closest to. Towns with different customs can then be compared by what becomes of them.
+
+== budget | trait | strong | acts | sim#43
+W How many people somebody can stay close to is a budget of 3.6 plus 3.4 times their "sociable" number, shrinking with age from 28 on. Ties over the budget fade faster, the lukewarm first, and every tie outside the family fades at least 3% every eight days. The comment says there is no fixed cap, which is true of the count but not of the budget. "Friendships thinning with age" is among the marks that stop passing without the hand-written rules.
+L sim.ts:1852-1893, tendRels()
+I The real budget is time. A day has 144 ticks and being with somebody uses some of them. Closeness grows with time spent together and fades without it, and the limit then follows from the length of the day. Thinning with age would have to come from something real, such as less strength or friends dying, or not appear.
+
+== - | outcome | strong | matter | sim#44
+W On the sixteenth birthday a person's working skill is set to 0.1 plus 0.35 times their schooling. That is what school is worth. Skill then sets pay, output, who is let go first and who takes over a business.
+L sim.ts:1236, growUp()
+I Skill only from doing the work, which already grows by the hour. What school gives should be something particular that some work needs, such as reading or reckoning, so that its worth depends on whether such work exists. That needs kinds of knowledge the code does not have.
+
+== - | firstday | guess | runin | sim#45
+W Founding households come from a table: 68% a man and a woman with up to three children, 10% one person alone, 8% a lone parent, 14% old people. The husband is drawn a year and a half older on average, every adult gets one to four random acquaintances, and workmates are made to know each other. Later on, too, every baby is given a bond of 0.8 with each parent and 0.5 with each brother and sister at birth.
+L sim.ts:543-586 household(), 479-491 wed() and family(), 625-643 seedAcquaintances(), 1683-1686
+I For a ready-made start nothing better is known. A bare start with a few related families would let the rest form through the meeting, courting and marrying that already exist.
+
+== - | formula | guess | deal | sim#46
+W The town chest gives every new business a tenth of what it holds, up to 120 coins. The code calls it a loan but it is never paid back. Every town helps every founder, always.
+L sim.ts:886-888, found()
+I The founder borrows from people who have coin and agree to it, such as kin, friends or a lender, or a council chooses to help by a law it passes.
+
+== - | outcome | guess | deal | sim#47
+W A young worker of 15 to 25 without a partner moves into the employer's house by a daily die of 0.8%, when home holds more than three and the employer's house fewer than seven. The historians' figure for the young living as servants under their master's roof is cited, and the rule is there to give it.
+L sim.ts:1418-1429, leaveNest()
+I Board as part of a deal between two people. An employer with room and food offers bed and table as part of the pay, and a young person from a full house takes it. It needs pay to be something agreed.
+
+== - | formula | guess | learn | sim#48
+W From 58 on, a hired worker stops work by a daily die: 3.5% a year, more with poor health and wear, doubled for those with three times the middle savings, and times 2.5 past 72. Owners never stop. The comment says nobody stops at a set age, but the rule begins at one. The exam page lists working in old age among what was changed after the sealed exams.
+L sim.ts:1240-1245, growUp()
+I Going to work is already a daily choice. The worn would go less and less, and those with enough put by would have no need to. Then no separate rule is wanted.
+
+== - | formula | guess | learn | sim#49
+W Money moves inside families by rule. An old person with under 12 coins who is hungry takes 15%, at most 20 coins, from the first grown child who has 50. A well-off person past 63 hands 6% to their children every 24 days. Parents with 100 coins give a marrying child what a formula says they can spare. The giver is never asked.
+L sim.ts:1344-1355 support(), 1495-1509 handOn(), 1580-1589 marry(); the sum is spare() in hands.ts:170-180
+I Giving as the giver's own decision, from how close the two are and what the giver can do without, with help remembered and owed back as is already done for work on a house.
+
+== - | trait | guess | learn | sim#50
+W A child left without a grown-up is placed by rule: with a parent elsewhere, a grandparent or a grown brother or sister first, otherwise with the best of fourteen random adults by a score of kindness, plus 0.3 if married, minus 0.1 for each person already in the house. The adult who is picked cannot refuse, so no child is ever left without a home while some adult has one.
+L sim.ts:1410-1416 leaveNest(), 1778-1783 die(), 1794-1827 findGuardian()
+I Kin and friends of the dead parents offer, according to their bond with them and the room and bread they have. If nobody offers, the child is on the town or on the street, with what follows from that.
+
+== - | recipe | guess | body | sim#51
+W Catching an illness is a chance of 1 in 1 plus 0.6 times the illnesses already had, and anybody new is credited with 0.09 past illnesses for each year of age. Being ill lasts 5 to 12 days, costs health at a fixed rate, more over sixty and under five, and leaves 60 days of protection against everything. The exam page lists "children catching more illness" among what was changed after the sealed exams.
+L sim.ts:1896-1909 infect(), 1266-1274 body()
+I Protection per illness, so that having had the grey cough protects against the grey cough. An illness that comes round often then becomes a children's illness by itself, and the head start by age is not needed. Length and severity belong to each illness.
+
+== - | formula | guess | deal | sim#53
+W A worker moves to another private employer who pays a fifth more, by a 40% die every eighth day, to the first better payer on the list and not the best, and never into a public post. After three days on which the till covered under 85% of the wages, the least skilled hired hand is dismissed.
+L sim.ts:1480-1493 betterPay(), 936-950 payroll()
+I Workers compare the offers they have heard of. An owner short of coin chooses whom to keep from what each brings in and whom they trust.
+
+== - | recipe | guess | know | sim#54
+W How fast things fade is a set of chosen rates: a person's good or bad name 0.3% a day, the town's weariness of war 0.3% a day, help owed between neighbours half in two years. A child takes on 60% of its parents' grudges against other towns, which then fade 3.5% a year. The comment calls the two years a guess.
+L sim.ts:1115 newDay(), 1306 settleDown(), 1871 tendRels(), 1387-1407 oldWars()
+I Memory that lives in people and is renewed by telling. Talk already passes news on, so a name or a war would last as long as people still speak of it. It already lives in people and dies with them.
+
+== - | recipe | guess | matter | sim#55
+W A child of 10 to 17 picks up one way of working from a parent it lives with by a daily die of 1.2%, whether or not the child ever sees the work done.
+L sim.ts:1302-1305 settleDown(); pickUp() is in arts.ts
+I Learning by working beside somebody, as is already done for workmates. A child who helps on the farm or in the shop learns there, and one who does not, does not.
+
+== - | formula | guess | know | sim#56
+W Two town-wide reference numbers are kept by formula. One is what "people think bread should cost", which moves a sixtieth of the way to today's price each day and is the same for everybody in town whatever they lived through. The other is the local level of pay, the average wage divided by 9 and kept between 0.5 and 3, by which every rent is multiplied.
+L sim.ts:996 and 1034, newDay(); used at economy.ts:75
+I Each person's own memory of the prices they paid, so that the old and the newly come can disagree about what is dear. Rents named by landlords from what tenants will pay.
+
+== - | script | minor | custom | sim#58, realm#59
+W Public life runs on a fixed calendar. The first choice of a ruler is on day 20, the council acts on the first day of each season, the assembly meets on the seventh, and laws are applied and plots looked into every sixth day. Between towns, councils sit every sixth day, tribute is paid and settling considered on the first day of each season, trade starts on day 6 and moving on day 12.
+L sim.ts:127 and 165, 1106-1118 newDay(); realm.ts:294-307 daily()
+I Partly this is only when the program looks, and for that nothing better is needed. The general form would be a meeting called by people who want one, when enough of them are angry or a ruler has died. Unrest is already looked at daily.
+
+== - | nowhere | minor | deal | sim#60, arts#59
+W Fixed rules say who gets things that nobody owns any more. What a closed business has in its barn or back room goes to the first other business of the same trade for nothing, or vanishes if there is none. The comment says "sold off", but no coin moves. The town's chest gets the price of its tools, carts and old iron, the first workshop on the list gets unused building goods and half-made orders, and a cart whose driver died goes to the farm with the fewest carts.
+L sim.ts:518-525 closeDown(); works.ts:353-358 cartBack(); tools.ts:324, 363, 424, 432-438 leaveCart(); iron.ts:155
+I Belongings pass to heirs or creditors as money and houses do, or stay the owner's to sell for what they fetch. Unclaimed things lie where they are until somebody takes or buys them.
+
+== - | recipe | minor | none | sim#61
+W A baby is named after one of its kin 28 times in 100, after somebody in town 66 times, and afresh from a list of 65 names 6 times. The shares set how fast fashions in names turn over.
+L sim.ts:1642-1666, christen()
+I Nothing better is known. The three shares could be customs of a family or a town that are copied like others.
+
+== - | recipe | minor | none | sim#62
+W Food stored in a business loses 0.3% a day, about an eighth in a year, and more under a failing roof. The comment marks it as a guess.
+L sim.ts:1004-1005, newDay()
+I Close to a law of nature. Nothing better than a rate is known, though it could depend on the season and on what is stored.
+
+== - | nowhere | minor | body | sim#63
+W Every baby is born full and in perfect health whatever state its mother is in, and anybody coming home from a journey is at least half fed.
+L sim.ts:1672-1673 (birth), 1939 bringHome()
+I A baby's start follows its mother's hunger and health in the months before. Travellers eat what they carry or buy on the way.
+
+== rent | outcome | fix | deal | sim#65, culture#5 | 1
+W Rent is 3 coins a day to a landlord and 2 to the town for any house, the house tax is 1 coin a day, and a loan costs 0.4% a day for everybody, about 21% a year. A hut and a brick house rent for the same. Rent follows only the town's level of pay. It does not move with how scarce houses are, how worn the house is or what the tenant can pay. An owner who cannot pay the house tax pays nothing and nothing follows. Tenants are put out after 12 unpaid days. No law can change any of the four numbers.
+L economy.ts:18-23 RENT, TOWN_RENT, PROPERTY_TAX, INTEREST; 51-88 dailyHousing(), 238 dailyDebt()
+I Prices that people set. A landlord asks more when somebody else would take the house and less when it stands empty, and a tenant moves when a cheaper sound house is free. The cattle fair in the same file already works on that idea. The house tax can be a law. Interest is asked by whoever lends, from what earlier loans lost them.
+
+== gentry | firstday | strong | runin | sim#66, culture#14
+W On the first day the richest twentieth of the adults, at least three, are made a gentry. Each is handed 200 to 600 extra coins, a 55% throw decides whether a family owns its home or one of the gentry does, and the town's lenders get 20 coins a head that belong to nobody. Landlords, tenants and a lender therefore exist from the first morning. A town founded later starts with an empty lenders' pot, which only repayments can fill, so as far as the code shows nobody there can borrow.
+L economy.ts:35-48 initProperty(), called from sim.ts:176
+I Start every household as owner of the roof it lives under, or with nothing. Landlords then arise from building to let, from buying out people in trouble and from inheritance, all of which have rules already. Lending starts when a person with savings lends to somebody they know.
+
+== credit | formula | strong | deal | sim#67, culture#23, miss#3 | 1
+W Credit is a table and a pot. Anyone may owe up to 120 coins with a job and 40 without, at 0.4% a day, from a pool that is nobody's. A debt above 2.2 times the limit, which is never more than 264 coins, or 60 days without work, is wiped out with a three-year ban on credit, and nothing is ever seized. Anybody with over 150 coins pays their debt down at once, by rule. The only loan anybody can ever take is 25 coins when hungry and almost penniless. Nobody borrows to build, to buy an ox, a boat or tools, or to start a business, and nobody lends to anybody, so every mill, boat, ox, house and business is paid out of savings already held.
+L economy.ts:23, 209-250 creditLimit, borrow() and dailyDebt(); the only call of borrow() is mind.ts:725; the pot is made at economy.ts:47
+I Lending as an act between two people who know each other. Whoever has coins to spare may lend at a rate both accept, on reputation and past dealings, ask for a pledge such as a house or an animal, and take it when the debt is not paid. Anybody may ask when what they want to buy would bring in more than the loan costs. The lenders' pot, the fixed rate and the weekly share-out to the rich would then be unnecessary.

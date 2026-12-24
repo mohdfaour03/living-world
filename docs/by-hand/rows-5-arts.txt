@@ -1,0 +1,286 @@
+# Know-how and things made in town: arts.ts, works.ts, tools.ts, iron.ts, hands.ts, home.ts, world.ts
+
+== ideas16 | list | fix | matter | arts#1 | 1
+W Everything that can ever be known is a list of 16 ideas written by the programmer, eight for farms and eight for workshops, and each idea a worker knows adds the same 5% to a day's work. A hand who knows all eight ideas of a trade gets a quarter more done than one who knows the three common ones, and the rules allow nothing beyond that. The know-how page measured that every town knows all 16 by about year 50, and after that nothing new can happen.
+L arts.ts:9-26 ARTS, 29-32 FARM, SHOP and knowHow()
+I An open space in place of the list. A way of working is a described process, made of materials, steps, their order, and how much heat, force or time each step gets. A few general laws work out what the process yields from the properties of what goes in. People change a step or join two ways they know, they see the result in their own harvest or at their own bench, and they keep and show to others what did better. Somebody still has to write those laws by hand, but they are few, the set of ways has no end, and each way has a worth of its own that depends on soil, tools and materials.
+
+== ideadice | script | fix | matter | arts#2 | 1
+W A new idea is found by a throw of dice, about 3 in 100,000 for each worker each day, and a second draw picks which idea from the list. Hunger, a shortage, a dear price, the materials at hand and earlier tries make no difference. The know-how page measured that hungry years bring no more ideas than other years, 0.80 times as many.
+L arts.ts:86-91, practise()
+I Trying things out as something a worker does, at a cost in time and material. The worker changes one thing in how they work and gets more or less produce for it. How much somebody tries follows from what they could gain, for example a bench with orders it cannot fill or a field that gives less each year, through the same weighing of needs that decides everything else a person does. The daily chance then has no job left.
+
+== makeable | list | fix | matter | arts#3, woods#1 | 1
+W Only the things the programmer listed can be made or built: a set of tools (axe, plough and saw), a cart, a boat, a forge, nails, bars and blooms, three kinds of building, a water mill and a windmill, a timber bridge and a stretch of made road. The quern, the ox team and hay-making are simply there. Each exists from the first day in one fixed design, so none is invented, improved or forgotten. A mill needs only somebody able to frame a house, and a boat, a cart and a bridge need no idea at all. An invented plough, pedal loom or set of gears is never made as a thing. The idea only adds 5% to the work of somebody who knows it and has any tools. Any workshop can make anything on the list, and shops, inns, schools, clinics and the town hall need no tools.
+L tools.ts:64 Order.is, 80-82 KIND and TREE, 102-109, 119-122 using(), 23 and 192, 163 takeUp(); types.ts:82; mills.ts:42 KIND and 256 putUp(); boats.ts:17 and 27-40; ways.ts:31-33 and 41; herds.ts:42 and 182. None of boats.ts, herds.ts, mills.ts, ways.ts, woods.ts or care.ts reads arts.ts
+I A made thing as a joining of parts and materials with properties, such as how hard the edge is, how heavy the head, how much load it bears. Its use for a task follows from what the task asks: cutting, turning soil, carrying, floating a weight, taking wind. Knowing how to make something is then knowing one such joining, and a new tool is a new joining that somebody tried and kept. The know-how spreads and dies as ideas already do. No finished recipe for this is known, and putting today's devices behind know-how that must be found would only be a longer list.
+
+== kinds3 | list | fix | matter | arts#4
+W There are exactly three kinds of building: posts and thatch, a timber frame, and brick. A town can put up the second once one craftsman knows the idea of joints without nails and the third once one knows the hotter kiln. Joints is one of the six ideas that nine in ten adults know on the first day, so the framed house is there from the start and only brick waits for somebody to hit on the kiln. The opening lines of the file say that "when the better kinds arrive" is not written. The date is not written, but the ladder is.
+L works.ts:30 JOINTS and KILN, 42-46 KINDS, 197-203 best() and craftFor()
+I A building put together from parts, a footing, walls and a roof, each of some material. Its cost, its warmth and the years it lasts follow from the materials and the size. People build what they have the materials and the way of working for, so stone footings appear where there is stone and somebody who has worked it, and mixed or new kinds become possible.
+
+== soil | outcome | strong | land | arts#6 | 1
+W The soil of a whole town is one number that sinks as the town's total harvest rises against a fixed 170 a day, and it can never go below 0.55. The number of fields is not in it, so a town with twice the farms wears its soil twice as fast, adding farms adds no capacity, and land can never give out altogether. A soil under 0.86 is one of the reasons settlers leave. The number sets how many people a town's land can feed before bread gets dear, which the opening lines of the building rules list under "how big the town gets" as not written.
+L arts.ts:53-69, tillage(): the three helpful ideas at 58, the formula at 61, the floor at 64, the 'worn soil' line at 65; realm.ts:783
+I Each field gets its own stock of what crops take out of the ground. A harvest takes out in step with what the field yielded. Dung from the animals the farm really has, a year of rest and clover each put some back at their own rates. The yield follows the stock, with no floor. More fields then feed more people, and a farmer can ruin a field and leave it.
+
+== irontraders | nowhere | fix | closed | arts#7
+W Traders from beyond the island give any smith 11 kilos of iron for one good, in any amount and in every town, except in winter or during a famine. Goods leave the world and iron enters it. The dearest that iron can ever be is one eleventh of a good, ore and smelters only save money, and no town can lack iron for longer than a winter.
+L iron.ts:44 RIVER, 94-96 river() and ironPrice(), 163 dailyIron(), 169 barter()
+I Close the island for iron. Iron then exists only where somebody smelted it, and it reaches other towns on merchants' backs and carts at whatever the smiths there will give. The functions that carry it exist. Where none arrives, people carve tools of wood, which the rules already allow. If a world outside is wanted, it is a place whose ships have to come, hold a limited load and ask a price that moves.
+
+== costplus | outcome | strong | deal | arts#8, woods#2, sim#59 | 1
+W Nothing that is made or carried has a price found in trade. Every price is a sum on the town's wage. A house, a repair, a set of tools, a cart, a boat, a forge, nails and bar iron cost the hours in them at the going wage plus a quarter, plus their goods and iron. Firewood costs the carrier's hours at the town's pay, cart and oxen two craftsman-days a day, a hired ox 1.25 a day, milk the price of bread, a boat its yearly cost plus a quarter, a deckhand the town's average wage, and a meal at the inn 1.6 times the price of bread plus half a coin. A queue of twenty jobs or an idle bench changes no price, and old iron and second-hand tools change hands at the price of new ones. None of these prices can tell anybody to cut more wood, keep more oxen or build another boat. The one exception is the cattle fair.
+L works.ts:52 MARGIN, 166-168, 327 reckon(); tools.ts:21, 77 price(), 403 hire(), 355-367; iron.ts:22, 96, 101, 151-159, 214; woods.ts:193-198 errand(), 47 and 194; herds.ts:34, 177 teams(), 192 hayday(); care.ts:150 and 166 milking(); boats.ts:129-130 and 45; mills.ts:43 and 51; sim.ts:1009
+I Each seller names what they ask and each buyer what they will give, both moved by what their last deals taught them. Unsold wood, an idle boat or an idle bench lowers the asking price, and waiting orders or going home empty-handed raise it. A customer goes to the cheaper workshop or to the one that will be done sooner. One mechanism covers wood, milk, ox hire, haulage, freight, building and smith's work.
+
+== ideatree | list | fix | matter | arts#9
+W The order in which ideas can come is a tree drawn by hand, with one forerunner for each of ten ideas, the same in every world. The turning plough needs drainage ditches first, sowing in rows needs clover, the hotter kiln needs the foot wheel, glazing and hardened edges need the kiln, the pedal loom needs fast dyes, and gears need joints without nails.
+L arts.ts:10-25, the 'needs' column of ARTS, checked at 40 and 88
+I A way of working becomes possible when the things it uses exist, for example a kiln that reaches the heat a glaze needs. The order then follows from the ways themselves and can differ from one island to the next.
+
+== betterhouse | outcome | fix | learn | arts#11
+W Somebody who owns the house they live in has a better kind built as soon as they can spare its price, however sound the old house is, while a landlord waits until the house is worn. Nothing about the house, such as cold or crowding, is asked. The houses page says this rule "writes part of expectation 10 in by hand". In the run towns went from huts to frames in 10 to 15 years, where English regions took 40 to 70.
+L works.ts:569-575 upkeep(), with hands.ts:170-180 spare() and works.ts:561-562 lost()
+I The world gives nobody a reason to want a better house today. Rent is the same for every kind, a hut is a tenth draughtier, and brick counts as frame. If a house gave its people what its walls and roof give, meaning warmth, room and years, a household could weigh a better house against bread and children by what it and the people it knows have lived through. Until houses differ in what they give, nothing better is known, and any rule here is a wish written by hand.
+
+== houselet | outcome | fix | deal | arts#12
+W Somebody orders a house to let whenever the people looking for a roof, plus one house in twenty, outnumber the empty houses. The number of houses follows the seekers by rule, with a cushion of 5% that the code calls a guess, whether or not anybody would earn by building. It steers every town toward about 5% of its houses standing empty, though the opening lines of the file list "how many stand empty" as not written.
+L works.ts:703-705 roofs(), 226-245 commission()
+I Rent that moves. When roofs are short, tenants offer more, and somebody with savings builds when the rent they see paid would give the price back. When houses stand empty, rents fall and nobody builds. Rent would have to be agreed between two people first.
+
+== landlordhut | outcome | fix | deal | arts#13
+W Whoever builds a house to let always builds the cheapest kind. Before this line existed, the large run had shown the opposite without any rule for it: 86% of the houses landlords had built were framed or brick, against 58% of the houses owners had built for themselves. The line now overrides that result.
+L works.ts:242, commission()
+I The rent depends on the house, agreed between a landlord and a tenant who has reasons to prefer a warmer, roomier, longer-lasting one. The kind a landlord builds then follows from what tenants in that town can and will pay.
+
+== emptyhouse | outcome | fix | learn | arts#14
+W Nobody ever has an empty house mended, whoever owns it. The houses page counts "neglect starts with empty houses" as held, because 96.7% of the houses that fell in were empty, but this line says so in advance.
+L works.ts:596-598, upkeep()
+I The owner compares the rent a later tenant would pay, and how likely a tenant is in this town, with the bill. People can see whether families come or go. In a growing town owners would mend empty houses, and in a shrinking one they would not.
+
+== helpledger | outcome | guess | learn | arts#15
+W Help between neighbours is kept as a ledger of days owed, and fixed numbers say what giving, refusing and feeding do to liking. A meal given adds 0.09, a turn without one takes 0.1 away, staying away costs 0.03, or 0.13 if a day was owed, and then the family spreads the story of a shirker. Who is asked, who is free and who comes do follow from who knows and likes whom. What is put in is the custom of returning a favour, with its strength.
+L hands.ts:100-102 call(), 129-151 endTurn()
+I No ledger and no penalty lines. People already remember what each person did for them, and liking can form from that memory in the same general way it forms from anything else between two people. Whether a custom of giving back holds, and how strictly, would then come out of the run and could differ from town to town.
+
+== equip | formula | fix | learn | arts#16
+W Every farm and workshop wants a set of tools for each of its hands and one to spare, and orders as soon as a whole set is missing and the coins are there. Nobody weighs what another set would add against what it costs. The run found that 98% of hands have a set on an ordinary day, which is what the rule asks for.
+L tools.ts:347-382, equip()
+I One way of deciding to spend on equipment, for everything. The owner compares the cost of a thing with what they have seen it bring, here the output a hand without tools fails to make, and with the other uses of the money. Today tools, a cart, a boat, a forge, a mill and a bridge each have a threshold of their own.
+
+== - | formula | strong | learn | arts#19
+W A building's keeper mends, rebuilds or improves it only at set levels of wear and with set multiples of the price in hand. Nobody acts below three tenths worn. An owner sends for a builder with 1.5 times the bill in hand, and a tenant with 2 times. An owner rebuilds a rotten frame at six tenths worn with 1.2 times the price, chooses a better kind with 1.6 or 2 times its price, and looks only every sixth day. The houses page lists each of these numbers as a guess.
+L works.ts:63 DUE, 210-214 within(), 576-616 upkeep(), 628-641 repairs(), 653-657 ownHouse()
+I People learn from what happened to them and to the people they know: what a leaking roof cost in cold, illness and spoilt grain, what a late repair cost against an early one, and how often money ran out after a large outlay. A leaking barn already loses food and the bill already grows with the wear, so the world already holds those costs. Careful and careless households then differ without any threshold.
+
+== buildrecipe | recipe | strong | matter | arts#20
+W What a building takes and how long it lasts is a table with one row for each of the three kinds. A hut is 8 days and 2 goods, a framed house 20 days and 12 goods, a brick house 35 days and 27 goods, with 2, 8 or 30 kilos of nails. Without care they are unfit after 10, 20 or 35 years, and the frame is finished after 25, 100 or 300. Every house costs the same whatever its size on the map, and other buildings cost by the ground they cover. The file marks everything about brick as a guess.
+L works.ts:42-46 KINDS, 50-51 bulk, 54 PEGGED, 56 bill, 62 SAVED; iron.ts:28 NAILS, 55 NAILING; world.ts:265
+I The amount of each material follows from the size of the building and what the material bears, and the days of work from how hard each material is to win and to work with the tools at hand. Without materials, nothing better is known than numbers from sources, which is what the file has now.
+
+== toolrecipe | recipe | strong | matter | arts#21
+W What a set of tools, a cart and a forge take, and how long they last, is a table of fixed numbers. A set of tools is 0.7 days, 0.6 goods and 4.5 kilos of iron and lasts 34 to 120 days of use. A cart is 4 days, 2 goods and 20 kilos and lasts 96 days on the road. A forge is 4 days and 10 goods. Wooden makeshifts count as three tenths of a set, and a cart on bare wheels lasts six tenths as long. The file marks most of these as guesses.
+L tools.ts:31 SET, 36 LASTS, 43-45 HARD, HOME and PARTS, 51 CART, 59 ROAD, 82 TREE, 96 BARE_WHEELS, 104-108; iron.ts:28-30 and 52 FORGE
+I What a thing takes follows from its parts and materials. Without that, nothing better is known than sourced numbers.
+
+== - | outcome | strong | matter | arts#22
+W Apart from the flat 5%, everything a particular idea does was written in separately for that one idea. Three farm ideas slow the wear of the soil, two let builders frame or burn brick, one makes tools last up to 1.65 times as long, and four count only when tools are at hand.
+L arts.ts:58 tillage(); works.ts:30 and 197-203; tools.ts:22-23 EDGE and TIED, 43 HARD, 192 skilled(), 307 handOver()
+I What a way of working does follows from the process itself, and no line needs to name it.
+
+== - | trait | strong | matter | arts#23
+W Whether somebody picks up an idea from a workmate, a parent or a traveller is a daily chance multiplied by an inborn learning number and by how open their character is. The base chances are 5% a day from a workmate, 1.2% from a parent at home, and 3% or 2% between a traveller and a host. A farmhand picks up workshop ideas as readily as farm ones, and the know-how page found that three quarters of grown-ups know all 16 whatever their trade.
+L arts.ts:36-45 pickUp(), 82-85 practise(); called from sim.ts:1304 and realm.ts:362-363
+I Learning by doing the work alongside somebody. A person takes up a way of working when they have spent time where it is used and their own work has a use for it, and keeps it if they get more done. Character then counts through whom they spend time with and how much they try.
+
+== - | formula | strong | deal | arts#24
+W The richest of 24 people picked by lot who holds 1.6 times the price of a hut becomes the one who builds a house to let, and if there is none the town pays for it. So the town itself builds houses for nobody in particular without anybody deciding it.
+L works.ts:231-241 commission(), 135 townPays()
+I Private builders build when the rent they see would give the price back. The town builds only when the people who rule it decide to spend on that, against the other uses of its chest.
+
+== - | formula | strong | learn | arts#25
+W Only a couple living more than six to a house with others looks for a place of its own. It looks once a week and takes an empty house if it holds three weeks' rent, and otherwise starts to build. People without a roof are always taken in by kin who have room. Kin never say no, as long as they do not dislike the family and no more than seven would live under the roof. A family whose house falls in moves at once into the soundest empty house.
+L works.ts:676-702 roofs(), 708-719 kin(), 514-520 fall()
+I A household weighs the ways open to it, which are to stay, to rent, to go to kin or to build, by what each costs and gives, learned from what it and others went through. Kin decide as neighbours do when somebody asks them for a day. People feel crowding by the floor room for each head, and the line at six goes.
+
+== - | formula | strong | learn | arts#26
+W A family building its own house gives it every free day of every able member, and stays home from work too for as long as its food would last until the roof is on. The family wants two days of food over, and a barn or forge that its members are to work in comes before the house.
+L hands.ts:37-55 muster(), 57-66 provided()
+I The house as one of the things a day can go to, weighed against wages, rest and company by the same weighing of needs as anything else a person does. People already feel the cold and discomfort of camping every day, so the wish to finish the house needs no rule.
+
+== - | formula | strong | learn | arts#27
+W A neighbour asked for a day's help says yes by a formula. The chance is 0.4, plus half the neighbour's liking, plus 0.2 for each day owed and for kinship or trust, never above 0.95, and nought with a grudge. The family asks only people it knows a little and does not dislike, the best liked first, as many as it has bread for, and people without a job only on the sixth day. A turn of help is always a sixth of a day.
+L hands.ts:75-98, call()
+I The neighbour weighs their own day, with their own roof, rest and hunger, against what this tie has brought them in days received, meals and company, as they remember it. Giving back would then last where it has paid.
+
+== - | formula | strong | learn | arts#28
+W Before money goes into a better house, a year's bread for the household is set aside, and the rest is divided equally between the house and each unmarried child under 30. The same sum sets what a child takes into marriage.
+L hands.ts:162-180 spare(); sim.ts:1584
+I The same general weighing of needs. Bread would come first without a rule, because people feel hunger sooner than a draught. Nothing cheaper is known that is not another budget written by hand.
+
+== - | script | strong | land | arts#29
+W A building wears by the same amount every day, whatever the weather or the use, and its frame is finished at an age fixed on the day it was built. A ruin goes back to grass after a set number of years.
+L works.ts:65 span, 555-558 decay(), 542 dailyWorks()
+I Wear as the work of rain, frost, wind and damp on the materials of the building, with use and fire besides. A stormy year would then cost roofs, and posts would rot sooner in wet ground.
+
+== samecountry | firstday | strong | land | arts#30
+W Every town gets the same country wherever it stands on the island: a river just west of the streets, a lake to the east, patches of wood around, and streets and bridges already built. So every town has water for a mill, wood near by, two main roads and its bridges. The differences between the land of two towns come down to two numbers that the island's map hands in.
+L world.ts:103-153 (terrain) and 155-204 (roads), both in the constructor of World
+I Take the town's ground from the island's own map at that spot, with a river or none, hill, wood or coast. People tread streets where they walk, as they already tread the roads between towns.
+
+== - | outcome | strong | land | arts#31
+W The layout code decides where everything stands. The town hall, markets and inns are nearest the middle, houses fill outward from there, and farms lie along the roads out of town. A new house always takes the free lot nearest the middle. That sets the shape of every town, and so how far everybody walks.
+L world.ts:227-269 cands() and place(), 290-305 placeFarm(), 342-352 addBusiness(), 371-379 addHouse()
+I Whoever builds picks the spot by what they would live with there: the walk to water, field, work, market and kin, and what the ground costs. A middle then forms where paths meet.
+
+== mapedge | bound | strong | land | arts#32
+W The map a town can grow on is sized once from its first head-count, every planted town gets the map of 110 people, and its edge is where growth ends. That is when "no room for another house or field" sends settlers away. When the lots run out, a lane of 7 or 10 tiles appears at once and costs nothing.
+L world.ts:89-95 constructor, 307-336 lane(); realm.ts:889 and 783
+I One unbroken map of the island on which towns are places, so that a town's room ends where another town's fields, water or bad ground begin. People tread lanes by use.
+
+== farm35 | recipe | strong | land | arts#33
+W Every farm is a barn and a field of 35 tiles, never more and never less, and the size of the field plays no part in what the farm yields. Nobody can gather land, divide it among heirs or leave part of it.
+L world.ts:273-305, holding() and placeFarm()
+I Fields as tiles that people own, till, buy, inherit and divide, with a yield for each tile tilled and a soil stock of its own.
+
+== freeground | nowhere | strong | land | arts#34
+W Ground costs nothing and belongs to nobody, so a family, a landlord or a founder takes the nearest free lot without paying anybody. Land has no price and place has no rent, and nobody has a reason to build closer in or further out.
+L works.ts:215-223 plot(), 370-378 clear(); world.ts:342-352 and 371-379
+I Land that belongs to somebody, either the town as a common or a person, and changes hands for a price the two sides agree. Who decides over the common is a matter for the town's rule.
+
+== - | nowhere | strong | matter | arts#35
+W Straw, clay, wattle and poles cost nothing but time. People mend thatch and daub, and can finish a whole hut, without any goods, in any place and any year. The poorest can always get a roof up and keep it.
+L works.ts:433-443 (makeDo, inside site()), 577-595 upkeep(); hands.ts:25 MEND, 118 stint()
+I Straw as the part of the harvest that is left over, so that it is short after a bad year. Clay and wattle would come from ground and woods that have them, as timber already comes from real trees.
+
+== - | formula | strong | learn | arts#36
+W A workshop lights a forge when the town has none, or when people wait too long for the smith, meaning more than twelve days of work waiting for each of his hands, if a formula says the forge would pay for itself in ten years. The formula uses the number of hands in town, so the answer is close to a matter of head-count, and the richest plain workshop is the one that does it.
+L iron.ts:53 PAYS, 98-101, 144-147 dailyIron()
+I The one way of deciding to spend on equipment, with prices found in trade. Somebody would set up as a smith when smiths are seen to earn more than other craftsmen.
+
+== toolscross | nowhere | strong | closed | arts#37
+W A village without a smith has its tools made by the nearest smith within two days' travel, and tools and coins cross between the two towns without anybody carrying them. The customer pays for the days of the way, but nobody walks it. So small places are nearly as well equipped as large ones, in any weather and on any road.
+L iron.ts:102-112 smithFor(), 54 ROUND; tools.ts:294-300 handOver(), 374-376 equip()
+I Tools as a load that a merchant or the smith carries on the road like food and goods. Winter, distance and robbers would then really delay or stop a delivery.
+
+== ore | nowhere | strong | land | arts#38
+W Where ore lies is drawn by lot, set so that a quarter of the places for a town have some within an hour, and it never runs out. Beyond 16 kilometres ore does not exist for a town. The draw decides which towns can smelt at all, for ever.
+L iron.ts:50 FAR, 61-71 lode(), 80 vein()
+I Ore bodies of a finite size that miners dig out. Distance already costs days in the same reckoning, so the line at 16 kilometres could go and cost alone would decide.
+
+== - | formula | strong | deal | arts#39
+W Fixed rules decide which workshop gets a job. Building goes to the largest free workshop that knows how, and other orders go to whichever would be done soonest. A workshop takes one site at a time, sends at most three people and always keeps one at the bench, and a workshop of one cannot build. A bench works on orders before goods for sale, and on its own tools before anybody else's.
+L works.ts:53 CREW, 464-488 site(); tools.ts:194-200 craft(), 214-226 maker(), 369-373 equip()
+I The customer chooses by price and waiting time. The size of a crew follows from what the master can spare against his other orders and from how many people can usefully work on one stage. What a bench works on follows from what pays its master most.
+
+== - | formula | strong | learn | arts#40
+W The town and every business keep fixed reserves, and the town puts up one building at a time. The town keeps 150 coins and six days' wages and begins with 1.2 times the price of the cheapest kind in hand. A business keeps six days' wages in its till, and its owner keeps 100 coins.
+L works.ts:128-146 kept() and purse(), 420-426 site()
+I A reserve learned from how often the chest or the till ran dry. The people who rule the town decide what it builds.
+
+== - | formula | strong | learn | arts#41
+W A cart or a boat is ordered when a merchant found none, by the richest farm or workshop that holds the price and three days' wages. Only one can be on order in a town at a time.
+L tools.ts:405-416 askCart(), 417-431 order()
+I The one way of deciding to spend on equipment. An owner orders a cart when the hire that merchants are seen to pay would give its price back.
+
+== oldhouses | firstday | strong | runin | arts#43
+W On the first day every building already stands, with an age and a wear drawn by lot. All barns and workshops are framed, the framed houses belong to owners in the richest three tenths, and everybody else has a hut. That is the housing of the first decades, and it gives the better houses to people who own more.
+L works.ts:108-125, oldHouses()
+I The run from bare ground before the record begins.
+
+== - | firstday | strong | runin | arts#44
+W On the first day an old village that is big enough has a smith with iron on the floor, and if ore is the cheaper way his people are already practised at smelting. The practice dies with the people who have it and beginners take 30 times as long, so the first day settles much of the later map of iron.
+L iron.ts:121-131, oldForge()
+I The run from bare ground before the record begins.
+
+== sixideas | firstday | strong | runin | arts#45
+W Every grown person at the start, and every stranger who arrives later, already knows each of six "grandparents' ideas" nine times in ten, among them the one that allows framed houses. A town starts with about 6 of the 16 ideas.
+L arts.ts:27 COMMON, 33 firstArts(); sim.ts:356 uses it for every new grown person
+I The run from bare ground before the record begins. With an open space of ways of working, the starting stock would be whatever the earlier years left.
+
+== firsttools | firstday | guess | runin | arts#46
+W On the first day every farm and workshop has a set of tools for each worker and up to one more, and every farm has a cart. Settlers take a set for each worker from the workplaces of the town they leave, without paying, and one cart.
+L tools.ts:228-252 first(), 253-265 bring()
+I The run from bare ground before the record begins. Settlers would take what is theirs or what they buy before leaving, as they already buy food and nails.
+
+== - | trait | guess | matter | arts#47
+W The chance of hitting on an idea is multiplied by skill, by openness of character, by schooling and by how many ideas the crew knows between them. The rule favours the skilled, the open and the schooled in crews that already know much, so the factor itself says that knowing more leads to finding more.
+L arts.ts:76-77 and 86, practise()
+I With trying-out as an act, the skilled and schooled would find more because their trials cost less or are better aimed, and crews that know more would have more to join together. Without that, nothing better is known.
+
+== - | outcome | guess | body | arts#48
+W What a house does against the cold is one line that multiplies winter's extra danger by how draughty the house is. Draught is the wear of the house plus a tenth for daub, and brick counts as frame. The line counts from the average house of the first day, so the average person notices nothing. The run found 23.1 deaths per 1,000 people a year with the rule against 23.2 without. The homes page says that no study links a house in bad repair to deaths, so the link is a guess.
+L home.ts:20-24 SPREAD, DAUB and HOME_PAR, 31 draught(), 34-39 shelter()
+I Warmth indoors as a quantity, made of the cold outside, what the walls and roof let through, the fire and the bodies inside. Wood is already felled and burnt. Harm would follow from the cold a body really gets.
+
+== barehands | outcome | guess | matter | arts#49
+W With bare hands 43% of any work gets done, the same for ploughing, bench work, building, felling, mowing and road-making.
+L tools.ts:41 BARE, 190 grip()
+I What a tool adds follows from the task and the tool's properties. Without that, nothing better is known than a separate sourced number for each task.
+
+== - | outcome | guess | matter | arts#50
+W A crew that has never smelted takes 30 times as long, and every bloom it makes halves what is missing, for everybody at that workshop at once. Smelting is the one skill with a count of practice of its own. The file marks the halving as a guess.
+L iron.ts:47-48 GREEN and COAL, 89 smelting(), 190 wrought()
+I Practice as how near a crew's own settings are to what works, found by trying. A smaller step needs no new layer, which is to count practice the same way for every kind of work a person does.
+
+== - | formula | guess | learn | arts#51
+W A smith keeps half a year's iron by him, buys again when half of that is gone, smelts when that is cheaper than the traders, and queues six blooms at most.
+L iron.ts:115-119 missing(), 160-163 dailyIron()
+I A stock learned from how often he ran out. Smelting against buying would be settled by prices found in trade, once the traders from beyond the island are gone.
+
+== - | outcome | guess | deal | arts#52
+W If the owner cannot pay for a repair, the richest grown tenant pays it when they hold twice the bill. It is a custom put in by hand, after a source on English manors.
+L works.ts:603-605 and 614-616, upkeep()
+I Who mends is part of what a landlord and a tenant agree together with the rent, so it could differ from town to town.
+
+== - | bound | guess | measure | arts#53
+W A farm, workshop or public building never falls in while anybody works there, however worn it is. The worst that happens is a leaking barn, so no business is lost to its building.
+L works.ts:619-627, repairs()
+I Let it fall as a house does when the wear reaches the end, with the loss of what was inside. Owners would then have a reason to mend that comes from the world.
+
+== - | formula | guess | learn | arts#54
+W A building job that stands still for 24 days is given up, and after 12 days without anybody who knows how it becomes a plainer kind. A half-built house loses its owner and waits for the town. Builders cart in goods a third of the job ahead of the work.
+L works.ts:431-432 and 491-504, site()
+I The owner goes on or gives up by what they still expect of the building against what it still costs.
+
+== - | nowhere | guess | learn | arts#55
+W Anybody building for themselves may use a spare set of tools from any farm or workshop in town for nothing and without asking. The wear falls on the owner of the set.
+L tools.ts:174-189, borrow()
+I Lending through the same asking, liking and owing that already decide who lends a day's work.
+
+== - | formula | guess | learn | arts#56
+W A merchant who is going anyway takes iron along if it fetches a tenth more there, with up to half his money.
+L iron.ts:223-240 pack(), 241-249 unload()
+I The same reckoning merchants use for any load, learned from what journeys paid, with no threshold of its own for iron.
+
+== - | outcome | guess | land | arts#57
+W In winter a day's building by a family with its own hands counts for 0.45 of a day, every winter day alike. Builders sent by a workshop work at the full rate in winter.
+L hands.ts:20 FROST, 39 and 49 muster(); works.ts:291-298
+I Days lost to real frost, rain and short light, taken from the weather of the island.
+
+== - | outcome | minor | body | arts#58
+W When an illness breaks out, people living more than six to a house get half a ticket more in the draw for who falls ill first. The same six, and a seven, decide who counts as crowded elsewhere.
+L home.ts:42 crowded(), 52-58 firstIll(); the same six is at works.ts:684 and a seven at 715
+I An illness comes in with somebody who met it, such as a traveller, a merchant or a guest, and goes on by contact, which already passes coughs between towns. Crowded people then suffer by how many share their air.
+
+== - | bound | guess | body | arts#60, woods#42
+W Fixed ages decide who may do what work. People build, thatch, help and mow from 14 to 68. They fetch wood and grind from 10 to 75, with half loads under 16 and over 65, drive a cart from 16 to 65, and do road work or crew a boat from 16 to 59. A child feeds itself at 5, can feed a smaller one at 8 and can be left in charge at 14. So a couple over 75 cannot fetch a stick, and a 59-year-old is fit for a bridge camp where a 60-year-old is not.
+L works.ts:267-270 idle(); hands.ts:28 able(); woods.ts:165 and 193-194; mills.ts:108, 114 and 137; ways.ts:114; boats.ts:135; herds.ts:146; care.ts:47, 92 and 107-108
+I Strength as something a body has, growing in childhood and falling with age and ill health. People already have a health figure. What somebody can carry and how fast they cut follow from it.
+
+== - | outcome | minor | learn | arts#61
+W Fixed numbers say what camping on a building site, working on one's own house, losing a home and inventing something do to comfort, health, fun, mood and reputation. Camping costs 0.05 of comfort a day and 0.01 of health a day in winter. The first person in town with an idea gets 0.15 of reputation.
+L works.ts:521 fall(), 546-550 dailyWorks(); hands.ts:119 stint(); arts.ts:98-99 practise()
+I The hardship of camping follows from warmth indoors as a quantity, because a half-built house is a house with no walls. An inventor's esteem comes from the people who gain by the idea.
+
+== - | nowhere | minor | deal | arts#62
+W Some prices come from nowhere. Every building starts with bread at 1.5, goods at 16 and a wage of 12. A town with no workshop or market still has a price for a craftsman's day, 9 times the wage level, and for a good, 14 coins.
+L world.ts:403-408 add(); works.ts:166-167; tools.ts:76-77; iron.ts:94 and 101
+I No price where nobody sells. People then make the thing themselves or go without, and the rules for both exist. Starting prices come from the run from bare ground.
+
+== - | nowhere | minor | closed | arts#63
+W Parks, the square, streets and bridges inside a town are built by nobody, cost nothing and never wear. Part of every town is free for ever.
+L works.ts:106 ages; world.ts:155-204, 252 and 262
+I The town builds and keeps them like its other works, if its rulers decide to. People tread streets by use, as they tread roads between towns.
