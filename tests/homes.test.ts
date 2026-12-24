@@ -142,6 +142,9 @@ test('one table: what is in the house is shared by those who are hungry, and nob
   const share = portion(T, a, home);
   assert.ok(Math.abs(share - 1.25 / 2.55) < 1e-9, `${share}`);
   assert.ok(Math.abs(lacking(T, home)) < 1e-9, 'there is enough here for the child alone');
+  home.food -= share; a.hunger += 0.55 * share;
+  assert.equal(portion(T, a, home), 0, 'whoever has had their part does not get another');
+  assert.ok(Math.abs(portion(T, b, home) - share) < 1e-9, 'and the others still find theirs');
   home.food = 0;
   assert.equal(portion(T, a, home), 0);
   assert.ok(lacking(T, home) > 0.5, 'and now there is not');

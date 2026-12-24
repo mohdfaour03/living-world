@@ -40,25 +40,40 @@ export function nursing(sim: Simulation, w: Person): number {
   return c.alive && c.homeId === w.homeId ? (days < HALF_YEAR ? 675 : 460) / 2400 : 0;
 }
 
-/** What a child under five eats beside its milk: a quarter of a grown-up's meal at birth, half at four. */
-const small = (sim: Simulation, c: Person, age: number) => (1 - milk(sim, c, age * 48)) * Math.min(0.55, 0.25 + 0.0625 * age);
+const MEAL = 0.55; // how much fuller a meal makes anybody
+/** What a full meal is for a child under five, beside a grown-up's: a quarter at birth, half at four. */
+const mouth = (age: number) => (age < 5 ? Math.min(0.55, 0.25 + 0.0625 * age) : 1);
+/** And what is left of it to be eaten as bread, beside the milk. */
+const small = (sim: Simulation, c: Person, age: number) => (1 - milk(sim, c, age * 48)) * mouth(age);
 
 /**
- * How much of a full meal there is today for whoever sits down in this house: all of it while there is enough for everybody there who
- * is hungry, and the same part for each when there is not. Equal shares are the least that can be said for a family: asked about
- * it, it is parents who go short so that children eat (McIntyre et al. 2003).
+ * How full everybody in this house could be if what there is went to the hungriest first, until all were equally full. Equal is the
+ * least that can be said for a family: asked about it, it is parents who go short so that children eat (McIntyre et al. 2003).
  */
-export function portion(sim: Simulation, p: Person, home: Building): number {
+function level(sim: Simulation, home: Building): number {
+  const M: [number, number][] = [];
+  for (const id of home.residents) {
+    const q = sim.people[id], age = sim.age(q);
+    if (q.alive && !q.away && q.jailUntil <= sim.tick && (age >= 5 || small(sim, q, age) > 0)) M.push([q.hunger, mouth(age) / MEAL]);
+  }
+  M.sort((a, b) => a[0] - b[0]);
+  let food = home.food, eat = 0;
+  for (let i = 0; i < M.length; i++) {
+    eat += M[i][1];
+    const up = (i + 1 < M.length ? M[i + 1][0] : 1) - M[i][0];
+    if (food <= eat * up) return M[i][0] + food / eat;
+    food -= eat * up;
+  }
+  return 1;
+}
+/**
+ * How much of a full meal there is for whoever sits down in this house: all of it while there is a meal for everybody, and their part
+ * when there is not. Those who have had theirs find nothing more until the others are as full as they are.
+ */
+export function portion(sim: Simulation, p: Person, home: Building, milk = 0): number {
   if (!CARE.table) return home.food >= 1 ? 1 : 0;
   if (home.food >= home.residents.length) return 1;
-  let need = 0;
-  for (const id of home.residents) {
-    const q = sim.people[id];
-    if (q !== p && (!q.alive || q.away || q.hunger >= 0.6)) continue;
-    const age = sim.age(q);
-    need += age < 5 ? small(sim, q, age) : 1;
-  }
-  const part = Math.min(1, home.food / need);
+  const part = Math.min(1, (level(sim, home) - p.hunger - MEAL * milk) / (MEAL * (1 - milk)));
   return part < 0.05 ? 0 : part; // crumbs
 }
 /** What the children of the house who are too young to buy anything lack today. Somebody who has just eaten at the inn takes it home to them. */
@@ -78,14 +93,14 @@ const minded = (sim: Simulation, c: Person, home: Building) => home.occupants.so
 export function feed(sim: Simulation, c: Person, home: Building | null, age: number) {
   if (c.hunger >= 0.6) return;
   const m = milk(sim, c, age * 48);
-  let got = 0.55 * m;
+  let got = MEAL * m;
   const loaves = small(sim, c, age);
   if (home) {
-    const part = CARE.table ? portion(sim, c, home) : home.food >= loaves ? 1 : 0;
-    if (loaves > 0 && part && minded(sim, c, home)) { home.food -= loaves * part; got += 0.55 * (1 - m) * part; }
+    const part = !(loaves > 0) ? 0 : CARE.table ? portion(sim, c, home, m) : home.food >= loaves ? 1 : 0;
+    if (part && minded(sim, c, home)) { home.food -= loaves * part; got += MEAL * (1 - m) * part; }
   } else for (const id of c.parents) { // no roof: out of a parent's bag
     const q = sim.people[id];
-    if (loaves > 0 && q.alive && !q.away && q.homeId < 0 && q.pack >= loaves) { q.pack -= loaves; got += 0.55 * (1 - m); break; }
+    if (loaves > 0 && q.alive && !q.away && q.homeId < 0 && q.pack >= loaves) { q.pack -= loaves; got += MEAL * (1 - m); break; }
   }
   c.hunger = Math.min(1, c.hunger + got);
 }

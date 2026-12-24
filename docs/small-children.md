@@ -14,8 +14,9 @@ without danger. With nobody needed, nobody could be missed.
   ([Sankar et al. 2015](https://bora.uib.no/bora-xmlui/handle/1956/11852)).
 - **Childbirth** kills 5 mothers in 1,000 births, more when they are weak: England 1800 to 1850 ([figures by period](https://pmc.ncbi.nlm.nih.gov/articles/PMC1633559), found by search, not read in full).
 
-- **One table.** A household shares what there is. When there is less in the house than its hungry members need, each gets the same part of what they need (`CARE.table`).
-  A parent who eats at the inn takes home what the children under twelve are short of, if there is money and food for it. See "The empty cupboard" below.
+- **One table.** A household shares what there is (`CARE.table`). When there is less in the house than a meal for everybody, the hungriest eat first, until all are equally full.
+  Whoever has had their part finds nothing more until the others have caught up. A grown-up who eats at the inn or buys lunch takes home what the children under twelve are short of,
+  if there is money and food for it. See "The empty cupboard" below.
 
 No rule asks whether a child has lost its mother. That makes this a fair check, because it was not used to build the rule: in The Gambia over 25 years
 [children whose mother died were 4.66 times likelier to die](https://pubmed.ncbi.nlm.nih.gov/28225798/) (3.15 to 6.89). The danger was in the first two years; above two none could be shown.
@@ -114,3 +115,20 @@ the inn. So they starved in houses where the parents had eaten that day, some of
 3. The link between bread and the deaths of small children gets weaker, but stays above the Swedish one. The town's whole harvest still goes to whoever is first at the market, and that is not touched.
 4. Deaths in all: between -5% and +2%.
 5. From two to five, losing the mother is no longer 2.0 times as dangerous but less.
+
+### The first try made it worse
+160 worlds of 20 years, commit 3e51c79. The rule then gave everybody who sat down the same part of a meal. Three of the five expectations failed and none can be called held:
+
+| | Expected | Found | |
+|---|---|---|---|
+| 1 | A fifth fewer small children starve | +47% (20 to 78) | **missed** |
+| 2 | Fewer people starve in all | hungry on a given day +8% (-3 to 19) | cannot tell |
+| 3 | A weaker link between bread and their deaths | 1.97 (1.80 to 2.17) against 1.72 (1.52 to 1.89) | **missed** |
+| 4 | Deaths in all between -5 and +2% | +0.6% (-1.9 to 3.4) | cannot tell; the figure is inside |
+| 5 | Losing the mother from two to five less dangerous | 2.1 times against 2.0 | **missed** |
+
+**Why.** Each serving was fair and the day was not. A grown-up who had had half a meal was still hungry and came back for another part, over and over. In homes short of food 17% of all meals were taken by
+somebody who had eaten within the hour, against 1% under the old rule. Small children wait to be fed. The old rule had also kept the last bit of food for them by accident, because it was too little for anybody else.
+Now what is shared is the food and not each serving. In six small worlds small children and grown-ups in such homes were about equally full afterwards (0.42 and 0.44, against 0.37 and 0.46).
+
+The same five expectations stand for the second try, on the same worlds.

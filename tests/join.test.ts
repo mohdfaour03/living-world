@@ -85,12 +85,15 @@ function ledger(R: Realm, tools = true) {
   const held = () => sum(R.towns, (T) => sum(T.world.buildings, (b) => sum(b.making ?? [], (o) => { if (!put.has(o)) put.set(o, o.goods); return put.get(o)! - o.goods; })));
   const bench = () => R.towns.some((T) => T.world.byType.workshop.some((w) => w.employees.some((id) => { const a = T.people[id].act; return a.kind === 'work' && a.arrived && a.dest === w.id; })));
 
+  /** Those on their way to a bench. Close to closing time they can come, do ten minutes and leave within one step. */
+  const coming = () => R.towns.flatMap((T) => T.world.byType.workshop.flatMap((w) => w.employees.map((id) => T.people[id]).filter((p) => p.act.kind === 'work' && !p.act.arrived && p.act.dest === w.id)));
+
   return { seen, step() {
     listen();
     const night = R.tick % DAY === 0, when = `day ${R.day} at ${((R.tick % DAY) / 6).toFixed(1)}`;
     c = m = g = ate = bought = rounding = 0;
     shut.clear();
-    const was = [coins(R), meals(R), wares(R)], put0 = held(), busy = bench(), reaped = night ? 0 : sum(R.towns, (T) => T.reaped);
+    const was = [coins(R), meals(R), wares(R)], put0 = held(), busy = bench(), due = coming(), reaped = night ? 0 : sum(R.towns, (T) => T.reaped);
     const kit = gear(R), dealt = R.towns.every((T) => T.world.byType.farm.every((b) => b.tools !== undefined)); // the first morning everybody has what they work with
     const small = R.towns.flatMap((T) => T.living.filter((p) => p.alive && T.age(p) < 5).map((p) => ({ p, h: p.hunger })));
     const jobs = R.towns.flatMap((T) => T.world.buildings.filter((b) => b.work).map((b) => ({ b, w: b.work!, come: b.work!.come, in: Math.min(b.work!.come, b.work!.goods * (1 - b.work!.left / b.work!.all)) })));
@@ -112,7 +115,7 @@ function ledger(R: Realm, tools = true) {
     const built = sum(jobs, (x) => (x.b.work === x.w ? 0 : !x.b.ruin && x.w.left <= 1e-6 ? x.come : x.in));
     const done = night ? sum(ready, (x) => (x.b.closed || shut.has(x.b) ? 0 : put.get(x.o)!)) : 0;
     const made = now[2] - was[2] - g + held() - put0 + bought + built + done;
-    if (made > 1e-6) assert.ok(!night && (busy || bench()), `${made.toFixed(4)} goods, and nobody at a workbench, ${when}`);
+    if (made > 1e-6) assert.ok(!night && (busy || bench() || due.some((p) => p.act.kind !== 'work')), `${made.toFixed(4)} goods, and nobody at a workbench, ${when}`);
     assert.ok(made > -1e-6, `${(-made).toFixed(4)} goods vanished, ${when}`);
     for (const [i, is] of (['tools', 'cart'] as const).entries()) {
       const more = gear(R)[i] - kit[i] - (night ? ready.filter((x) => x.o.is === is).length : 0);
@@ -148,7 +151,7 @@ for (const type of ['farm', 'workshop'] as const) test(`a ${type} that is still 
     if (standing(b)) break;
     assert.ok(b.stockFood === 0 && b.stockGoods === 0 && b.consigned === 0, `something was made in half a ${type} on day ${T.day}: ${b.stockFood} food, ${b.stockGoods} goods`);
     assert.ok(!list(), `half a ${type} is on the list of those that work`);
-    assert.ok(b.cash >= 0, 'an overdrawn till');
+    assert.ok(b.cash > -1e-6, `an overdrawn till: ${b.cash}`); // a till paid out to the last coin comes to nothing, give or take the last digit
     paid += Math.max(0, had - b.cash);
   }
   assert.ok(standing(b) && list(), `not finished after ${n / DAY} days`);

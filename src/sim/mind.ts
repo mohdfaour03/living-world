@@ -281,6 +281,20 @@ function larder(sim: Simulation, p: Person, home: Building | null): { food: numb
   return { food, size };
 }
 
+/** Somebody who has just eaten away from home buys what the children there are short of. Of the price the seller keeps this part. */
+function forTheChildren(sim: Simulation, p: Person, b: Building, keeps: number) {
+  const home = CARE.table && sim.age(p) >= 16 ? sim.home(p) : null, price = b.priceFood;
+  const q = home ? Math.min(lacking(sim, home), b.stockFood, p.money / price) : 0;
+  if (q < 0.05) return; // crumbs
+  b.stockFood -= q;
+  p.money -= q * price;
+  b.cash += q * price * keeps;
+  sim.farmFund += q * price * (0.9 - keeps);
+  sim.treasury += q * price * SALES_TAX;
+  home!.food += q;
+  sim.log(p, 'took_home', { b: b.id, m: q * price });
+}
+
 function eatHere(sim: Simulation, p: Person, b: Building) {
   if (b.type === 'tavern') {
     const price = b.priceFood;
@@ -294,17 +308,7 @@ function eatHere(sim: Simulation, p: Person, b: Building) {
       p.hunger = Math.min(1, p.hunger + 0.6);
       p.fun = Math.min(1, p.fun + 0.05);
       sim.log(p, 'eat_tavern', { b: b.id, m: price });
-      const home = CARE.table && sim.age(p) >= 16 ? sim.home(p) : null;
-      const q = home ? Math.min(lacking(sim, home), b.stockFood, p.money / price) : 0;
-      if (q > 0) { // something for the children
-        b.stockFood -= q;
-        p.money -= q * price;
-        b.cash += q * price * 0.6;
-        sim.farmFund += q * price * 0.3;
-        sim.treasury += q * price * SALES_TAX;
-        home!.food += q;
-        sim.log(p, 'took_home', { b: b.id, m: q * price });
-      }
+      forTheChildren(sim, p, b, 0.6);
       return;
     }
   } else if (b.id === p.homeId) {
@@ -423,6 +427,7 @@ function during(sim: Simulation, p: Person) {
             sim.treasury += m.priceFood * SALES_TAX;
             p.hunger += 0.55;
             sim.log(p, 'lunch_bought', { m: m.priceFood });
+            forTheChildren(sim, p, m, 0.25);
           }
         }
       }
