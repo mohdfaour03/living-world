@@ -9,6 +9,7 @@ import { hash2 } from './rng.ts';
 import { TILE } from './world.ts';
 import { remember } from './psyche.ts';
 import { borrow, grip } from './tools.ts';
+import { endTurn, free, muster, spare } from './hands.ts';
 
 /**
  * Switches. With all of them off the world is the one it was before this file, byte for byte.
@@ -16,8 +17,12 @@ import { borrow, grip } from './tools.ts';
  * one, and those who cannot pay a builder build for themselves. lanes: a lane is trodden further out when the lots run out.
  * land: settlers arrive at pegged-out ground and not at a finished town. shops: farms, workshops and public buildings are
  * built, wear and are mended as houses are. reuse: what is sound in the old building goes into the one put up in its place.
+ * The next five are explained in hands.ts. seen: whoever works on a house for nothing is there while they do it, and it takes them that
+ * time. stay: a family without a roof stays home from work to build while its food lasts. help: neighbours come if they are asked and
+ * willing. spare: money is wanted for bread and for the children before it goes into a better house, and whoever builds to let
+ * builds the cheapest. stalls: nothing stands on the market place of a new town until it is put up.
  */
-export const WORKS = { build: true, wear: true, need: true, lanes: true, land: true, shops: true, reuse: true, life: 1, days: 1 };
+export const WORKS = { build: true, wear: true, need: true, lanes: true, land: true, shops: true, reuse: true, seen: true, stay: true, help: true, spare: true, stalls: true, life: 1, days: 1 };
 
 const YEAR = 48;
 const JOINTS = 10, KILN = 11; // what framing a house and burning brick call for, in arts.ts
@@ -71,6 +76,7 @@ export interface Work {
   own?: boolean; // a family is doing it with its own hands, on the days nobody employs them
   home?: boolean; // whoever ordered it means to live in it
   who?: number; // the tenant paying for it, when the owner does not
+  help?: number[]; // neighbours who said they would come today
 }
 
 /** What can be seen from the street. The map is painted again only when this changes. */
@@ -102,7 +108,7 @@ export function oldHouses(sim: Simulation, fresh: boolean) {
   const rich = sim.people.map((p) => p.money).sort((a, b) => a - b)[Math.floor(sim.people.length * 0.7)] ?? 0;
   const salt = sim.townName.length * 131 + sim.townName.charCodeAt(0);
   for (const h of sim.world.buildings) {
-    if (!ages(h) || rising(h)) continue;
+    if (!ages(h) || rising(h) || h.stalls) continue;
     const own = h.landlord >= 0 ? sim.people[h.landlord] : null;
     // barns, where the records say how they were built, were as well framed as houses (Dyer 1986)
     h.made = h.type !== 'house' ? (fresh ? 0 : 1) : !fresh && own && own.homeId === h.id && own.money >= rich ? 1 : 0;
@@ -226,7 +232,7 @@ export function commission(sim: Simulation) {
   const h = plot(sim, who ? who.id : -1);
   if (!h) return;
   h.landlord = who ? who.id : -1;
-  h.made = within(sim, purse(sim, h));
+  h.made = WORKS.spare ? 0 : within(sim, purse(sim, h)); // the rent is the same for either
   start(h, 'new', h.made);
   sim.note('begun', { b: h.id, o: who?.id });
 }
@@ -239,8 +245,17 @@ export function groundwork(sim: Simulation, b: Building) {
   start(b, 'new', b.made);
 }
 
+/** Nothing stands on the market place yet. They trade there all the same, off carts and under sacking, and lose what the rain gets at. */
+export function openAir(sim: Simulation, b: Building) {
+  b.stalls = true;
+  b.made = 0;
+  b.wear = 1;
+  b.built = sim.day;
+  start(b, 'again', 0, 1, true);
+}
+
 // ---------------------------------------------------------------- hands
-const fit = (sim: Simulation, p: Person) => p.alive && !p.away && !p.sick && p.jailUntil <= sim.tick;
+export const fit = (sim: Simulation, p: Person) => p.alive && !p.away && !p.sick && p.jailUntil <= sim.tick;
 /** Able to put in a day at home: nobody employs them, or it is the one day in six they have off. */
 export function idle(sim: Simulation, p: Person): boolean {
   const age = sim.age(p);
@@ -364,6 +379,7 @@ function finish(sim: Simulation, b: Building) {
   }
   b.wear = 0;
   b.work = undefined;
+  if (b.stalls) { delete b.stalls; return sim.note('opened', { b: b.id }); }
   const o = b.type === 'house' ? (b.landlord >= 0 ? b.landlord : undefined) : b.ownerId >= 0 ? b.ownerId : undefined;
   if (w.is === 'again') sim.note('rebuilt', { b: b.id, o });
   if (w.is !== 'new') return;
@@ -417,18 +433,20 @@ function site(sim: Simulation, b: Building) {
     w.bare = true;
   };
   w.crew.length = 0;
+  delete w.help;
   let queue = false; // there are builders who could do it, and they are all at work somewhere else
 
   if (w.own) {
     // Straw, clay and poles cost only time, and a family has that on the days nobody employs them. Neighbours carried and
-    // walled for one another (custumal of Sturminster Newton, in Dyer 1986); that is left out here.
+    // walled for one another (custumal of Sturminster Newton, in Dyer 1986).
     if (want > 0) supply(sim, b, want, null);
     makeDo();
     w.go = false;
     const p = payer(sim, b);
     const hands = new Set(b.residents.map((id) => sim.people[id]));
     if (p && w.is === 'new') for (const q of family(sim, p)) hands.add(q);
-    if (stuff()) for (const q of hands) if (w.left > 0 && idle(sim, q)) {
+    if (WORKS.seen) { if (stuff()) muster(sim, b, [...hands]); }
+    else if (stuff()) for (const q of hands) if (w.left > 0 && idle(sim, q)) {
       w.go = true;
       w.left = Math.max(0, w.left - grip(borrow(sim, q, 1)));
       q.fun = Math.max(0, q.fun - 0.05);
@@ -471,7 +489,7 @@ function site(sim: Simulation, b: Building) {
   }
   if (!queue) w.wait = w.go ? 0 : w.wait + 1; // waiting one's turn is not giving up
   // whoever lives on the plot goes on trying, and what the town began for itself waits until it can go on
-  if (w.wait <= YEAR / 2 || (w.is === 'new' && (b.residents.length || (b.type !== 'house' && townPays(b))))) return;
+  if (w.wait <= YEAR / 2 || b.stalls || (w.is === 'new' && (b.residents.length || (b.type !== 'house' && townPays(b))))) return;
   if (w.is === 'new' && mine(b)) return sim.closeDown(b);
   if (w.is === 'new' && b.landlord >= 0) { release(sim, b); b.landlord = -1; w.home = false; w.wait = 0; } // half a house, and nobody's: perhaps the town will finish it
   else drop(sim, b);
@@ -504,6 +522,7 @@ export function dailyWorks(sim: Simulation) {
   if (!WORKS.build && !WORKS.wear) return;
   const W = sim.world;
   const day = sim.day;
+  for (const p of sim.living) if (p.turn) endTurn(sim, p); // yesterday's, if the night came first
   for (const h of W.buildings) {
     if (h.gone || !ages(h)) continue;
     const was = sight(h);
@@ -529,6 +548,10 @@ const decay = (sim: Simulation, b: Building) => {
   return sim.day - (b.built ?? 0) > span(b); // the frame itself is rotten
 };
 
+/** What pulling a house down throws away: what it would fetch as it stands, less the timber that goes into the next. */
+const lost = (sim: Simulation, h: Building, rotten: boolean) =>
+  rotten ? 0 : price(sim, h.made ?? 0, 1 - bill(h.wear ?? 0)) - (WORKS.reuse ? kind(h).goods * (1 - (h.wear ?? 0)) * SAVED * goodsPrice(sim) : 0);
+
 function upkeep(sim: Simulation, h: Building, day: number) {
   const K = kind(h), made = h.made ?? 0;
   const spent = decay(sim, h);
@@ -537,15 +560,24 @@ function upkeep(sim: Simulation, h: Building, day: number) {
   // Somebody with money to spare who lives in a house of their own wants a better one, however sound the old one is. Whoever
   // only lets it out gets the same rent for either, and waits until it has to be seen to anyway.
   if (WORKS.need && h.landlord >= 0 && h.residents.includes(h.landlord) && !((day + h.id) % 6)) {
-    for (let k = best(sim), money = purse(sim, h); k > made; k--) if (money > price(sim, k) * 2) return void start(h, 'again', k, 1, spent);
+    // what they can spare has to cover the new one, and what the old one would still have fetched
+    if (WORKS.spare) for (let k = best(sim), can = spare(sim, sim.people[h.landlord]); k > made; k--) if (can > price(sim, k) + lost(sim, h, spent)) return void start(h, 'again', k, 1, spent);
+    if (!WORKS.spare) for (let k = best(sim), money = purse(sim, h); k > made; k--) if (money > price(sim, k) * 2) return void start(h, 'again', k, 1, spent);
   }
   if (h.wear! < DUE) return;
   // Thatch and daub anybody can see to: straw, clay and wattle cost nothing but the time of whoever lives there and is free
   // today. On a framed house that keeps the rain out and no more; the timbers want a carpenter.
   if (h.residents.length && !spent && (made === 0 || (WORKS.need && made === 1 && h.wear! > 0.45))) {
     const low = made ? 0.45 : 0.1;
+    let off = h.wear!;
     for (const id of h.residents) {
       const p = sim.people[id];
+      if (WORKS.seen) { // a day of it, and on no more than there is to do
+        if (off <= (made ? 0.45 : DUE) || p.turn || !free(sim, p)) continue;
+        p.turn = { b: h.id, n: 48 };
+        off -= 0.3 / (K.days * WORKS.days);
+        continue;
+      }
       if (h.wear! < low || !idle(sim, p)) continue;
       h.wear = Math.max(0, h.wear! - 0.3 / (K.days * WORKS.days));
       p.fun = Math.max(0, p.fun - 0.05);
@@ -558,7 +590,7 @@ function upkeep(sim: Simulation, h: Building, day: number) {
   // The rest takes a builder, and so somebody who can pay one. With money to spare they would rather have it better than it was.
   const money = purse(sim, h);
   const top = best(sim);
-  for (let k = top; k > made; k--) if (h.wear! > 0.45 && money > price(sim, k) * 2) return void start(h, 'again', k, 1, spent);
+  if (!WORKS.spare) for (let k = top; k > made; k--) if (h.wear! > 0.45 && money > price(sim, k) * 2) return void start(h, 'again', k, 1, spent);
   // The one of the household who could best pay. Repairs were the tenant's duty as far back as manors kept records (Dyer 1986).
   let tenant: Person | null = null;
   if (WORKS.need) for (const id of h.residents) if (id !== h.landlord && sim.age(sim.people[id]) >= 16 && (!tenant || sim.people[id].money > tenant.money)) tenant = sim.people[id];
@@ -610,6 +642,7 @@ export function ownHouse(sim: Simulation, p: Person, g: Person[], camp: boolean,
   if (!h) return false;
   h.landlord = p.id;
   h.made = within(sim, p.money);
+  if (WORKS.spare) for (const can = spare(sim, p); h.made && can < price(sim, h.made);) h.made--;
   const w = start(h, 'new', h.made);
   w.home = true;
   w.own = p.money < price(sim, h.made) * 1.6;

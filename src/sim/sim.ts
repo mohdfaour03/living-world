@@ -26,7 +26,8 @@ import {
 import { enterBuilding, leaveBuilding, updatePerson } from './mind.ts';
 import { holds, remember, setGoal, yearEnd } from './psyche.ts';
 import { firstArts, pickUp, practise, tillage } from './arts.ts';
-import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
+import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, openAir, roofs } from './works.ts';
+import { spare } from './hands.ts';
 import { dailyTools } from './tools.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
 import { crowded, firstIll, shelter } from './home.ts';
@@ -161,7 +162,7 @@ export class Simulation {
     const bare = !!opts.empty && WORKS.land; // settlers come to pegged-out ground, not to a town somebody left ready for them
     this.world = new World(this.rng, opts.population, this.townName, bare);
     // the plots for an inn, a school and the rest are in the plan; the town builds on them as it can afford to
-    if (bare && WORKS.shops) for (const b of this.world.buildings) if (b.type === 'tavern' || isPublic(b)) groundwork(this, b);
+    if (bare && WORKS.shops) for (const b of this.world.buildings) if (b.type === 'tavern' || isPublic(b)) groundwork(this, b); else if (b.type === 'market' && WORKS.stalls) openAir(this, b);
     this.businesses = this.world.buildings.filter((b) => BASE_WAGE[b.type] !== undefined && b.work?.is !== 'new');
     if (!opts.empty) this.populate(opts.population);
     this.staff(opts);
@@ -1566,7 +1567,8 @@ export class Simulation {
     for (const c of [a, b]) for (const id of c.parents) {
       const g = this.people[id];
       if (!g.alive || g.away || g.money < 100) continue;
-      const sum = Math.floor(g.money * 0.12);
+      const sum = Math.floor(WORKS.spare ? spare(this, g, 1) : g.money * 0.12);
+      if (WORKS.spare && sum < 1) continue;
       g.money -= sum;
       c.money += sum;
       this.log(c, 'from_parent', { o: id, m: sum });
@@ -1681,6 +1683,7 @@ export class Simulation {
   }
 
   unplug(p: Person, heir: Person | null = null) {
+    delete p.turn;
     p.alive = false;
     p.endDay = this.day;
     leaveBuilding(this, p);
@@ -1848,6 +1851,9 @@ export class Simulation {
     for (const [oid, rl] of p.rels) {
       const o = this.people[oid];
       const kin = p.partnerId === oid || p.parents.includes(oid) || o.parents.includes(p.id);
+      // Of nineteen neighbours one farmer had help from, thirteen were paid back some other way: a tool lent, a load carted (Wilson 2023).
+      // Half of what is owed is settled like that in two years (the two years are a guess).
+      if (rl.owe) rl.owe *= 0.944;
       if (!o.alive) {
         if (!kin) p.rels.delete(oid);
         continue;

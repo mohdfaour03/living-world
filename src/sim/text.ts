@@ -33,6 +33,7 @@ export function newsPhrase(c: string): string {
     case 'bankrupt': return 'went bankrupt';
     case 'founder': return 'started a business';
     case 'sacked': return 'sacked a worker';
+    case 'shirker': return 'would not lend a hand to neighbours who had helped them build';
     case 'bandit': return 'robbed a merchant on the road';
     default: return 'did something people are talking about';
   }
@@ -68,6 +69,10 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'sleep': return `Went to sleep at ${b}.`;
     case 'wake': return 'Woke up.';
     case 'work': return `Started work at ${b}.`;
+    case 'raise': return `Worked on the house at ${b}.`;
+    case 'lent': return `Lent ${o} a hand with their house, and ate at their table.`;
+    case 'lent_dry': return `Lent ${o} a hand with their house and was given nothing to eat.`;
+    case 'stayed_away': return `Was asked to lend ${o} a hand with their house, and did not go.`;
     case 'school': return `Went to lessons at ${b}.`;
     case 'eat_home': return 'Ate a meal at home.';
     case 'eat_tavern': return `Ate at ${b} for ${coins(e.m)}.`;
@@ -287,6 +292,7 @@ export function memoryText(sim: Simulation, m: Memory): string {
     case 'fight': return `Coming to blows with ${who}`;
     case 'deep': return `A long talk with ${who}`;
     case 'helped': return `${who} helping when they had nothing`;
+    case 'hands': return `${who} lending a hand with the house`;
     case 'hired': return 'Being given a job';
     case 'fired': return m.o >= 0 ? `Being let go by ${who}` : 'Being let go';
     case 'underpaid': return 'Wages that came up short';
@@ -329,6 +335,7 @@ const ACT_LABEL: Record<string, [string, string]> = {
   sleep: ['Sleeping', 'Heading to bed'],
   eat: ['Eating', 'Going to eat'],
   work: ['Working', 'Walking to work'],
+  raise: ['Working on a house', 'Going to work on a house'],
   school: ['At school', 'Walking to school'],
   shop: ['Shopping', 'Going to the market'],
   social: ['Socialising', 'Going out'],
@@ -405,6 +412,7 @@ export function thought(sim: Simulation, p: Person): string {
       return p.t.consc > 0.6
         ? pick(['A job worth doing is worth doing properly.', 'Head down, get it done.', 'I am getting better at this.'])
         : pick(['Is it closing time yet?', 'Another day, another few coins.', 'My mind is anywhere but here.']);
+    case 'raise': return p.turn?.for !== undefined ? pick([`${name(p.turn.for)} would do the same for me.`, 'Many hands. It will be up by evening.']) : pick(['A roof before the frost.', 'Another row of thatch.', 'Straw, clay, water. Again.']);
     case 'school': return pick(['When is the break?', 'I think I actually understand this.', 'I hope nobody asks me the answer.']);
     case 'shop': return p.money < 15 ? pick(['Prices again. I have to count every coin.', 'What can I afford today?']) : pick(['The pantry is running low.', 'Bread, and maybe something nice.']);
     case 'social': return p.t.extra > 0.6 ? pick(['Who is about tonight?', 'I need people around me.', 'There is always a story going round.']) : pick(['A quiet corner will do.', 'I should show my face, I suppose.']);

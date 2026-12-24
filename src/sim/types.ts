@@ -73,6 +73,7 @@ export interface Building extends Rect {
   carts?: number; // usable carts kept here: 1 is a new one, 0.4 one with four tenths of its days left
   making?: Order[]; // tools and carts being made here, the first one being worked on now
   asked?: number; // 1 when a merchant wanted a cart yesterday and there was none
+  stalls?: boolean; // a new town's market place before anything stands on it: they trade off the tail of a cart
 }
 
 export interface Traits {
@@ -115,6 +116,7 @@ export interface Rel {
   rival: boolean;
   last: number; // last day they interacted
   told?: number; // how many times these two have talked something over
+  owe?: number; // turns of help on a house owed to them, less what they owe back (hands.ts)
 }
 
 export type ActKind =
@@ -136,7 +138,8 @@ export type ActKind =
   | 'festival'
   | 'protest'
   | 'jailed'
-  | 'away';
+  | 'away'
+  | 'raise'; // working on a house, for oneself or for a neighbour
 
 export interface Action {
   kind: ActKind;
@@ -242,6 +245,13 @@ export interface Depot {
   kind: 'food' | 'goods';
   stock: number;
   consigned: number;
+}
+
+/** Work on a house that nobody is paid for: which building, how many ticks are still to do, and whom it is a favour to. hands.ts */
+export interface Turn {
+  b: number;
+  n: number;
+  for?: number;
 }
 
 export interface Sickness {
@@ -360,6 +370,7 @@ export interface Person {
   noCredit: number; // day until which lenders will not touch them
   journal: Entry[]; // everything recent
   life: Entry[]; // milestones, kept forever
+  turn?: Turn; // what they have said they will do today on a house
 }
 
 export interface Params {

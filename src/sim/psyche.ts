@@ -13,7 +13,7 @@ import { awaken } from './creed.ts';
 
 /** events the other person is blamed for, or credited with */
 const BLAME = new Set(['argue', 'fight', 'breakup', 'fired', 'underpaid', 'saw_theft', 'evicted', 'raided']);
-const CREDIT = new Set(['deep', 'helped', 'hired', 'married']);
+const CREDIT = new Set(['deep', 'helped', 'hired', 'married', 'hands']);
 /** events that teach a lesson about life in this town as a whole */
 const TOWN = new Set([
   'fired', 'underpaid', 'hungry', 'jailed', 'no_job', 'hard_year', 'left_behind', 'evicted', 'bankrupt',
