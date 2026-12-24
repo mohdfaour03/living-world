@@ -75,6 +75,11 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'stayed_away': return `Was asked to lend ${o} a hand with their house, and did not go.`;
     case 'school': return `Went to lessons at ${b}.`;
     case 'eat_home': return e.n ? 'Shared what little there was at home.' : 'Ate a meal at home.';
+    case 'pottage': return e.n ? 'Shared what little pottage there was.' : 'Ate pottage at home. There was no flour.';
+    case 'quern': return 'Sat down to the quern.';
+    case 'to_mill': return `Took grain to ${b}.`;
+    case 'milled': return `Had ${Math.round(e.n ?? 0)} meals of grain ground at ${b}.`;
+    case 'flour': return 'Brought the flour home.';
     case 'eat_tavern': return `Ate at ${b} for ${coins(e.m)}.`;
     case 'eat_pack': return 'Ate from their own bag.';
     case 'took_home': return `Took food home from ${b} for the children, for ${coins(e.m)}.`;
@@ -272,6 +277,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'closed': return `${b} closed down.`;
     case 'cart': return `A new cart was finished for ${b}.`;
     case 'boat': return `A new boat was launched for ${b}.`;
+    case 'mill': return self ? `Had a mill put up: ${b}.` : `${o} is having a mill put up: ${b}.`;
     case 'new_business': return `${o} founded ${b}.`;
     case 'outbreak': return e.n ? `An unseen hand loosed ${s} on the town.` : `Cases of ${s} have appeared.`;
     case 'brought': return `${o} brought a new way of working to town: ${s}.`;
@@ -360,6 +366,7 @@ const ACT_LABEL: Record<string, [string, string]> = {
   protest: ['Protesting', 'Marching to the square'],
   jailed: ['Locked up', 'Being taken to the lock-up'],
   wood: ['Felling trees', 'Fetching wood'],
+  grind: ['Grinding grain', 'Going to grind grain'],
 };
 
 export function activity(sim: Simulation, p: Person): string {
@@ -377,6 +384,8 @@ export function activity(sim: Simulation, p: Person): string {
   if (!b) return l[0];
   const where = b.id === p.homeId ? 'home' : b.name;
   if (a.kind === 'wood') return a.arrived ? l[0] : a.load ? `Bringing wood to ${where}` : 'Going out for wood';
+  if (a.kind === 'grind' && b.id !== p.homeId) return a.arrived ? `Waiting at ${where} for the flour` : `Taking grain to ${where}`;
+  if (a.kind === 'grind' && !a.arrived) return 'Carrying flour home';
   if (!a.arrived) return `${l[1]} (${where})`;
   if (a.kind === 'home') return 'At home';
   return `${l[0]} at ${where}`;
@@ -431,6 +440,7 @@ export function thought(sim: Simulation, p: Person): string {
     case 'shop': return p.money < 15 ? pick(['Prices again. I have to count every coin.', 'What can I afford today?']) : pick(['The pantry is running low.', 'Bread, and maybe something nice.']);
     case 'social': return p.t.extra > 0.6 ? pick(['Who is about tonight?', 'I need people around me.', 'There is always a story going round.']) : pick(['A quiet corner will do.', 'I should show my face, I suppose.']);
     case 'wood': return a.load ? pick(['This should see us through a few days.', 'Heavier with every step.']) : pick(['It is further every year.', 'We will want more than this before the frost.']);
+    case 'grind': return a.dest === p.homeId ? pick(a.arrived ? ['Round and round. My arm is falling off.', 'Bread does not make itself.'] : ['Still warm from the stones.', 'I hope the miller took no more than his due.']) : pick(['Always somebody in front of me.', 'You hear everything there is to hear at the mill.']);
     case 'visit': return `I wonder how ${name(a.with)} is doing.`;
     case 'date': return pick([`Time with ${name(a.with)}. Good.`, `I hope ${name(a.with)} is in a good mood.`, `I like who I am around ${name(a.with)}.`]);
     case 'leisure': return pick(['A little time for myself.', 'Nothing to do and nowhere to be.', 'The light is nice at this hour.']);

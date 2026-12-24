@@ -33,6 +33,8 @@ const HOURS: Record<BType, { open: [number, number]; rest: number }> = {
   plaza: { open: [0, 24], rest: -1 },
 };
 
+export interface Site extends Rect { doorX: number; doorY: number }
+
 export class World {
   w: number;
   h: number;
@@ -67,6 +69,9 @@ export class World {
   woodField: Uint16Array | null = null;
   /** founds a new farm (with a field) or workshop where there is room */
   addBusiness: (type: 'farm' | 'workshop', surname: string) => Building | null = () => null;
+  /** where a mill could stand, and one put there (mills.ts) */
+  millSite: (water: boolean) => Site | null = () => null;
+  addMill: (at: Site, name: string) => Building = () => { throw new Error('no map yet'); };
 
   /** `bare`: streets and plots pegged out and a market place, as planted towns began, but no houses, farms or workshops. */
   constructor(rng: RNG, population: number, townName: string, bare = false) {
@@ -343,6 +348,24 @@ export class World {
       if (b) this.version++;
       if (type === 'farm') this.noField = !b;
       return b;
+    };
+    // A water mill stands by the stream, as near the middle of town as a road comes to it, and a windmill outside the streets, where the
+    // wind gets at it. A pond is taken for a stream, which is wrong, but hardly a road goes past one.
+    const wet = (r: Rect) => {
+      for (let y = Math.max(0, r.y - 2); y < Math.min(H, r.y + r.h + 2); y++) for (let x = Math.max(0, r.x - 2); x < Math.min(W, r.x + r.w + 2); x++) if (tiles[at(x, y)] === TILE.WATER) return true;
+      return false;
+    };
+    this.millSite = (water) => {
+      for (const c of cands) for (let s = 0; s < 4; s++) {
+        const r = sideRect(c.x, c.y, s, 3, 3);
+        if ((water || !inTown(c)) && fits(r) && wet(r) === water) return { ...r, doorX: c.x, doorY: c.y };
+      }
+      return null;
+    };
+    this.addMill = (r, name) => {
+      mark(r, TILE.BUILDING);
+      this.version++;
+      return this.add('workshop', name, { x: r.x, y: r.y, w: r.w, h: r.h }, r.doorX, r.doorY);
     };
     this.addHouse = () => {
       const [w, h] = rng.pick(sizes);

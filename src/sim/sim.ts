@@ -30,6 +30,7 @@ import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, openAi
 import { spare } from './hands.ts';
 import { dailyTools } from './tools.ts';
 import { dailyWoods, oldWoods } from './woods.ts';
+import { dailyMills } from './mills.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
 import { crowded, firstIll, shelter } from './home.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
@@ -1091,6 +1092,7 @@ export class Simulation {
     }
     dailyTools(this);
     dailyWoods(this);
+    dailyMills(this);
     if (day % DAYS_PER_SEASON === DAYS_PER_SEASON - 1) this.holdFestival();
     if (day % 3 === 0) this.maybeFound();
     if (day >= this.nextElection) seat(this);

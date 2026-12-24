@@ -13,6 +13,7 @@ import { stint } from './hands.ts';
 import { spread } from './polity.ts';
 import { FORCE, SHARE } from './culture.ts';
 import { chop, errand, setOut } from './woods.ts';
+import { bread, grist, milling, millwork, shoulder, unload } from './mills.ts';
 
 // ------------------------------------------------------------------ being somewhere
 function placeInside(p: Person, b: Building) {
@@ -21,12 +22,13 @@ function placeInside(p: Person, b: Building) {
   p.ry = r.y + 0.35 + hash2(p.id, b.id * 13 + 5) * (r.h - 0.7);
 }
 
-export function enterBuilding(_sim: Simulation, p: Person, b: Building) {
+export function enterBuilding(sim: Simulation, p: Person, b: Building) {
   p.inside = b.id;
   b.occupants.push(p.id);
   p.x = b.doorX;
   p.y = b.doorY;
   placeInside(p, b);
+  if (p.pack && b.id === p.homeId) unload(sim, p, b);
 }
 
 export function leaveBuilding(sim: Simulation, p: Person) {
@@ -66,7 +68,7 @@ function nearest(sim: Simulation, p: Person, type: BType, stocked = false): Buil
  */
 const PLEASURE: Partial<Record<ActKind, number>> = {
   date: 0.16, social: 0.13, festival: 0.14, visit: 0.12, play: 0.12, leisure: 0.09, eat: 0.05, home: 0.05,
-  shop: -0.01, school: -0.03, work: -0.05, seekjob: -0.08, clinic: -0.08, beg: -0.15, steal: -0.1, jailed: -0.2, raise: -0.05, wood: -0.03,
+  shop: -0.01, school: -0.03, work: -0.05, seekjob: -0.08, clinic: -0.08, beg: -0.15, steal: -0.1, jailed: -0.2, raise: -0.05, wood: -0.03, grind: -0.05,
 };
 
 /** Hours by which someone's body clock runs late (or early). Latest around nineteen, earlier with every decade after (Roenneberg et al. 2004; Fischer et al. 2017). */
@@ -246,6 +248,10 @@ function onArrive(sim: Simulation, p: Person, b: Building) {
       a.until = Math.min(sim.tick + (p.turn?.n ?? 0), sim.tick - (sim.tick % TICKS_PER_DAY) + DUSK);
       sim.log(p, 'raise', { b: b.id });
       break;
+    case 'grind':
+      a.until = a.bring ? Infinity : sim.tick; // until it is ground, or home again with it
+      sim.log(p, !a.bring ? 'flour' : b.id === p.homeId ? 'quern' : 'to_mill', { b: b.id });
+      break;
     case 'leisure':
     case 'play':
     case 'seekjob':
@@ -279,7 +285,7 @@ function bagOf(sim: Simulation, p: Person): Person {
 
 /** What there is to eat at home and for how many. Without a roof that is the bags of man and wife, for them and their children. */
 function larder(sim: Simulation, p: Person, home: Building | null): { food: number; size: number } {
-  if (home) return { food: home.food, size: home.residents.length };
+  if (home) return { food: home.food + (home.atMill ?? 0), size: home.residents.length };
   let food = p.pack, size = 1;
   if (WORKS.need) {
     const mate = p.married && p.partnerId >= 0 ? sim.people[p.partnerId] : null;
@@ -324,7 +330,7 @@ function eatHere(sim: Simulation, p: Person, b: Building) {
     if (part) {
       b.food -= part;
       p.hunger = Math.min(1, p.hunger + 0.55 * part);
-      sim.log(p, 'eat_home', part < 1 ? { n: part } : undefined);
+      sim.log(p, bread(p, b, part) ? 'eat_home' : 'pottage', part < 1 ? { n: part } : undefined);
       return;
     }
   }
@@ -357,7 +363,7 @@ function shopAt(sim: Simulation, p: Person, b: Building) {
     sim.log(p, 'bought', { n: q, m: cost, b: b.id });
     if (p.hunger < 0.4) {
       const part = home ? portion(sim, p, home) : 1;
-      if (home) home.food -= part;
+      if (home) { home.food -= part; bread(p, home, part); }
       else p.pack -= 1;
       p.hunger = Math.min(1, p.hunger + 0.55 * part);
       sim.log(p, 'snack', part < 1 ? { n: part } : undefined);
@@ -381,6 +387,7 @@ function lunch(sim: Simulation, p: Person) {
   const home = sim.home(p), part = home ? portion(sim, p, home) : 0;
   if (home && part) {
     home.food -= part;
+    bread(p, home, part);
     p.hunger += 0.55 * part;
     sim.log(p, 'lunch', part < 1 ? { n: part } : undefined);
   } else if (p.pack >= 1) {
@@ -430,6 +437,8 @@ function during(sim: Simulation, p: Person) {
       const run = Math.exp(b.luck + (b.knack ?? 0));
       if (labour(p, b, out)) {
         // the hour went into the building itself
+      } else if (b.craft === 'mill' && millwork(sim, b)) {
+        // or into other people's grain
       } else if (b.type === 'farm' && makeshift(b, out)) {
         // no workshop to be had, or no coin for one: the day goes into tools of their own
       } else if (b.type === 'farm') {
@@ -451,6 +460,15 @@ function during(sim: Simulation, p: Person) {
       if (!stint(sim, p, b)) a.until = sim.tick;
       if (p.hunger < 0.3) lunch(sim, p);
       maybeInteract(sim, p, b, 0.015); // as among people at work
+      break;
+    case 'grind':
+      if (grist(sim, p, b)) { // home with it, ground or not; whoever has lost their home meanwhile keeps the bag
+        const back = sim.home(p);
+        if (!back) { a.until = sim.tick; return; }
+        p.act = { ...a, bring: 0, load: a.load ?? 0, until: Infinity };
+        return begin(sim, p, 'grind', back, 1);
+      }
+      maybeInteract(sim, p, b, b.id === p.homeId ? 0.015 : 0.05); // people wait there in company
       break;
     case 'school':
       if (p.edu < 1) {
@@ -729,6 +747,8 @@ export function decide(sim: Simulation, p: Person) {
 
   const wood = errand(sim, p, age, hour);
   if (wood) consider('wood', wood.urge);
+  const corn = milling(sim, p, age, hour, home);
+  if (corn) consider('grind', corn.urge);
   const evening = hour >= 17 && hour < 22;
   consider(
     age < 14 ? 'play' : 'social',
@@ -766,6 +786,9 @@ export function decide(sim: Simulation, p: Person) {
       return begin(sim, p, 'shop', market!, 3);
     case 'wood':
       return setOut(sim, p, wood!);
+    case 'grind':
+      shoulder(sim, p, corn!);
+      return begin(sim, p, 'grind', corn!.at, 1);
     case 'work':
       return begin(sim, p, 'work', siteOf(sim, p, job!), 1);
     case 'raise':
