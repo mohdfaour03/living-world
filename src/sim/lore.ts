@@ -6,13 +6,16 @@
 //
 // PUBLISHED ON THE FIRST MORNING (24 December 2026). The names, the argument shapes and the layout are what the towns, the band
 // script and the panel and measuring script write against. A change to any of them goes under "Changes since publishing" in NAMES.md.
-// Every body is written now. Added since publishing, and nothing taken away: HEAD.hold, the lists spent, outAt, asked and vain.
+// Every body is written now. Added since publishing, and nothing taken away: HEAD.hold, and in a head the number spent and the
+// lists asked and vain, which are saved, and part, next, parts, firsts, lasts, outAt and outN, which are found again on reading.
 //
 // What this file still imposes by hand. The form of every rule: that wants add up as weight times lack squared, that a belief moves
-// by 1 / (evidence + 1), that a choice weighs 12 + 2 ways, that doubt is a normal throw, that likeness is a cosine. The 17 numbers
-// of HEAD and OUT, every one a guess. And three things callers must know: a kind of stuff has a worth only once the person has
-// used some up in a way the head saw (or the caller gave one), nothing that pays later is learned from what an act brings at once,
-// and no way is ever forgotten, only weighed less.
+// by 1 / (evidence + 1), that a choice weighs 12 + 2 ways and a try calls as many to mind, that the largest of belief plus doubt
+// wins, that doubt is a normal throw, that likeness is a cosine, that stuff is worth what it brought where it went in. The 17
+// numbers of HEAD and OUT, every one a guess. And four things callers must know. A kind of stuff has a worth only once the person
+// has used some up in a way the head saw, or the caller gave one. Nothing that pays later is learned from what an act brings at
+// once. No way is ever forgotten, only weighed less. And 'odd' marks nearly every way that is done often, because a result two
+// spreads off comes about one time in twenty and the mark is for good.
 //
 // The numbers a caller hands over
 //   deed, kind of stuff, role   whole numbers from 0 that the caller gives out itself. The head compares them and never looks inside.
@@ -42,7 +45,8 @@ export type Levels = ArrayLike<number>;
 export const HEAD = {
   /** GUESS. A choice looks at this many of the ways believed best that can be begun now. */
   look: 12,
-  /** GUESS. And at this many more, drawn at random from the rest that can be begun now. */
+  /** GUESS. And at this many more, drawn at random from the rest that can be begun now. A try at something new calls as many
+   *  known ways to mind as the two together. */
   stray: 2,
   /** GUESS. The power of (1 - level) in drive(). With 2, the second half of a want weighs three times as much as the first. */
   power: 2,
@@ -172,15 +176,18 @@ export interface Vary {
    * the numbers that slot may take, or null or an empty list when that slot is not to be changed. Asked with way -1 when the head
    * knows no way at all: then a first way is drawn, every slot from its options. Without options for the deed no way is drawn;
    * another slot without options is 0. way(-1) is nothing, so look at the number before taking the parent apart.
+   * At one try it is asked for all four slots of each of 14 known ways and once more for the slot drawn. The head copies the
+   * answer at once, so one list may be filled again and again.
    */
   options: (way: number, slot: number) => ArrayLike<number> | null;
-  /** The properties of a kind of stuff, always the same count and order (the `props` of born()), or null for a role. Given: a thing
-   *  is the likelier to be tried the more it is like what that deed has done something to for this person. Left out: no likeness.
-   *  It is asked for every kind in every way of one deed at each try, so hand back a list that is kept, not one made anew. */
+  /** The properties of a kind of stuff, always the same count and order (the `props` of born()), none below 0, or null for a role.
+   *  Given: a thing is the likelier to be tried the more it is like what that deed has done something to for this person. Left
+   *  out: no likeness. It is asked once at each try for every kind that stands in a way they know or among the options, so hand
+   *  back a list that is kept, not one made anew. */
   props?: ((kind: number) => ArrayLike<number> | null) | null;
   /** The person's needs now, as for choose(). Given: the worse off they are and the less their known ways mend, the oftener they
-   *  try, and the parent is the likelier the more it would bring them now. Left out: tries without regard to need, from a parent
-   *  that is the likelier the oftener it came to anything. */
+   *  try, and a way comes to mind the sooner the more it would bring them now. Left out: tries without regard to need, and every
+   *  way they know is as likely to come to mind as another. */
   levels?: Levels | null;
   /** The weights of the needs, in step with `levels`. Given and left out together with them. */
   weights?: Levels | null;
@@ -259,7 +266,7 @@ let W_DEED = new Int32Array(256), W_WHAT = new Int32Array(256), W_WITH = new Int
 
 /**
  * One person's head. Lists of numbers side by side: place i of every list of a group is about the same way, the same kind of stuff,
- * the same need or the same property. 81 bytes a way, 26 a kind of stuff. Callers read these lists freely; only this file writes
+ * the same need or the same property. 90 bytes a way, 26 a kind of stuff. Callers read these lists freely; only this file writes
  * them. Make a head with born() or read(), never with new.
  */
 export class Head {

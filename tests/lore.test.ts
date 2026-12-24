@@ -589,3 +589,12 @@ test('doubt is a normal throw, as wide as the root of spread over evidence + 1',
   near(share(3, 400000), 0.00135, 0.25);
   near(share(-1, 100000), 0.8413, 0.01);
 });
+
+test('a known weakness: the mark odd comes to nearly every way that is done often', () => {
+  // A result two spreads from the belief comes about one time in twenty, and the mark is for good. So of 100 ways done 200 times
+  // each, with nothing out of the ordinary in any of them, nearly all end up marked. Whoever mends the rule will see this test fail.
+  const world = lore.dice('often'), h = lore.born(1, 1, 48), dd = deed();
+  for (let k = 0; k < 100; k++) for (let i = 0; i < 200; i++) lore.learn(h, 0, lore.intern(dd, k, 0, 0), worth(5 + world.normal()), HALF, HEAVY);
+  const marked = lore.list(h).filter((r) => r.odd).length;
+  assert.ok(marked >= 90, `${marked} of 100 ordinary ways are marked odd`);
+});
