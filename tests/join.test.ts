@@ -43,17 +43,17 @@ function ledger(R: Realm, tools = true) {
   const shut = new Set<Building>(), heard = new Set<Simulation>(), put = new Map<Order, number>(); // the stuff each tool and cart on order called for
   const inside = inRealm(R);
   const around = (f: () => void) => { const a = [coins(R), meals(R), wares(R)]; f(); return [coins(R) - a[0], meals(R) - a[1], wares(R) - a[2]]; };
-  /** A robber gets up to 140 coins and a fifth of the food, and the rest of the load is never seen again. An older rule, left as it is. */
+  /** A load that comes to a town in ruins is lost. An older rule, left as it is. */
   const arrive = inside.arrive.bind(R);
   inside.arrive = (p) => {
     const n = R.totals.robbed, d = around(() => arrive(p));
-    if (R.totals.robbed === n) return;
+    if (R.totals.robbed === n || !R.ruined[p.to]) return;
     c += d[0]; m += d[1] - p.food; g += d[2] - p.goods; // what was on the road was off the books when they got there
     seen.robbed++;
   };
-  /** Movers find three meals a head in the cupboard. See the last test here. */
+  /** Movers used to find three meals a head in the cupboard. */
   const admit = inside.admit.bind(R);
-  inside.admit = (q, from, to) => { const own = sum(q, (p) => p.pack), d = around(() => admit(q, from, to)); m += d[1] - own; seen.moved += d[1] - own; };
+  inside.admit = (q, from, to) => { const own = sum(q, (p) => p.pack), d = around(() => admit(q, from, to)); seen.moved += d[1] - own; };
   const listen = () => {
     for (const T of R.towns) if (!heard.has(T)) {
       heard.add(T);
@@ -229,7 +229,7 @@ test('settlers bring what they carry, nothing waits for them, and a year later t
   while (R.towns.length < 3) B.step(); // the books are kept on the road and on arrival
   const T = R.towns[2], W = T.world, day = T.day;
   assert.equal(here(T).length, n);
-  assert.equal(B.seen.moved, given, 'food was waiting for them');
+  assert.ok(Math.abs(B.seen.moved - given) < 1e-6, 'food was waiting for them');
   const has = [sum(T.people, (q) => q.money) + sum(W.buildings, (b) => b.cash) + T.treasury + T.bank + T.farmFund + T.craftFund, sum(W.buildings, (b) => b.stockFood + b.food) + sum(T.people, (q) => q.pack), sum(W.buildings, (b) => b.stockGoods + (b.work?.come ?? 0))];
   assert.ok(Math.abs(has[0] - load.coin) < 1e-6 && has[1] >= load.food - 1e-6 && has[1] < load.food + n * 5 && Math.abs(has[2] - load.goods) < 1e-6, `they carried ${JSON.stringify(load)} and have ${has}`);
   // the ground is pegged out and there is a market place, and that is all
@@ -266,8 +266,8 @@ test('a world saved with settlers on the road, or at work on their first houses,
   assert.equal(all(b), all(R), 'the one saved while they built went its own way');
 });
 
-// ---------------------------------------------------------------- faults these tests found, which are not theirs to mend
-test('a family that moves to another town brings its food with it', { todo: 'realm.ts, admit(): the cupboard of the house they take is filled up to three meals a head, and no town has that much less' }, () => {
+// ---------------------------------------------------------------- faults these tests found, and the rules now mended
+test('a family that moves to another town brings its food with it', () => {
   const R = make('rook', 2, 80), [A, C] = R.towns;
   days(R, 3); morning(R);
   const g = [A.living.find((p) => p.alive && !p.away && p.partnerId < 0 && !p.owner && A.age(p) > 20 && A.age(p) < 60)!];
@@ -276,7 +276,7 @@ test('a family that moves to another town brings its food with it', { todo: 'rea
   assert.ok(Math.abs(meals(R) - had) < 1e-6, `${(meals(R) - had).toFixed(2)} meals from nowhere`);
 });
 
-test('what robbers take from a cart is somewhere afterwards', { todo: 'realm.ts, loot() and arrive(): the robber is given up to 140 coins from nowhere and a fifth of the food, and the rest of the load is gone. The same goes for the whole load when it is seized in a war' }, () => {
+test('what robbers take from a cart is somewhere afterwards', () => {
   const R = make('rook', 2, 80);
   days(R, 3); morning(R);
   const lead = here(R.towns[0]).find((p) => !p.owner && R.towns[0].age(p) > 25)!;
@@ -287,7 +287,7 @@ test('what robbers take from a cart is somewhere afterwards', { todo: 'realm.ts,
   assert.ok(Math.abs(meals(R) - was[0]) < 1e-6 && Math.abs(wares(R) - was[1]) < 1e-6, `${(was[0] - meals(R)).toFixed(1)} meals and ${(was[1] - wares(R)).toFixed(1)} goods are nowhere`);
 });
 
-test('settlers work with what they brought from home', { todo: 'tools.ts, first(): two days after they came nobody asks any more what they brought, and their first barn takes longer than that to raise. So on the day it opens it gets a set for every hand, one more, and most of a cart, from nowhere' }, () => {
+test('settlers work with what they brought from home', () => {
   const { R } = expedition('rook');
   while (R.towns.length < 3) R.step();
   const T = R.towns[2];
@@ -302,7 +302,7 @@ test('settlers work with what they brought from home', { todo: 'tools.ts, first(
   assert.ok(now[1] - was[1] < made + 1e-6, `${(now[1] - was[1] - made).toFixed(1)} carts from nowhere`);
 });
 
-test('what a drinker spends in a town without an inn goes to somebody', { todo: 'sim.ts, bottle(): the coins leave the purse, and with no inn to take them they are gone, a coin or so a day for each drinker in a planted town' }, () => {
+test('what a drinker spends in a town without an inn goes to somebody', () => {
   const R = make('hall', 1, 80), T = R.towns[0];
   days(R, 1);
   vacate(T, T.world.byType.tavern[0]);
@@ -311,7 +311,7 @@ test('what a drinker spends in a town without an inn goes to somebody', { todo: 
   assert.ok(Math.abs(coins(R) - was) < 1e-6, `${(was - coins(R)).toFixed(2)} coins drunk, and nobody was paid`);
 });
 
-test('a town that had to stop halfway through its school builds one when it can pay again', { todo: 'works.ts, site(): after 24 days without money the half-built school is left to rot, and nothing ever begins another one, for a hall, a clinic or an inn no more than for a school' }, () => {
+test('a town that had to stop halfway through its school builds one when it can pay again', () => {
   const T = make('hall', 1, 90).towns[0], b = T.world.byType.school[0];
   vacate(T, b);
   groundwork(T, b);
@@ -328,4 +328,58 @@ test('a town that had to stop halfway through its school builds one when it can 
   for (let d = 0; d < 30; d++) day(0);
   for (let d = 0; d < 10 * YEAR; d++) day(20000);
   assert.ok(T.world.byType.school.length > 0, 'ten years with 20,000 coins in the chest, and no school');
+});
+
+test('children of a family without a roof stay with the parents who are there', () => {
+  const R = make('wren', 2, 100);
+  days(R, 26);
+  const [A, T] = R.towns, at = new Map<number, Person>();
+  for (const h of T.world.byType.house.slice()) if (!h.residents.length) { h.gone = true; T.world.byType.house.splice(T.world.byType.house.indexOf(h), 1); }
+  const inside = R as unknown as { household(T: Simulation, p: Person): Person[] | null; emigrate(T: Simulation, g: Person[], to: number): void };
+  let homes = 0;
+  for (const p of A.living.slice()) {
+    const g = homes < 5 && p.married && !p.owner && p.alive && !p.gone ? inside.household(A, p) : null;
+    if (!g || g.length < 3 || !A.people[p.partnerId].alive) continue;
+    homes++;
+    for (const q of g) at.set(q.id, q);
+    inside.emigrate(A, g, 1);
+  }
+  assert.ok(homes >= 3, `only ${homes} families to try it on`);
+  let seen = 0;
+  for (let d = 0; d < 20; d++) {
+    days(R, 1);
+    for (const old of at.values()) {
+      const c = old.movedTo ? R.towns[old.movedTo.w].people[old.movedTo.id] : null;
+      if (!c || !c.alive || c.away || T.age(c) >= 14) continue;
+      const parents = c.parents.map((id) => T.people[id]).filter((q) => q.alive && !q.away && q.jailUntil <= T.tick);
+      if (!parents.length) continue;
+      seen++;
+      assert.ok(parents.some((q) => q.homeId === c.homeId), `day ${d}: ${c.first} lives in ${c.homeId}, the parents in ${parents.map((q) => q.homeId)}`);
+    }
+  }
+  assert.ok(seen > 50, 'no children to look at');
+});
+
+test('tools and carts settlers take along are missing at home, and nothing is added on the way', () => {
+  const R = make('rook', 2, 130);
+  days(R, 14); morning(R);
+  for (const T of R.towns) { T.soil = 0.8; for (const f of T.world.byType.farm) f.stockFood = (12 * T.living.length) / T.world.byType.farm.length; }
+  const all = () => { const g = gear(R); return [g[0] + sum(R.parties, (p) => p.tools ?? 0), g[1]]; };
+  const was = all(), away = () => R.parties.find((p) => p.kind === 'settlers');
+  for (let i = 0; i < 300 && !away(); i++) inRealm(R).settle();
+  assert.ok(away() && away()!.tools! > 1, 'nobody set out, or with empty hands');
+  assert.ok(Math.abs(all()[0] - was[0]) < 1e-6, `${(all()[0] - was[0]).toFixed(2)} sets of tools from nowhere`);
+});
+
+test('a world saved before buildings had an age gets one when it is opened', () => {
+  const R = make('rook', 2, 90);
+  days(R, 3);
+  const old = JSON.parse(saveRealm(R));
+  const strip = (x: unknown): void => { if (Array.isArray(x)) x.forEach(strip); else if (x && typeof x === 'object') { const o = x as Record<string, unknown>; if ('landlord' in o) for (const k of ['made', 'wear', 'built', 'work', 'ruin']) delete o[k]; Object.values(o).forEach(strip); } };
+  strip(old);
+  const N = loadRealm(JSON.stringify(old)), H = N.towns.flatMap((T) => T.world.byType.house);
+  const mean = sum(H, (h) => h.wear ?? 0) / H.length;
+  assert.ok(H.every((h) => h.made !== undefined && h.built !== undefined), 'houses without a kind or an age');
+  assert.ok(mean > 0.08 && mean < 0.45, `mean wear ${mean.toFixed(2)}`);
+  days(N, 3);
 });

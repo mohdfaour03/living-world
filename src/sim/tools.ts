@@ -65,11 +65,30 @@ const KIND = { tools: SET, cart: CART };
 
 // ------------------------------------------------------------------ at work
 /** How far the tools at this workplace go round, 0 to 1. Called for each tick somebody works, and wears them by as much. */
-export function takeUp(job: Building): number {
-  if (!TOOLS.tools || job.tools === undefined) return 1;
+export function takeUp(sim: Simulation, p: Person, job: Building): number {
+  if (!TOOLS.tools) return 1;
+  if (job.tools === undefined) return job.work?.go ? borrow(sim, p, 1 / SHIFT) : 1; // innkeepers and shopkeepers at their own walls
   const cover = Math.min(1, job.tools / Math.max(1, job.employees.length));
-  const lasts = LASTS[job.type as 'farm' | 'workshop'] * TOOLS.life * (1 + HARD * (job.keen ?? 0));
-  job.tools = Math.max(0, job.tools - cover / (lasts * SHIFT));
+  wearOut(job, cover / SHIFT);
+  return cover;
+}
+/** Takes off what so many days of use wear away. */
+function wearOut(b: Building, days: number) {
+  b.tools = Math.max(0, b.tools! - days / (LASTS[b.type as 'farm' | 'workshop'] * TOOLS.life * (1 + HARD * (b.keen ?? 0))));
+}
+/**
+ * Whoever builds for themselves works with the tools from their job, or with a set that is lying spare somewhere in town, and with
+ * bare hands if there is none. Which it is, 0 to 1. That neighbours lend for nothing is a guess.
+ */
+export function borrow(sim: Simulation, p: Person, days: number): number {
+  if (!TOOLS.tools) return 1;
+  let from = p.jobId >= 0 ? sim.world.buildings[p.jobId] : null;
+  let cover = from?.tools ? Math.min(1, from.tools / Math.max(1, from.employees.length)) : 0;
+  if (!cover) for (const type of ['farm', 'workshop'] as const) for (const b of sim.world.byType[type]) {
+    const spare = Math.min(1, (b.tools ?? 0) - b.employees.length);
+    if (spare > cover) { cover = spare; from = b; }
+  }
+  if (cover) wearOut(from!, cover * days);
   return cover;
 }
 export const grip = (cover: number) => BARE + (1 - BARE) * cover;
@@ -110,12 +129,12 @@ function maker(sim: Simulation): Building | null {
 }
 
 /** When the record begins, or an older world is opened, everybody at work has what they work with, and most farms a cart. */
-function first(sim: Simulation, places: Building[]) {
+function first(sim: Simulation, places: Building[], going: Building[]) {
   const B = sim.world.buildings;
   const fresh = (k: 'tools' | 'carts') => !B.some((b) => b[k] !== undefined);
   const tools = TOOLS.tools && fresh('tools');
   const carts = TOOLS.carts && fresh('carts');
-  for (const b of places) {
+  for (const b of [...places, ...going]) {
     if (TOOLS.tools) b.tools ??= 0; // somebody setting up on their own has to buy
     if (TOOLS.tools) b.keen ??= 0;
     if (TOOLS.carts) b.carts ??= 0;
@@ -185,7 +204,9 @@ export function dailyTools(sim: Simulation) {
   const B = sim.world.buildings;
   const W = sim.world.byType;
   const places = [...W.farm, ...W.workshop];
-  first(sim, places);
+  // a farm or workshop its founder is still putting up: they need something to do it with
+  const going = B.filter((b) => b.work?.is === 'new' && (b.type === 'farm' || b.type === 'workshop') && !b.closed && !b.ruin && !b.gone);
+  first(sim, places, going);
   const coming = new Map<number, number>();
   for (const s of B) {
     if (!s.making?.length) continue;
@@ -201,17 +222,19 @@ export function dailyTools(sim: Simulation) {
     for (const o of s.making) if (o.goods > 0) supply(sim, s, o);
     for (const o of s.making) if (o.is === 'tools') coming.set(o.for, (coming.get(o.for) ?? 0) + 1);
   }
-  if (TOOLS.tools) for (const b of places) equip(sim, b, coming.get(b.id) ?? 0);
+  if (TOOLS.tools) for (const b of [...places, ...going]) equip(sim, b, coming.get(b.id) ?? 0);
   if (TOOLS.carts) for (const b of places) if (b.asked) {
     b.asked = 0;
     orderCart(sim, b);
   }
 }
 
-/** Every place likes to have a set for each of its people and one to spare, so that nobody waits while the next is being made. */
+/** Every place likes to have a set for each of its people and one to spare, so that nobody waits while the next is being made. One still going up buys no spare. */
 function equip(sim: Simulation, b: Building, coming: number) {
   const hands = b.employees.length;
-  let want = Math.floor(hands + 1 - (b.tools ?? 0) - coming);
+  const going = b.work?.is === 'new';
+  // a founder buys as soon as what they have is half gone, everybody else when a whole set is missing from the shelf
+  let want = going ? Math.round(hands - (b.tools ?? 0) - coming) : Math.floor(hands + 1 - (b.tools ?? 0) - coming);
   if (!hands || want < 1) return;
   const each = setPrice(sim);
   // what a workshop has over, or a place that closed down left behind
@@ -227,7 +250,7 @@ function equip(sim: Simulation, b: Building, coming: number) {
     add(b, n, s.keen ?? 0);
     want = Math.floor(want - n);
   }
-  if (b.type === 'workshop') {
+  if (b.type === 'workshop' && !going) {
     // its own first: without them everything else goes slowly
     for (; want > 0; want--) b.making!.unshift({ is: 'tools', for: b.id, left: SET.days, goods: SET.goods });
     return;
@@ -236,7 +259,7 @@ function equip(sim: Simulation, b: Building, coming: number) {
   let purse = b.cash - coming * each;
   if (s) for (; want > 0 && purse >= each; want--, purse -= each) s.making!.push({ is: 'tools', for: b.id, left: SET.days, goods: SET.goods });
   // nobody to make them, or nothing to pay with: they make do with what they can knock together themselves
-  if (want > 0 && !coming && !b.making!.length && (b.tools ?? 0) <= hands - 1 && (!s || b.cash < each)) b.making!.push({ is: 'tools', for: b.id, left: SET.days + SET.goods * PARTS, goods: 0 });
+  if (want > 0 && !going && !coming && !b.making!.length && (b.tools ?? 0) <= hands - 1 && (!s || b.cash < each)) b.making!.push({ is: 'tools', for: b.id, left: SET.days + SET.goods * PARTS, goods: 0 });
 }
 
 // ------------------------------------------------------------------ carts

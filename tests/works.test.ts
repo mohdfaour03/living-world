@@ -74,7 +74,7 @@ function site(T: Simulation, owner: Person | null, to: number): Building {
 test('with the switches off the world is the one from before anything had to be built', async () => {
   for (const k in WORKS) if (typeof (WORKS as Record<string, unknown>)[k] === 'boolean') (WORKS as Record<string, unknown>)[k] = false;
   // other rules newer than this record, if this copy has them
-  for (const [file, name] of [['care', 'CARE'], ['tools', 'TOOLS']]) try { const o = (await import(`../src/sim/${file}.ts`))[name]; for (const k in o) if (typeof o[k] === 'boolean') o[k] = false; } catch { /* not here */ }
+  for (const [file, name] of [['care', 'CARE'], ['tools', 'TOOLS'], ['home', 'HOME']]) try { const o = (await import(`../src/sim/${file}.ts`))[name]; for (const k in o) if (typeof o[k] === 'boolean') o[k] = false; } catch { /* not here */ }
   const R = make('rook', 2, 60), h = createHash('sha1');
   for (let d = 0; d < YEAR; d++) { days(R, 1); if (d % 12 === 11) for (const T of R.towns) for (const p of T.living) h.update(`${p.key},${p.hunger},${p.money},${p.mood},${p.health},${p.homeId},${p.jobId};`); }
   // taken from the code as it was at 7d53498, the last version without works.ts. A deliberate change to an older rule needs a new one
@@ -267,4 +267,64 @@ test('somebody with plenty of money and a thatched house of their own has it bui
   h.landlord = o.id; h.made = 0;
   work(T, 15 * YEAR, () => { o.money = 20000; }, false);
   assert.ok(h.made! > 0, '15 years, 20,000 coins, builders who can frame a house, and still thatch');
+});
+
+// ---------------------------------------------------------------- what keeping a town up costs
+test('when the record begins nothing in use is overdue for repair', () => {
+  for (const seed of ['rook', 'wren', 'lark']) for (const T of make(seed, 3, 90).towns) for (const b of T.world.buildings) {
+    if (b.wear !== undefined && (b.type !== 'house' || b.residents.length)) assert.ok(b.wear <= 0.3 + 1e-9, `${b.name}: ${b.wear}`);
+  }
+});
+
+test('nobody has an empty house mended, however rich', () => {
+  const T = yard('nobody'), o = rich(T), h = empty(T);
+  h.landlord = o.id; h.made = 0; h.wear = 0.4;
+  work(T, 12 * YEAR, () => { o.money = 20000; assert.ok(!h.work, 'builders at a house nobody lives in'); });
+  assert.ok(h.ruin || h.gone, 'still standing after twelve years');
+});
+
+test('a job with one day left gets one builder', () => {
+  const T = yard('crew'), o = rich(T), h = site(T, o, 1);
+  T.world.byType.workshop.forEach((s) => { assert.ok(s.employees.length >= 3); });
+  work(T, 1);
+  assert.ok(h.work!.crew.length > 1, 'a whole house, and one builder');
+  h.work!.left = 0.9;
+  h.work!.come = h.work!.goods;
+  morning(T, false);
+  assert.equal(h.work!.crew.length, 1);
+});
+
+test('no goods appear or vanish when the shelves are bare, or when the kiln is lost half way', () => {
+  { // a hut goes on without nails
+    const T = yard('bare'), h = site(T, rich(T), 0), shelves = [...T.world.byType.workshop, ...T.world.byType.market];
+    for (const s of shelves) s.stockGoods = 0;
+    shelves[0].stockGoods = 1;
+    let bare = false;
+    for (let i = 0; i < 40 && h.work; i++) { morning(T); bare ||= !!h.work?.bare; if (h.work?.go) for (const _ of h.work.crew) toil(h, 1, 1); }
+    assert.ok(bare && !h.work, 'it should have gone up without nails');
+  }
+  { // brick, and nobody left who can burn it
+    const T = yard('lost');
+    for (const s of T.world.byType.workshop) for (const id of s.employees) T.people[id].arts |= KILN;
+    const h = site(T, rich(T), 2);
+    work(T, 2);
+    for (const p of T.people) p.arts &= ~KILN;
+    // everything not yet built in: on the shelves, and lying beside the site
+    const loose = () => sum(T.world.buildings, (b) => b.stockGoods + (b.work ? b.work.come - Math.min(b.work.come, b.work.goods * (1 - b.work.left / b.work.all)) : 0));
+    for (let i = 0; i < 60 && h.work!.to === 2; i++) { const was = loose(); morning(T, false); assert.ok(Math.abs(loose() - was) < 1e-6, `${(loose() - was).toFixed(2)} goods`); }
+    assert.equal(h.work!.to, 1, 'it should go on in timber');
+    work(T, 60);
+    assert.ok(h.made === 1 && !h.work, 'and be finished');
+  }
+});
+
+test('a family on its plot builds for itself when there is no builder to be had', () => {
+  const T = yard('camp'), o = T.living.find((p) => p.married && T.age(p) > 20 && T.age(p) < 50)!;
+  for (const s of T.world.byType.workshop) { for (const id of s.employees) T.people[id].sick = { name: 'x', sev: 0.1, until: 1e9 } as never; }
+  const h = site(T, o, 0);
+  h.work!.home = true;
+  o.money = 9000;
+  for (const id of T.world.buildings[o.homeId].residents.slice()) if (T.people[id] === o || T.people[id].id === o.partnerId || o.children.includes(id)) T.setHome(T.people[id], h);
+  for (let i = 0; i < 60 && h.work; i++) morning(T, false);
+  assert.ok(!h.work, 'still camping after sixty days');
 });

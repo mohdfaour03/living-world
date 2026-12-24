@@ -6,15 +6,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const YEAR = 48;
-const VARIANTS = { base: 'the rules as they are', old: 'nothing has to be built (works.ts and tools.ts switched off)' };
+const VARIANTS = { base: 'the rules as they are', old: 'nothing has to be built (works.ts, tools.ts and home.ts switched off)' };
 const [mode, ...rest] = process.argv.slice(2);
 
 if (mode === 'run') {
   const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '40,5,150').split(',').map(Number);
   if (!VARIANTS[variant]) throw new Error(`no such variant: ${variant}`);
   const from = (f) => import(new URL(`../src/sim/${f}.ts`, import.meta.url).href);
-  const { WORKS } = await from('works'), { TOOLS } = await from('tools'), { Realm } = await from('realm');
-  if (variant === 'old') for (const W of [WORKS, TOOLS]) for (const k in W) if (typeof W[k] === 'boolean') W[k] = false;
+  const { WORKS } = await from('works'), { TOOLS } = await from('tools'), { HOME } = await from('home'), { Realm } = await from('realm');
+  if (variant === 'old') for (const W of [WORKS, TOOLS, HOME]) for (const k in W) if (typeof W[k] === 'boolean') W[k] = false;
   const R = new Realm({ seed, towns, population });
   const T = new Map(), parties = { ready: 0, unfed: 0, sent: 0 };
   // settlers who were ready to go, and those kept at home because there was not food enough to give them

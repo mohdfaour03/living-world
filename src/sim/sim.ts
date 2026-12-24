@@ -29,7 +29,7 @@ import { firstArts, pickUp, practise, tillage } from './arts.ts';
 import { WORKS, commission, dailyWorks, downTools, groundwork, oldHouses, roofs } from './works.ts';
 import { dailyTools } from './tools.ts';
 import { CARE, childbed, nursing as nurses, unprotected, weaning } from './care.ts';
-import { crowded, firstIll, shelter } from './home.ts'; // firstIll: for startOutbreak()
+import { crowded, firstIll, shelter } from './home.ts';
 import { friendsOf, govern, spread, unrest, clearNames } from './polity.ts';
 import { creedShares, dailyCreed } from './creed.ts';
 import { AXES, allLinks, applyValues, firstHabits, firstValues, inherit, type Links } from './culture.ts';
@@ -449,9 +449,11 @@ export class Simulation {
       house.residents.push(p.id);
     }
   }
+  /** The soundest house nobody lives in. */
   vacantHouse(): Building | null {
-    for (const h of this.world.byType.house) if (h.residents.length === 0) return h;
-    return null;
+    let best: Building | null = null;
+    for (const h of this.world.byType.house) if (h.residents.length === 0 && (!best || (h.wear ?? 0) < (best.wear ?? 0))) best = h;
+    return best;
   }
   settle(p: Person, house: Building | null) {
     this.setHome(p, house);
@@ -1024,8 +1026,8 @@ export class Simulation {
         if (!b.employees.length) this.closeDown(b);
         continue;
       }
-      // the last farm and the last workshop are never given up: too much else takes one of each for granted
-      if ((b.type !== 'farm' && b.type !== 'workshop') || this.world.byType[b.type].length <= (WORKS.need ? 1 : 2)) continue;
+      // the last two farms and workshops are never given up: too much else takes them for granted
+      if ((b.type !== 'farm' && b.type !== 'workshop') || this.world.byType[b.type].length <= 2) continue;
       // a place with an empty till that pays less than others in its trade is living on borrowed time
       const trade = this.world.byType[b.type];
       const usual = trade.reduce((s, x) => s + x.wage, 0) / trade.length;
@@ -1137,9 +1139,11 @@ export class Simulation {
       p.drink = clamp01(d + up - 0.0085 * d);
       if (p.drinker) {
         const spent = Math.min(p.money, 1.4 * p.drink);
-        p.money -= spent;
         const inn = this.world.byType.tavern[0];
-        if (inn) inn.cash += spent;
+        if (inn) { // a new town has none yet, and then nobody is paid
+          p.money -= spent;
+          inn.cash += spent;
+        }
         const mate = p.partnerId >= 0 ? p.rels.get(p.partnerId) : undefined;
         const theirs = p.partnerId >= 0 ? this.people[p.partnerId].rels.get(p.id) : undefined;
         if (mate) mate.aff -= 0.002;
@@ -1918,7 +1922,7 @@ export class Simulation {
     this.outbreak = { name, start: this.day, cases: 0, deaths: 0 };
     this.obs.cases = [];
     const n = Math.max(2, Math.round(this.living.length * (byHand ? 0.04 : 0.012)));
-    for (let i = 0; i < n * 3 && this.outbreak.cases < n; i++) this.infect(this.rng.pick(this.living), name, sev);
+    for (let i = 0; i < n * 3 && this.outbreak.cases < n; i++) this.infect(byHand ? this.rng.pick(this.living) : firstIll(this), name, sev);
     this.note('outbreak', { s: name, n: byHand ? 1 : 0 });
   }
   holdFestival() {

@@ -12,10 +12,11 @@ const VARIANTS = {
   noshops: 'farms, workshops and public buildings appear at once and never wear, as before',
   notools: 'nobody needs tools or carts',
   noneed: 'as before, houses are ordered when few stand empty, no lane is added, and settlers find a finished town',
+  nohome: 'a draughty or crowded house harms nobody',
   lifehalf: 'everything wears out twice as fast', lifedouble: 'and half as fast',
   dayshalf: 'building takes half the work', daysdouble: 'and twice the work',
 };
-const OFF = { noshops: ['shops'], notools: ['tools', 'carts'], noneed: ['need', 'lanes', 'land'] };
+const OFF = { nohome: ['warm', 'crowd'], noshops: ['shops'], notools: ['tools', 'carts'], noneed: ['need', 'lanes', 'land'] };
 const set = (W, v) => { // the switches of both rules, works.ts and tools.ts
   for (const k of OFF[v] ?? []) if (k in W) W[k] = false;
   for (const k in W) if (typeof W[k] === 'boolean' && (v === 'old' || (v === 'alone' && k !== 'build' && k !== 'wear'))) W[k] = false;
@@ -28,9 +29,10 @@ if (mode === 'run') {
   const [out, seed, variant] = rest, [years, towns, population] = (rest[3] ?? '40,5,150').split(',').map(Number);
   if (!VARIANTS[variant]) throw new Error(`no such variant: ${variant}`);
   const from = (f) => import(new URL(`../src/sim/${f}.ts`, import.meta.url).href);
-  const { WORKS, KINDS, price } = await from('works'), { TOOLS, cartAt, cartPrice, setPrice } = await from('tools'), { Realm } = await from('realm'), { RENT } = await from('economy');
+  const { WORKS, KINDS, price } = await from('works'), { TOOLS, cartAt, cartPrice, setPrice } = await from('tools'), { HOME } = await from('home'), { Realm } = await from('realm'), { RENT } = await from('economy');
   set(WORKS, variant);
   set(TOOLS, variant);
+  set(HOME, variant);
   const R = new Realm({ seed, towns, population }), T = new Map(), jobs = new Map(), done = [];
   const sum = (a) => a.reduce((x, y) => x + y, 0), goodsPrice = (s) => s.world.byType.market[0]?.priceGoods ?? 14;
   const fresh = () => ({ days: 0, homeless: 0, hungry: 0, goodsP: 0, foodP: 0, comfort: 0, body: 0, crowd: 0, cover: 0, why: {}, shop: 0, site: 0, own: 0, rent: 0, worth: 0, mend: 0, again: 0, new: 0, town: 0, other: 0, otherFell: 0, tried: 0, refused: 0, fell: {}, old: 0, lost: [0, 0, 0], begun: 0, built: 0, rebuilt: 0,

@@ -5,7 +5,7 @@ import { Realm } from '../src/sim/realm.ts';
 import type { Simulation } from '../src/sim/sim.ts';
 import type { Person } from '../src/sim/types.ts';
 import { loadRealm, saveRealm } from '../src/sim/persist.ts';
-import { BACK, TOOLS, dailyTools } from '../src/sim/tools.ts';
+import { BACK, TOOLS, borrow, dailyTools, grip } from '../src/sim/tools.ts';
 
 const gear = { ...TOOLS };
 afterEach(() => { Object.assign(TOOLS, gear); });
@@ -91,4 +91,41 @@ for (const end of ['the merchant dies', 'war breaks out'] as const) test(`a cart
   else { const e = p.people[0]; R.towns[e.w].die(R.towns[e.w].people[e.id], 'a test'); }
   while (R.tick <= p.end) R.step();
   assert.ok(carts(R) > all - 0.3 && carts(R) < all + 1.01, `${all} before, ${carts(R)} after`);
+});
+
+test('whoever builds for themselves uses the tools from their job or borrows a spare set, and is slow without', () => {
+  const T = make('axe', 1, 90).towns[0];
+  days(T.realm!, 1);
+  const free = T.living.find((p) => p.jobId < 0 && T.age(p) > 20)!, hand = T.people[T.world.byType.farm[0].employees[0]];
+  const at = T.world.buildings[hand.jobId];
+  for (const b of places(T)) b.tools = b.employees.length;
+  at.tools! += 1; // one lies spare here
+  let was = at.tools!;
+  assert.equal(borrow(T, free, 1), 1);
+  assert.ok(at.tools! < was, 'a day of felling, and the axe is as good as new');
+  was = at.tools!;
+  assert.equal(borrow(T, hand, 1), 1);
+  assert.ok(at.tools! < was);
+  for (const b of places(T)) b.tools = b.employees.length;
+  assert.equal(borrow(T, free, 1), 0, 'nobody has one to spare');
+  at.tools = 0;
+  assert.equal(borrow(T, hand, 1), 0);
+  assert.ok(grip(0) < 0.5 && grip(1) === 1);
+});
+
+test('a founder putting up a barn buys tools, and has none until they come', () => {
+  const T = make('barn', 1, 90).towns[0];
+  days(T.realm!, 2);
+  const p = T.living.find((q) => q.jobId < 0 && T.age(q) > 20 && T.age(q) < 60)!;
+  p.money = 3000;
+  const b = T.found('farm', p)!;
+  assert.equal(b.work?.is, 'new');
+  for (const x of places(T)) x.tools = x.employees.length + 1; // so that nothing lies idle that could be bought at once
+  for (const x of T.world.buildings) if (x.closed) x.tools = 0;
+  days(T.realm!, 1);
+  assert.ok((b.tools ?? 0) < 1, 'tools the same day');
+  const ordered = () => (b.tools ?? 0) > 0 || T.world.buildings.some((s) => s.making?.some((o) => o.for === b.id && o.is === 'tools'));
+  assert.ok(ordered(), 'nobody ordered any');
+  for (let i = 0; i < 24 && !(b.tools! > 0); i++) days(T.realm!, 1);
+  assert.ok(b.tools! > 0, 'and none came in half a year');
 });

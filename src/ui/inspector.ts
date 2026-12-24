@@ -230,9 +230,10 @@ function siteHTML(sim: Simulation, b: Building): string {
   const part = 1 - w.left / w.all;
   const step = w.is === 'mend' ? '' : part < 1 / 8 ? 'Marking out the ground.' : part < 2 / 8 ? 'Laying the footings.' : part < 4 / 8 ? 'Raising the walls and the frame.' : part < 5 / 8 ? 'Setting the rafters.' : part < 6 / 8 ? 'Filling in the walls.' : part < 7 / 8 ? 'Covering the roof.' : 'Nearly there.';
   let h = `<h3>${w.is === 'new' ? 'Being built' : w.is === 'again' ? 'Being built anew' : 'Being mended'}</h3>`;
-  h += bar('Work done', part) + bar('Delivered', w.goods > 0 ? w.come / w.goods : 1);
+  h += bar('Work done', part) + (w.bare ? '' : bar('Delivered', w.goods > 0 ? w.come / w.goods : 1));
   const left = Math.ceil(w.left);
   h += `<div class="facts">${w.left < 1e-6 ? 'The last of the work is done. It is handed over tomorrow morning.' : `${step ? step + ' ' : ''}About ${left} day${left === 1 ? '' : 's'} of work to go, for one pair of hands.`}`;
+  if (w.bare) h += ' No nails or hinges are to be had, so it is pegged and lashed together, which takes longer.';
   if (w.is === 'again') h += ` It will be ${KINDS[w.to]?.name ?? 'better than it was'}.`;
   h += '</div>';
   const shop = w.by >= 0 ? sim.world.buildings[w.by] : null;

@@ -20,8 +20,8 @@ export const HOME = { warm: true, crowd: true, cold: 1, near: 1 };
 const SPREAD = 1 / 3;
 /** What a sound hut loses over a sound framed house: walls of new daub let 3.25 watts through where lath and plaster let 2.51 (Whitman, Hacton Cruck). */
 const DAUB = 0.1;
-/** The homes of the first day, for which the numbers in chill() stand as written: wear from 0 to 0.6, and six in ten under thatch and daub. */
-export const HOME_PAR = 0.3 + 0.6 * DAUB;
+/** The homes of the first day, for which the numbers in chill() stand as written: wear from 0 to 0.3, and six in ten under thatch and daub. */
+export const HOME_PAR = 0.15 + 0.6 * DAUB;
 
 /**
  * How badly a house keeps the cold out: 0 for a sound frame or brick, 1 for one no longer fit to live in, or half built. That it goes

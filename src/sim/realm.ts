@@ -516,7 +516,9 @@ export class Realm {
         this.event(seized ? 'seized' : 'robbed', p.from, { b: p.to, p: p.people[0], n: Math.round(p.food || p.goods), s: p.food ? 'food' : 'goods' });
         if (seized) this.incident(p.to, p.from, 6, 'a seized cargo', p.people[0]);
         if (seized && p.cart && !this.ruined[p.to]) { leaveCart(host, p.cart.life); p.cart = undefined; } // cart and all
-        if (thief) this.loot(thief.s, thief.p, home, p.food * this.stats[p.to].price + p.goods * this.stats[p.to].goods, p.food);
+        if (thief) this.loot(thief.s, thief.p, home, p.food * this.stats[p.to].price + p.goods * this.stats[p.to].goods, p.food, p.goods);
+        const store = WORKS.land && seized ? host.world.byType.market[0] : null;
+        if (store) { store.stockFood += p.food; store.stockGoods += p.goods; }
         if (r.chance(0.08)) home.die(lead, 'bandits on the road');
         return this.homeward(p);
       }
@@ -1048,13 +1050,18 @@ export class Realm {
     }
     return pick && this.rng.chance(1 - Math.exp(-n * 0.008 * days)) ? pick : null;
   }
-  private loot(s: Simulation, p: Person, victim: Simulation, worth: number, food: number) {
-    const cash = Math.min(140, worth * 0.3);
-    p.money += cash;
+  private loot(s: Simulation, p: Person, victim: Simulation, worth: number, food: number, goods: number) {
     const h = s.home(p);
-    if (h) h.food += Math.min(18, food * 0.2);
+    const eat = h ? Math.min(18, food * 0.2) : 0;
+    if (h) h.food += eat;
+    let cash = 0;
+    if (WORKS.land) {
+      // the rest is sold at home, like any other load
+      if (food > eat) s.depots.push({ w: s.idx, id: p.id, kind: 'food', stock: food - eat, consigned: 0 });
+      if (goods) s.depots.push({ w: s.idx, id: p.id, kind: 'goods', stock: goods, consigned: 0 });
+    } else p.money += cash = Math.min(140, worth * 0.3);
     p.crimes++;
-    s.milestone(p, 'bandit', { s: victim.townName, m: cash });
+    s.milestone(p, 'bandit', { s: victim.townName, ...(cash && { m: cash }) });
     const known = this.rng.chance(0.4);
     this.incident(s.idx, victim.idx, known ? 7 : 2.5, 'robbery on the road', { w: s.idx, id: p.id });
     if (!known) return;

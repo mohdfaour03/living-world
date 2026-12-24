@@ -8,6 +8,7 @@ import type { Building, Person } from './types.ts';
 import { hash2 } from './rng.ts';
 import { TILE } from './world.ts';
 import { remember } from './psyche.ts';
+import { borrow, grip } from './tools.ts';
 
 /**
  * Switches. With all of them off the world is the one it was before this file, byte for byte.
@@ -241,7 +242,7 @@ export function groundwork(sim: Simulation, b: Building) {
 // ---------------------------------------------------------------- hands
 const fit = (sim: Simulation, p: Person) => p.alive && !p.away && !p.sick && p.jailUntil <= sim.tick;
 /** Able to put in a day at home: nobody employs them, or it is the one day in six they have off. */
-function idle(sim: Simulation, p: Person): boolean {
+export function idle(sim: Simulation, p: Person): boolean {
   const age = sim.age(p);
   return fit(sim, p) && age >= 14 && age <= 68 && !(p.jobId >= 0 && (sim.day + p.id) % 6);
 }
@@ -429,7 +430,7 @@ function site(sim: Simulation, b: Building) {
     if (p && w.is === 'new') for (const q of family(sim, p)) hands.add(q);
     if (stuff()) for (const q of hands) if (w.left > 0 && idle(sim, q)) {
       w.go = true;
-      w.left = Math.max(0, w.left - 1);
+      w.left = Math.max(0, w.left - grip(borrow(sim, q, 1)));
       q.fun = Math.max(0, q.fun - 0.05);
     }
   } else {
@@ -458,6 +459,8 @@ function site(sim: Simulation, b: Building) {
     if (purse(sim, b) < w.crew.length * wage(sim) * MARGIN) w.crew.length = 0;
     if (can) w.crew.push(...ours.slice(0, w.is === 'new' ? ours.length : Math.min(CREW, Math.max(1, ours.length - 1))));
     w.go = w.crew.length > 0 && stuff();
+    // no builder today, or nothing left to pay one with: a family camping on its plot does not sit and wait
+    if (!w.go && w.to === 0 && w.home && rising(b) && b.residents.length) { release(sim, b); w.own = true; }
     if (!can && w.wait === 12 && w.to > best(sim)) { // nobody left who knows how: it will have to be something plainer
       const lie = loose(w);
       const plain = start(b, w.is, w.is === 'mend' ? w.to : best(sim), w.is === 'mend' ? w.goods / (KINDS[w.to].goods * bulk(b)) : 1);
@@ -467,7 +470,8 @@ function site(sim: Simulation, b: Building) {
     }
   }
   if (!queue) w.wait = w.go ? 0 : w.wait + 1; // waiting one's turn is not giving up
-  if (w.wait <= YEAR / 2 || (w.is === 'new' && b.residents.length)) return; // whoever lives on the plot goes on trying
+  // whoever lives on the plot goes on trying, and what the town began for itself waits until it can go on
+  if (w.wait <= YEAR / 2 || (w.is === 'new' && (b.residents.length || (b.type !== 'house' && townPays(b))))) return;
   if (w.is === 'new' && mine(b)) return sim.closeDown(b);
   if (w.is === 'new' && b.landlord >= 0) { release(sim, b); b.landlord = -1; w.home = false; w.wait = 0; } // half a house, and nobody's: perhaps the town will finish it
   else drop(sim, b);
@@ -640,7 +644,7 @@ export function roofs(sim: Simulation) {
     const g = family(sim, p);
     if (h && g.length === h.residents.length) continue;
     seek++;
-    if ((day + p.id) % 6) continue; // they look round once a week
+    if (h && (day + p.id) % 6) continue; // whoever has a roof looks round once a week
     const lead = both && both.money > p.money ? both : p;
     if (h) {
       const v = sim.vacantHouse();

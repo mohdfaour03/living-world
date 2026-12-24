@@ -2,7 +2,7 @@
 // built. For the panel beside the map, the rows under it, and the label at the pointer.
 import type { Simulation } from '../sim/sim.ts';
 import { DAYS_PER_YEAR, type Building, type Person } from '../sim/types.ts';
-import { KINDS, WORKS } from '../sim/works.ts';
+import { KINDS, WORKS, idle } from '../sim/works.ts';
 import { activity, esc } from '../sim/text.ts';
 import { building } from './houses.ts';
 import { camping } from './camp.ts';
@@ -50,8 +50,8 @@ export function handsAt(sim: Simulation, b: Building): number[] {
   if (!w.own) return b.occupants.filter((id) => w.crew.includes(id) && sim.people[id].act.kind === 'work');
   if (!w.go || sim.hour < 6.5 || sim.hour > 19.5) return [];
   return b.occupants.filter((id) => {
-    const p = sim.people[id], age = sim.age(p);
-    return age >= 14 && age <= 68 && !p.sick && !(p.jobId >= 0 && (sim.day + p.id) % 6) && (p.act.kind === 'home' || p.act.kind === 'leisure');
+    const p = sim.people[id];
+    return idle(sim, p) && (p.act.kind === 'home' || p.act.kind === 'leisure');
   });
 }
 /** What somebody is doing, in words that agree with the picture. */

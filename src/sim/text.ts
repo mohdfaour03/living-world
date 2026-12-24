@@ -122,7 +122,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'founded': return `Founded ${b} with their savings.`;
     case 'fired': return `Was let go from ${b}.`;
     case 'drinking': return 'Was drinking too much, and others had begun to notice.';
-    case 'invented': return `Worked out something new: ${e.s}.`;
+    case 'invented': return self ? `Worked out something new: ${e.s}.` : `${o} worked out a new way of working: ${s}.`;
     case 'named_for': return `Was named after ${o}.`;
     case 'sober': return 'Put the drink down.';
     case 'laid_off': return `Lost their job when ${b} closed down.`;
@@ -183,7 +183,7 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'avenged': return `Went to ${s} and took revenge for a wrong done to their town.`;
     case 'struck': return `Was attacked by someone from ${s}, over a quarrel between the towns.`;
     case 'banished': return `Was driven out of ${s} by law.`;
-    case 'bandit': return `Robbed a merchant of ${s} on the road and got away with ${coins(e.m)}.`;
+    case 'bandit': return `Robbed a merchant of ${s} on the road and got away with ${e.m === undefined ? 'the load' : coins(e.m)}.`;
     case 'bandit_caught': return `${o} was caught after robbing a merchant of ${s}.`;
     case 'raid': return `Slipped over to ${s} by night and came back with ${e.n} food.`;
     case 'raid_seen': return `Stole ${e.n} food from a farm in ${s}, and was seen.`;
@@ -242,7 +242,6 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'died': return `Died of ${s}, aged ${e.n}.`;
     case 'left': return `Left ${esc(sim.townName)} for good.`;
     // --- town chronicle
-    case 'founded': return `The record of ${esc(sim.townName)} begins with ${e.n} souls.`;
     case 'birth': return `${o} was born to ${x}.`;
     case 'death': return `${o} died of ${s}, aged ${e.n}.`;
     case 'wedding': return `${o} and ${x} were married.`;
@@ -261,7 +260,6 @@ export function describe(here: Simulation, e: Entry, self?: Person): string {
     case 'cart': return `A new cart was finished for ${b}.`;
     case 'new_business': return `${o} founded ${b}.`;
     case 'outbreak': return e.n ? `An unseen hand loosed ${s} on the town.` : `Cases of ${s} have appeared.`;
-    case 'invented': return `${o} worked out a new way of working: ${s}.`;
     case 'brought': return `${o} brought a new way of working to town: ${s}.`;
     case 'worn_soil': return 'The fields are giving out. They have been worked too hard for too long.';
     case 'forgotten': return `Nobody left in town knows the way of ${s}.`;

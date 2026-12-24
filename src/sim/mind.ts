@@ -369,7 +369,7 @@ function during(sim: Simulation, p: Person) {
       return;
     case 'work': {
       p.workTicks++;
-      const cover = takeUp(p.jobId >= 0 ? sim.world.buildings[p.jobId] : b); // builders on a site use the tools of their shop
+      const cover = takeUp(sim, p, p.jobId >= 0 ? sim.world.buildings[p.jobId] : b); // builders on a site use the tools of their shop
       const out = (0.6 + p.skill * 0.8) * p.mods.productivity * (1 + p.h[1] * 0.14) * (p.sick ? 0.5 : 1) * (0.7 + p.energy * 0.3) * (p.drinker ? 1 - 0.3 * p.drink : 1) * grip(cover);
       // land and tools are finite: past a certain crew size each extra hand adds less
       const run = Math.exp(b.luck + (b.knack ?? 0));
