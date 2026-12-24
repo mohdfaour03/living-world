@@ -15,7 +15,7 @@ type Hole = [number, number, number, number];
 const POLE = inks(['#4d3823', '#80603a', '#a68353']);
 const WATTLE = inks(['#5d4125', '#9c7743', '#c39c60']);
 const CLAY = inks(['#6d4a2c', '#8c633b']);
-const LIME = inks(['#b9b1a0', '#dcd6c6', '#f4f0e4']);
+export const LIME = inks(['#b9b1a0', '#dcd6c6', '#f4f0e4']);
 const DARK = ink('#1d1517');
 
 const post = (g: Pix, x: number, base: number, tall: number, c = NEW) => {
@@ -460,7 +460,8 @@ export function ruin(g: Pix, was: Pix, b: Building, season: number, day: number)
 }
 
 /** A cart with its shafts on the ground, or on its way with somebody between them. `spin` turns the wheel. */
-export function cart(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' | 'cover', spin: number, moving: boolean) {
+export type Load = '' | 'food' | 'goods' | 'cover' | 'logs';
+export function cart(g: Pix, x: number, y: number, load: Load, spin: number, moving: boolean) {
   const wood = WALL.wood, cy = y - 4, cx = x + 14;
   if (!moving) g.shadeRect(x + 5, y - 1, 18, 3, 0.7);
   // the bed
@@ -472,6 +473,7 @@ export function cart(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' |
   if (load === 'food') for (let k = 0; k < 3; k++) { g.rect(x + 8 + k * 4, y - 12 - (k === 1 ? 1 : 0), 4, 5, LIME[1]); g.rect(x + 8 + k * 4, y - 12 - (k === 1 ? 1 : 0), 3, 1, LIME[2]); g.rect(x + 11 + k * 4, y - 11, 1, 4, LIME[0]); }
   else if (load === 'goods') { g.rect(x + 8, y - 14, 6, 6, NEW[1]); g.rect(x + 8, y - 14, 6, 1, NEW[2]); g.rect(x + 8, y - 11, 6, 1, NEW[0]); g.rect(x + 15, y - 13, 5, 5, WALL.wood[1]); g.rect(x + 15, y - 12, 5, 1, LINE); g.rect(x + 15, y - 9, 5, 1, LINE); }
   else if (load === 'cover') for (let k = 0; k < 16; k++) { const up = Math.round(Math.sin(((k + 0.5) / 16) * Math.PI) * 5) + 4; g.rect(x + 6 + k, y - 8 - up, 1, up, k % 5 === 4 ? LIME[0] : LIME[k < 9 ? 2 : 1]); }
+  else if (load === 'logs') for (let k = 0; k < 7; k++) { const a = x + 7 + (k < 4 ? k * 4 - 1 : (k - 4) * 4 + 1), t = y - (k < 4 ? 12 : 15); g.rect(a, t, 3, 3, BEAM); g.rect(a, t, 2, 2, NEW[k % 3 ? 1 : 2]); }
   // the wheel
   for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
     const d = Math.hypot(i, j);
@@ -486,7 +488,7 @@ export function cart(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' |
 }
 
 /** The same cart seen from behind or from in front, for roads that run up and down the map. */
-export function cartEnd(g: Pix, x: number, y: number, load: '' | 'food' | 'goods' | 'cover', spin: number) {
+export function cartEnd(g: Pix, x: number, y: number, load: Load, spin: number) {
   const wood = WALL.wood;
   for (const a of [x, x + 14]) { g.rect(a, y - 9, 2, 10, BEAM); g.rect(a, y - 7 + spin * 3, 2, 1, wood[2]); g.rect(a, y - 2 + spin, 2, 1, wood[1]); }
   // the bed, looked into from above: floor boards between two raves, and the tailboard
@@ -496,6 +498,7 @@ export function cartEnd(g: Pix, x: number, y: number, load: '' | 'food' | 'goods
   g.rect(x + 2, y - 18, 12, 1, wood[1]);
   if (load === 'food') { g.rect(x + 3, y - 20, 5, 7, LIME[1]); g.rect(x + 8, y - 19, 5, 6, LIME[1]); g.rect(x + 5, y - 15, 6, 6, LIME[2]); g.rect(x + 3, y - 20, 4, 1, LIME[2]); g.rect(x + 8, y - 19, 4, 1, LIME[2]); g.rect(x + 7, y - 19, 1, 5, LIME[0]); g.rect(x + 5, y - 10, 6, 1, LIME[0]); }
   else if (load === 'goods') { g.rect(x + 4, y - 20, 8, 11, NEW[1]); g.rect(x + 4, y - 20, 8, 4, NEW[2]); g.rect(x + 4, y - 16, 8, 1, NEW[0]); g.rect(x + 4, y - 12, 8, 1, NEW[0]); }
+  else if (load === 'logs') for (let k = 0; k < 3; k++) { g.rect(x + 3 + k * 3 + (k & 1), y - 21, 3, 12, wood[k & 1]); g.rect(x + 3 + k * 3 + (k & 1), y - 21, 3, 1, NEW[2]); }
   g.rect(x + 2, y - 9, 12, 5, wood[1]);
   g.rect(x + 2, y - 9, 12, 1, wood[2]);
   g.rect(x + 2, y - 5, 12, 1, wood[0]);

@@ -8,7 +8,7 @@ import { SLOTS } from './render.ts';
 import { Pix, ink, inks } from './pix.ts';
 import { Land, ROCK, S, SEA, SEAWARD } from './land.ts';
 import { sailing } from './boats.ts';
-import { boatsIn, place, seaWay } from './given.ts';
+import { boatsIn, gangs, place, seaWay } from './given.ts';
 
 const ZOOMS = [3, 4, 5, 6, 8, 12, 16, 24];
 /** Roofs by how a house is built: thatch, slate or thatch on a frame, tiles. Light, dark. */
@@ -352,6 +352,17 @@ export class WorldMap {
         r(1, 0, 2, 0.5, '#6b4a2b'); // the shafts, and whoever pulls
         r(3, -3, 1, 1, '#e6b98f'); r(3, -2, 1, 2, '#5f7fa3');
         r(step ? 3 : 2.5, 0, 0.5, 2, '#4a321c'); r(step ? 3 : 4, 0, 0.5, 2, '#4a321c');
+      }
+    }
+
+    // townsfolk mending a road, or camping by a river until the bridge is up
+    for (const w of gangs(R.region, R.tick)) {
+      const X = Math.round(ox + ((w.i % R.region.w) + 0.5) * z), Y = Math.round(oy + (Math.floor(w.i / R.region.w) + 0.5) * z), hit = Math.floor(now / 300);
+      const r = (a: number, b: number, wd: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(Math.round(X + a * pk), Math.round(Y + b * pk), Math.ceil(wd * pk), Math.ceil(h * pk)); };
+      if (w.camp) for (let q = 0; q < 4; q++) r(-7 - q * 0.5, -3 + q, 1 + q, 1, q ? '#cbb88f' : '#e6d8b4');
+      for (let q = 0; q < w.n; q++) {
+        const a = -3 + q * 2, b = (q % 2) * 2 + 1, up = (hit + q) % 2;
+        r(a, b, 1, 1, '#e6b98f'); r(a, b + 1, 1, 2, ['#7a6a9a', '#5f7fa3', '#9a6a5a', '#5f8a6a'][q]); r(a + 1, b + (up ? -0.5 : 1), 0.5, 1.5, '#8a5a32');
       }
     }
 

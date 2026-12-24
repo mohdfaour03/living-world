@@ -9,23 +9,39 @@ import type { Building, Person } from '../sim/types.ts';
 /** Two more kinds of ground in a town: trees felled, and trees growing back. */
 export const STUMPS = 9, SAPLINGS = 10;
 type Hearth = Building & { logs?: number; cold?: boolean };
-/** Days of firewood stacked at a house, or undefined where nobody counts them. */
+/** Firewood stacked at a house, in days of an ordinary home's fire over the year, or undefined where nobody counts it. */
 export const logs = (b: Building) => (b as Hearth).logs;
 /** Nothing to burn today. */
 export const cold = (b: Building) => !!(b as Hearth).cold;
-/** How big the stack looks, 0 to 5. A winter has twelve days: from 4 on it would last through one. */
+/** Somebody out for wood: on the way there, cutting, or on the way home with it, on their back or with a cart. */
+export function fetching(p: Person): { cutting: boolean; load: boolean; cart: boolean } | null {
+  const a = p.act as Person['act'] & { load?: number; cart?: boolean };
+  return (a.kind as string) === 'wood' ? { cutting: a.arrived && a.load === undefined, load: (a.load ?? 0) > 0, cart: !!a.cart } : null;
+}
+/** What an ordinary home burns in the twelve days of a winter: one and a half times as much a day as over the year (woods.ts). */
+export const WINTER = 18;
+/** How big the stack looks, 0 to 5: a few armfuls, along the wall, on both sides of the door, and a lean-to beside the house. */
 export const stack = (b: Building) => { const n = logs(b) ?? 0; return n < 0.5 ? 0 : n < 4 ? 1 : n < 8 ? 2 : n < 12 ? 3 : n < 20 ? 4 : 5; };
 
 // ------------------------------------------------------------------ roads
 export interface Bridge { i: number; at: number; of: number; stone?: boolean }
-type Ways = Region & { cleared?: Uint8Array; worn?: Float32Array; bridges?: Bridge[] };
+interface Gang { ids: number[]; i: number; start: number; till: number; fund?: number }
+type Ways = Region & { cleared?: Uint8Array; worn?: Float32Array; bridges?: Bridge[]; paved?: { i: number; wear: number }[]; gangs?: Gang[] };
 /** Whether roads here are trodden, made and lost, or simply there. */
 export const roadsMade = (G: Region) => (G as Ways).worn !== undefined || (G as Ways).bridges !== undefined;
 export const bridges = (G: Region) => (G as Ways).bridges;
 /** Woods on the island: 0 as they were, 1 felled, 2 growing back. */
 export const cleared = (G: Region) => (G as Ways).cleared;
-/** How far a road has gone back to grass, 0 not at all to 1. */
-export const lost = (G: Region, i: number) => Math.max(0, Math.min(1, (G as Ways).worn?.[i] ?? 0));
+const PATH = 0.2, BARE = 0.5; // how bare the ground is where a line begins to show, and from where it is a track (ways.ts)
+/** How much grass is still or again in a road, 0 none to 1: `worn` says how bare the ground is, and a made road has a wear of its own. */
+export function lost(G: Region, i: number): number {
+  const { worn, paved } = G as Ways, k = G.road[i];
+  if (!worn || !k) return 0;
+  const n = k === 1 ? (BARE - worn[i]) / (BARE - PATH) : k === 2 ? (0.7 * (0.95 - worn[i])) / (0.95 - BARE) : 0.8 * (paved?.find((p) => p.i === i)?.wear ?? 0);
+  return Math.max(0, Math.min(1, n));
+}
+/** Townsfolk out mending a road, or camping at a river to build a bridge. The time they take includes the way there and back. */
+export const gangs = (G: Region, tick: number) => ((G as Ways).gangs ?? []).map((g) => ({ i: g.i, n: Math.min(4, g.ids.length), camp: g.fund !== undefined, f: (tick - g.start) / Math.max(1, g.till - g.start) })).filter((g) => g.f > 0.15 && g.f < 0.85);
 
 // ------------------------------------------------------------------ boats
 /** Carts and boats are kept as the life left in them: two of them half worn out are 1.0. One that is worn is still one that stands there. */
@@ -52,6 +68,8 @@ export function place(R: Realm, p: Party, back = 0): [number, number] {
 }
 
 // ------------------------------------------------------------------ helping hands
+/** A market place where nothing has been put up yet: they trade off a cart and a sheet on the ground. */
+export const openAir = (b: Building) => !!(b as Building & { stalls?: boolean }).stalls;
 /** At work on a house of their own, or on a neighbour's. */
 export const raising = (p: Person) => (p.act.kind as string) === 'raise';
 /** Who came to help today: people of this town, by id. */

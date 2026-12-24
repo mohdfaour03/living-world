@@ -117,7 +117,7 @@ export function tipHTML(sim: Simulation, b: Building): string {
     if (b.type === 'house' && b.made !== undefined) lines.push(SHORT[b.made]);
     if (b.wear !== undefined && (b.type === 'house' || b.wear > 0.55)) lines.push(b.wear > 0.55 ? bad(state(b)) : state(b));
     if (b.closed) lines.push('closed');
-    if (b.type === 'house' && b.residents.length && logs(b) !== undefined) lines.push(cold(b) ? bad('nothing to burn today') : `firewood for ${days(logs(b)!)}`);
+    if (b.type === 'house' && b.residents.length && logs(b) !== undefined) lines.push(cold(b) ? bad('nothing to burn today') : `${days(logs(b)!)} of firewood`);
     if (b.type === 'house') lines.push(b.residents.length ? `${b.residents.length} live${b.residents.length === 1 ? 's' : ''} here` : 'empty');
     else if (b.occupants.length) lines.push(`${b.occupants.length} inside`);
   }

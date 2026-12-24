@@ -4,9 +4,9 @@ import type { Building } from '../sim/types.ts';
 import { hash2 } from '../sim/rng.ts';
 import { Pix, ink, inks, patch, speck, tone, wobbleX } from './pix.ts';
 import { BEAM, COBBLE, DIRT, DOOR, GRASS, FLOWER, GLASS, LEAVES, LINE, MOSS, NEW, ROOF, S, SHUTTER, SNOW, WALL, look, ruinAge, shape, sight, stepOf, wallAt, wearOf } from './looks.ts';
-import { stack } from './given.ts';
+import { openAir, stack } from './given.ts';
 import { firewood } from './woods.ts';
-import { age, mending, rising, ruin, type Room, type Spot } from './sites.ts';
+import { LIME, age, cart, mending, rising, ruin, type Room, type Spot } from './sites.ts';
 
 interface Openings { windows: [number, number, number, number][]; chimney: [number, number] | null }
 export interface Sprite extends Openings { pix: Pix; spots: Spot[] }
@@ -232,12 +232,20 @@ function market(g: Pix, b: Building, season: number, day: number, out: Openings)
   }
   const nx = b.w > 3 ? 2 : 1, rows = b.h >= 3 ? 2 : 1;
   const sw = Math.floor((b.w * S - 6) / nx), sh = Math.floor((b.h * S - 4) / rows);
-  const up = b.work?.is === 'new' ? ((stepOf(b) + 0.5) / 8) * nx * rows : 99; // stalls finished so far
+  const bare = openAir(b), up = b.work?.is === 'new' || bare ? ((stepOf(b) + (bare ? 0 : 0.5)) / 8) * nx * rows : 99; // stalls finished so far
   for (let r = 0; r < rows; r++) for (let c = 0; c < nx; c++) {
     const x = X + 4 + c * sw, y = Y + 2 + r * sh, w = sw - 4, k = r * nx + c;
     const h = (q: number) => hash2(b.id * 50 + k * 9 + q, 21);
     const share = up - k; // of this one stall
     const wood = up < 99 ? NEW : WALL.wood;
+    if (share <= 0 && bare) { // until then a cart, and wares on a sheet
+      if (k === nx * rows - 1) { cart(g, x + Math.max(-2, (w - 26) >> 1), y + sh - 2, 'goods', 1, false); continue; }
+      g.rect(x + 2, y + sh - 11, w - 2, 7, LIME[1]);
+      g.rect(x + 2, y + sh - 11, w - 2, 1, LIME[2]);
+      g.shadeRect(x + 3, y + sh - 4, w - 3, 1, 0.75);
+      for (let i = 0; i < w - 7; i += 5) { g.rect(x + 4 + i, y + sh - 10 + (i % 2) * 2, 4, 3, goods[(i + k + b.id) % 5]); g.rect(x + 4 + i, y + sh - 8 + (i % 2) * 2, 4, 1, WALL.wood[0]); }
+      continue;
+    }
     if (share <= 0) { for (const a of [x + 1, x + w - 2]) g.rect(a, y + sh - 6, 1, 4, NEW[2]); continue; }
     if (fallen) { // posts at odd heights, a broken counter, a rag of awning
       for (const a of [x + 1, x + w - 2]) { const tall = Math.round((sh - 5) * Math.max(0, h(a - x) * 1.1 - t * 0.35)); g.rect(a, y + sh - 1 - tall, 2, tall, WALL.wood[0]); g.rect(a, y + sh - 1 - tall, 1, tall, WALL.wood[1]); }

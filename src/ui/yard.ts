@@ -8,9 +8,8 @@ import { TILE } from '../sim/world.ts';
 import { draught } from '../sim/home.ts';
 import { isPublic } from '../sim/sim.ts';
 import { esc } from '../sim/text.ts';
-import { SAPLINGS, STUMPS, boatsKnown, boatsOf, bridges, cartsOf, cleared, cold, logs, lost, onStocks, roadsMade } from './given.ts';
+import { SAPLINGS, STUMPS, WINTER, boatsKnown, boatsOf, bridges, cartsOf, cleared, cold, logs, lost, onStocks, roadsMade } from './given.ts';
 
-const WINTER = 12; // days
 const some = (n: number, one: string, many = `${one}s`) => `${n || 'no'} ${n === 1 ? one : many}`;
 const days = (n: number) => (n < 1 ? 'less than a day' : some(Math.floor(n), 'day'));
 const bad = (s: string) => `<span class="bad">${s}</span>`;
@@ -22,9 +21,9 @@ export function warmthHTML(sim: Simulation, b: Building): string {
   const n = logs(b);
   if (n === undefined) return '';
   const tight = 1 - draught(b);
-  let h = `<h3>Wood and warmth</h3><div class="bars">${bar('Firewood', n / WINTER, n < 0.05 ? 'none' : days(n))}${b.work?.is === 'new' ? '' : bar('Keeps cold out', tight, tight > 0.85 ? 'well' : tight > 0.55 ? 'fairly' : 'badly')}</div>`;
+  let h = `<h3>Wood and warmth</h3><div class="bars">${bar('Firewood', n / WINTER, n < 0.05 ? 'none' : `${days(n)}' worth`.replace("day' worth", "day's worth"))}${b.work?.is === 'new' ? '' : bar('Keeps cold out', tight, tight > 0.85 ? 'well' : tight > 0.55 ? 'fairly' : 'badly')}</div>`;
   if (cold(b) && b.residents.length) h += `<div class="facts">${bad('Nothing to burn today:')} the hearth is cold.</div>`;
-  else if (b.residents.length) h += `<div class="facts dim">${n >= WINTER ? 'Enough by the wall for a whole winter.' : sim.season === 3 ? 'The winter has twelve days.' : 'Not yet enough for a winter of twelve days.'}</div>`;
+  else if (b.residents.length) h += `<div class="facts dim">${n >= WINTER ? 'As much as an ordinary home burns in a winter.' : `A winter takes an ordinary home ${WINTER} days' worth.`}</div>`;
   return h;
 }
 
@@ -34,7 +33,7 @@ export function woodHTML(sim: Simulation): string {
   let h = '';
   if (homes.length) {
     const n = homes.map((b) => logs(b)!).sort((a, b) => a - b), none = homes.filter(cold).length;
-    h += `<div class="facts">The middle home has firewood for <b>${days(n[n.length >> 1])}</b>${none ? ` · ${bad(`${some(none, 'home')} without a fire today`)}` : ''}</div>`;
+    h += `<div class="facts">The middle home has <b>${days(n[n.length >> 1])}</b> of firewood${none ? ` · ${bad(`${some(none, 'home')} without a fire today`)}` : ''}</div>`;
   }
   const t = [0, 0, 0];
   for (const k of W.tiles) if (k === TILE.FOREST) t[0]++; else if (k === SAPLINGS) t[1]++; else if (k === STUMPS) t[2]++;
@@ -97,7 +96,7 @@ export function roadText(R: Realm, a: number, b: number): string {
   const span = (bridges(G) ?? []).filter((x) => over.has(x.i)), done = span.filter((x) => x.at >= x.of), stone = done.filter((x) => x.stone).length;
   const fords = path.filter((i) => G.tiles[i] === LAND.RIVER && !done.some((x) => x.i === i)).length;
   const say = [some < path.length * 0.4 ? bad('no road most of the way') : ['', 'a footpath', 'a cart track', 'a made road'][main] + (n[0] > path.length * 0.1 ? ', with gaps' : main > 1 && n[1] > path.length * 0.15 ? ', in places no more than a path' : '')];
-  if (some && grass / some > 0.4) say.push(bad('growing over'));
+  if (some && grass / some > 0.55) say.push(bad(main === 3 ? 'in bad repair' : 'hard to make out'));
   if (done.length) say.push(`${done.length} bridge${done.length === 1 ? '' : 's'}${stone ? (stone === done.length ? ' of stone' : `, ${stone} of stone`) : ''}`);
   if (fords && bridges(G)) say.push(`${fords} ford${fords === 1 ? '' : 's'}`);
   if (span.length > done.length) say.push('a bridge half built');

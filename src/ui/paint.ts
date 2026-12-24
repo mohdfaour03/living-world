@@ -7,7 +7,7 @@ import { hash2 } from '../sim/rng.ts';
 import { Pix, crown, ink, inks, patch, pine, speck, tone, wobbleX, wobbleY } from './pix.ts';
 import { BANK, BARK, BEAM, COBBLE, DIRT, DOOR, FLOWER, FOAM, GRASS, LEAVES, LINE, MOSS, PINE, PINERIM, RIM, S, SNOW, SOIL, SPROUT, WALL, WATER, cartsAt, look, ruinAge, sight, stepOf } from './looks.ts';
 import { picture, reach } from './houses.ts';
-import { SAPLINGS, STUMPS, boatsIn, logs, onStocks, stack } from './given.ts';
+import { SAPLINGS, STUMPS, boatsIn, cold, logs, onStocks, stack } from './given.ts';
 import { jetty, moored, quay, stocks } from './boats.ts';
 import { saplings, stump } from './woods.ts';
 import { cart, type Spot } from './sites.ts';
@@ -642,7 +642,7 @@ export function paintRoom(b: Building): HTMLCanvasElement {
   g.rect(mid - 3, h - 3, 6, 3, DOOR[2]);
   const table = (x: number, y: number, a: number, d: number) => { g.shadeRect(x + 1, y + d, a, 2, 0.7); g.rect(x, y, a, d, WALL.wood[2]); g.rect(x, y + d - 1, a, 1, WALL.wood[0]); };
   const bed = (x: number, y: number, k: number) => { g.rect(x, y, 7, 11, WALL.wood[0]); g.rect(x + 1, y + 1, 5, 3, ink('#efe8d8')); g.rect(x + 1, y + 4, 5, 6, RUG[k % 4]); };
-  const hearth = (x: number) => { g.rect(x, 2, 10, 8, WALL.stone[1]); g.rect(x + 2, 5, 6, 5, LINE); g.rect(x + 3, 7, 4, 3, ink('#e8803a')); g.rect(x + 4, 6, 2, 3, ink('#f7cf5a')); };
+  const hearth = (x: number) => { g.rect(x, 2, 10, 8, WALL.stone[1]); g.rect(x + 2, 5, 6, 5, LINE); if (cold(b)) g.rect(x + 3, 9, 4, 1, WALL.stone[0]); else { g.rect(x + 3, 7, 4, 3, ink('#e8803a')); g.rect(x + 4, 6, 2, 3, ink('#f7cf5a')); } }; // a cold one has ash in it
   if (b.type === 'house') {
     const n = Math.max(1, Math.min(b.residents.length, Math.floor((w - 20) / 9)));
     for (let k = 0; k < n; k++) bed(5 + k * 9, 9, b.id + k);

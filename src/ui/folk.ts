@@ -1,6 +1,7 @@
 // The people, as sprites. Each one keeps the same face, hair and build for life; clothes follow what they can afford.
 import type { Simulation } from '../sim/sim.ts';
 import type { Person } from '../sim/types.ts';
+import { fetching } from './given.ts';
 import { hash2 } from '../sim/rng.ts';
 import { Pix, ink } from './pix.ts';
 
@@ -272,6 +273,8 @@ export function kitOf(sim: Simulation, p: Person): string {
   if (p.id === sim.mayor) return 'chain';
   if (p.act.kind === 'protest') return 'sign';
   if (p.act.kind === 'shop') return 'basket';
+  const wood = fetching(p);
+  if (wood) return wood.cart ? 'shafts' : wood.load ? 'logs' : 'tool'; // out with an axe, home with a bundle
   const job = p.jobId >= 0 ? sim.world.buildings[p.jobId]?.type : '';
   if (p.act.kind === 'work') return job === 'farm' ? 'straw' : job === 'workshop' || job === 'tavern' || job === 'market' ? 'apron' : '';
   return '';
