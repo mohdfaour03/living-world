@@ -397,6 +397,7 @@ export function thought(sim: Simulation, p: Person): string {
     return pick(g[p.goal]);
   }
   if (p.away) {
+    if (sim.realm?.region.gangs.some((q) => q.id === p.away)) return pick(['Another load of stone, and then another.', 'The carts will have it rutted again by winter.', 'My own work is waiting at home.']);
     const army = sim.realm?.parties.find((q) => q.id === p.away)?.kind === 'army';
     return army ? pick(['Keep walking. Do not think.', 'I promised I would come back.', 'Everyone sings louder than they need to.']) : pick(['If the price holds, this pays for the winter.', 'Every bend in the road looks like a place for thieves.', 'New faces, new prices.']);
   }
