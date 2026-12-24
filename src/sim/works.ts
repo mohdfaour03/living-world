@@ -530,7 +530,9 @@ function upkeep(sim: Simulation, h: Building, day: number) {
     }
     if (!made) return;
   }
-  if ((day + h.id) % 6 || !(h.residents.length || h.landlord >= 0)) return;
+  // An empty house earns nothing and shelters nobody, so nobody sends for a builder, whoever owns it. That is all that sets it
+  // apart: no record says that empty houses decay faster, only that they are found in a worse state.
+  if ((day + h.id) % 6 || !h.residents.length) return;
   // The rest takes a builder, and so somebody who can pay one. With money to spare they would rather have it better than it was.
   const money = purse(sim, h);
   const top = best(sim);
