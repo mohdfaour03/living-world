@@ -36,6 +36,7 @@ const stick = (s: Pix, x0: number, y0: number, x1: number, y1: number, c: number
   for (let k = 0; k <= n; k++) s.set(Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), c);
 };
 
+const POLE = [ink('#d9b06a'), ink('#b98a48')]; // a fresh pole
 /** Both arms and a tool, at the top or the bottom of the stroke. face: -1 left, 1 right, 0 towards us, 2 away. */
 function stroke(s: Pix, tool: string, up: boolean, face: number, x: number, by: number, w: number, c: number, cD: number, skin: number) {
   if (tool === 'saw') { // two hands on the handle, to and fro across the log
@@ -52,8 +53,7 @@ function stroke(s: Pix, tool: string, up: boolean, face: number, x: number, by: 
     const d = up ? -2 : 0;
     s.rect(x - 1, by - 2 + d, 1, 4, c); s.set(x - 1, by - 3 + d, skin);
     s.rect(x + w, by - 2 + d, 1, 4, cD); s.set(x + w, by - 3 + d, skin);
-    stick(s, x + w, by - 4 + d, x + w + 2, by - 15 + d, HAFT);
-    stick(s, x - 1, by - 4 + d, x - 1, by - 13 + d, WOOD[0]);
+    for (let k = 0; k < 13; k++) s.rect(x + (w >> 1) + (k >> 2), by - 4 + d - k, 2, 1, POLE[k & 3 ? 0 : 1]);
     return;
   }
   if (face === 0 || face === 2) { // hammering at something behind them, or in front of us

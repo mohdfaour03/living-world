@@ -19,7 +19,7 @@ const blank = (b: Building) => new Pix(b.w * S + PAD.l + PAD.r, b.h * S + PAD.t 
 const kept = new Map<string, Sprite>();
 /** The picture of a building as it is today. `room`: whether there is space beside it for a trestle and for heaps. */
 export function picture(b: Building, season: number, day: number, room: Room): Sprite {
-  const key = `${b.type}${b.id}@${b.x},${b.y},${b.w},${b.h}/${season}/${room.left ? 1 : 0}${room.right ? 1 : 0}${stack(b) > 3 ? room.end ?? 1 : ''}/${sight(b, day)}`;
+  const key = `${b.type}${b.id}@${b.x},${b.y},${b.w},${b.h}/${season}/${room.left ? 1 : 0}${room.right ? 1 : 0}${b.work ? (room.front === false ? 'n' : 'f') : ''}${stack(b) > 3 ? room.end ?? 1 : ''}/${sight(b, day)}`;
   const old = kept.get(key);
   if (old) return old;
   if (kept.size > 900) kept.clear();

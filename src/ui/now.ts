@@ -72,11 +72,11 @@ export function doing(sim: Simulation, p: Person): string {
 }
 
 /** Who is at it, or what it is waiting for. */
-export function whose(sim: Simulation, b: Building): string {
+export function whose(sim: Simulation, b: Building, count = true): string {
   const w = b.work!;
   const shop = w.by >= 0 ? sim.world.buildings[w.by] : null;
   const n = w.crew.length;
-  const more = helpers(sim, b).length, also = more ? `, with ${more} neighbour${more === 1 ? '' : 's'} helping` : '';
+  const more = helpers(sim, b).length, also = more && count ? `, with ${more} neighbour${more === 1 ? '' : 's'} helping` : '';
   if (w.own) return w.go || more ? `the family is building it themselves${also}` : !w.bare && w.come < Math.min(w.goods, w.goods * (share(b) + 0.1)) - 1e-6 ? 'the family has nothing to build with today' : 'the family builds on the days it has free';
   if (w.go) return (shop ? `${esc(shop.name)}, ${n} at work` : `${n} of its own people at work`) + also;
   if (w.left < 1e-6) return 'done, handed over tomorrow';
@@ -109,8 +109,8 @@ export function tipHTML(sim: Simulation, b: Building): string {
   const lines: string[] = [];
   const w = b.work;
   if (w) {
-    lines.push(rising(b) && !begun(b) ? 'pegged out, nothing built yet' : `being ${{ new: 'built', mend: 'mended', again: 'built anew' }[w.is]}, ${pct(b)} done`, whose(sim, b));
-    if (helpers(sim, b).length) lines.push(`come to help: ${comers(sim, b, (id) => esc(`${sim.people[id].first} ${sim.people[id].last}`))}`);
+    lines.push(rising(b) && !begun(b) ? 'pegged out, nothing built yet' : `being ${{ new: 'built', mend: 'mended', again: 'built anew' }[w.is]}, ${pct(b)} done`, whose(sim, b, false));
+    if (helpers(sim, b).length) lines.push(`helping today: ${comers(sim, b, (id) => esc(`${sim.people[id].first} ${sim.people[id].last}`))}`);
     if (camping(b)) lines.push(`${b.residents.length} ${b.residents.length === 1 ? 'person camps' : 'people camp'} beside it`);
   } else if (b.ruin) lines.push(bad(b.built !== undefined ? `in ruins for ${years((sim.day - b.built) / DAYS_PER_YEAR)}` : 'in ruins'));
   else {

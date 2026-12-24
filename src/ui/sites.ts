@@ -227,7 +227,7 @@ function trestle(g: Pix, x: number, y: number) {
 }
 
 /** Room for the trestle to the left and for the heaps to the right: false where there is water, or a tree. */
-export interface Room { left: boolean; right: boolean; end?: -1 | 0 | 1 } // end: on which side of the house firewood can be stacked
+export interface Room { left: boolean; right: boolean; front?: boolean; end?: -1 | 0 | 1 } // front: no other house right before it. end: on which side of it firewood can be stacked
 
 /**
  * A building going up. Eight pictures: the plot pegged out, the footings, half a frame, the frame, the rafters,
@@ -316,15 +316,16 @@ export function rising(g: Pix, whole: Pix, holes: Hole[], flue: [number, number]
   const load = F === 'stone' && k < 5 ? 'hod' : k === 5 && F !== 'stone' ? 'bucket' : 'plank';
   spots.push({ x: right - 3, y: s.foot + 10, dir: 2, job: 'haul', to: [s.x0 + 8, s.foot + 6], load });
   spots.push({ x: s.x1 - 9, y: k >= 4 ? s.eave + 3 : s.foot + 3, dir: 1, job: F === 'stone' && k < 5 ? 'lay' : 'nail' });
-  // a crowd: two or three with poles under the frame, two more carrying, one at the timber, one up on the wall
-  const lift = F !== 'stone' && k > 0 && k < 5, more: Spot[] = [
-    { x: s.x0 + 5, y: s.foot + 5, dir: 1, job: lift ? 'lift' : k < 2 ? 'dig' : 'lay' },
-    { x: s.mid + 2, y: s.foot + 7, dir: 1, job: lift ? 'lift' : 'hew' },
-    { x: right + 6, y: s.foot + 15, dir: 2, job: 'haul', to: [s.x0 - 4, s.foot + 13], load },
-    { x: s.x1 - 1, y: s.foot + 6, dir: 1, job: lift ? 'lift' : 'nail' },
-    { x: s.X - 8, y: s.foot + 12, dir: 3, job: 'hew' },
-    { x: s.X - 16, y: s.foot + 17, dir: 3, job: 'haul', to: [s.mid, s.foot + 16], load: 'bucket' },
+  // a crowd: some inside the open frame heaving it up with poles or digging, some before the wall, others fetching and
+  // hewing. Where the next house stands right in front they keep to the plot itself
+  const open = k < 5, up = open && F !== 'stone' && k > 0, far = room.front === false ? 0 : 1;
+  const more: Spot[] = [
+    open ? { x: s.x0 + 8, y: s.back + 12, dir: 1, job: up ? 'lift' : k ? 'lay' : 'dig' } : { x: s.x0 + 6, y: s.foot + 4, dir: 1, job: 'lay' },
+    { x: s.mid + 2, y: s.foot + 4, dir: 1, job: up ? 'lift' : k ? 'lay' : 'dig' },
+    { x: right + 2, y: s.foot + 5 + far * 9, dir: 2, job: 'haul', to: [s.x0 + 2, s.foot + 5 + far * 8], load },
+    open ? { x: s.x1 - 7, y: s.back + 14, dir: 1, job: up ? 'lift' : k ? 'lay' : 'dig' } : { x: s.x1 - 3, y: s.foot + 4, dir: 1, job: 'nail' },
   ];
+  if (room.left) more.push({ x: s.X - 7, y: s.foot - 4 + far * 13, dir: 3, job: 'hew' }, { x: s.X - 10, y: s.foot + 2 + far * 14, dir: 3, job: 'haul', to: [s.mid, s.foot + 4 + far * 11], load: 'bucket' });
   for (const m of more) spots.push({ ...m, many: true });
   return spots;
 }

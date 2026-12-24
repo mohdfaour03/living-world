@@ -148,12 +148,16 @@ export class WorldMap {
   }
 
   private ports = new Map<number, [number, number][]>();
-  /** Where a town's boats lie: the water nearest to it, a few tiles of it, or none if it is too far inland. */
+  /** Where a town's boats lie: the sea if it is close by, else the river, and a few tiles of it. None if there is no water near. */
   private port(site: number): [number, number][] {
     let p = this.ports.get(site);
     if (p) return p;
     const G = this.realm.region, s = G.sites[site], near: [number, number, number][] = [];
-    for (let y = Math.max(0, s.y - 8); y <= Math.min(G.h - 1, s.y + 8); y++) for (let x = Math.max(0, s.x - 8); x <= Math.min(G.w - 1, s.x + 8); x++) if (G.tiles[y * G.w + x] <= LAND.SHALLOW) near.push([Math.hypot(x - s.x, y - s.y), x, y]);
+    for (let y = Math.max(0, s.y - 8); y <= Math.min(G.h - 1, s.y + 8); y++) for (let x = Math.max(0, s.x - 8); x <= Math.min(G.w - 1, s.x + 8); x++) {
+      const t = G.tiles[y * G.w + x], d = Math.hypot(x - s.x, y - s.y);
+      if (t <= LAND.SHALLOW) near.push([d, x, y]);
+      else if (t === LAND.RIVER) near.push([d + 4, x, y]);
+    }
     p = [];
     for (const [, x, y] of near.sort((a, b) => a[0] - b[0])) if (p.length < 5 && p.every(([a, b]) => Math.abs(a - x) + Math.abs(b - y) > 1)) p.push([x, y]);
     this.ports.set(site, p);

@@ -8,7 +8,7 @@ import { TILE } from '../sim/world.ts';
 import { draught } from '../sim/home.ts';
 import { isPublic } from '../sim/sim.ts';
 import { esc } from '../sim/text.ts';
-import { SAPLINGS, STUMPS, boatsKnown, boatsOf, bridges, cleared, cold, logs, lost, onStocks, roadsMade } from './given.ts';
+import { SAPLINGS, STUMPS, boatsKnown, boatsOf, bridges, cartsOf, cleared, cold, logs, lost, onStocks, roadsMade } from './given.ts';
 
 const WINTER = 12; // days
 const some = (n: number, one: string, many = `${one}s`) => `${n || 'no'} ${n === 1 ? one : many}`;
@@ -62,7 +62,7 @@ export function gearHTML(sim: Simulation): string {
   for (const b of sim.world.buildings) {
     if (b.gone) continue;
     if (onStocks(b) >= 0) stocks.push(b);
-    const c = Math.floor((b.carts ?? 0) + 1e-6), s = boatsOf(b);
+    const c = cartsOf(b), s = boatsOf(b);
     carts += c;
     boats += s;
     if (c || s) own.push({ b, c, s });

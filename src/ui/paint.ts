@@ -238,14 +238,16 @@ export class Layer implements Painting {
   /** What can be seen of a building and of the things standing round it. */
   private sign(b: Building): string {
     const s = sight(b, this.sim.day), room = b.work ? this.room(b) : null, hull = onStocks(b);
-    return cartsAt(b) || room || hull >= 0 ? `${s}|${this.stands(b)}|${hull}|${room?.left}${room?.right}${camping(b) ? (crowd(b) ? 'T' : 't') : ''}` : s;
+    return cartsAt(b) || room || hull >= 0 ? `${s}|${this.stands(b)}|${hull}|${room?.left}${room?.right}${room?.front}${camping(b) ? (crowd(b) ? 'T' : 't') : ''}` : s;
   }
   private room(b: Building) {
     const low = b.y + b.h;
     const beside = (x: number) => { const t = this.tile(x, low - 1); return t !== TILE.WATER && t !== TILE.FOREST && this.tile(x, low) !== TILE.WATER; };
     const below = this.tile(b.x + b.w - 1, low);
+    let front = true;
+    for (let x = b.x; x < b.x + b.w; x++) if (this.tile(x, low) === TILE.BUILDING || this.tile(x, low + 1) === TILE.BUILDING) front = false;
     const end = stack(b) < 4 ? 0 : this.tile(b.x + b.w, low - 1) === TILE.GRASS ? 1 : this.tile(b.x - 1, low - 1) === TILE.GRASS ? -1 : 0;
-    return { left: beside(b.x - 1), right: below !== TILE.WATER && below !== TILE.FOREST, end } as const;
+    return { left: beside(b.x - 1), right: below !== TILE.WATER && below !== TILE.FOREST, front, end } as const;
   }
   tile(x: number, y: number) {
     return this.T[Math.max(0, Math.min(this.th - 1, y + MARGIN)) * this.tw + Math.max(0, Math.min(this.tw - 1, x + MARGIN))];

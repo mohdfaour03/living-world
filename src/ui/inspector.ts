@@ -13,7 +13,7 @@ import { teachings, titheText } from '../sim/creed.ts';
 import { AXIS_NAME, HABIT_NAME, soft } from '../sim/culture.ts';
 import { rulerTitle } from '../sim/law.ts';
 import { comers, doing, idleFor } from './now.ts';
-import { boatsOf, helpers } from './given.ts';
+import { boatsOf, cartsOf, helpers } from './given.ts';
 import { benchHTML, warmthHTML } from './yard.ts';
 
 /** One row per value: which way someone leans, and how far. */
@@ -322,7 +322,7 @@ export function buildingHTML(sim: Simulation, b: Building): string {
     const n = Math.floor(fit.tools + 1e-6), hands = b.employees.length;
     facts.push(n >= hands ? `tools for everyone${n > hands ? `, and ${n - hands} to spare` : ''}` : `<span class="bad">tools for ${n || 'none'} of ${hands} hands</span>`);
   }
-  if (up && fit.carts !== undefined) facts.push(fit.carts >= 1 ? `${Math.floor(fit.carts)} cart${Math.floor(fit.carts) === 1 ? '' : 's'}` : 'no cart');
+  if (up && fit.carts !== undefined) facts.push(cartsOf(b) ? `${cartsOf(b)} cart${cartsOf(b) === 1 ? '' : 's'}` : 'no cart');
   if (up && boatsOf(b)) facts.push(`${boatsOf(b)} boat${boatsOf(b) === 1 ? '' : 's'}`);
   if (b.site !== undefined && sim.world.buildings[b.site]) facts.push(`its hands are building at ${blink(sim.world.buildings[b.site])}`);
   if (b.type === 'farm' && up) facts.push(`${b.stockFood.toFixed(0)} food in the granary`);
