@@ -433,10 +433,8 @@ function during(sim: Simulation, p: Person) {
         // the hour went into the building itself
       } else if (b.type === 'farm' && makeshift(b, out)) {
         // no workshop to be had, or no coin for one: the day goes into tools of their own
-      } else if (b.type === 'farm' && mow(sim, b, out)) {
-        // hay for the winter
       } else if (b.type === 'farm') {
-        const crop = 0.42 * out * skilled(p, true, cover) * run * sim.seasonMult * Math.min(1, 8 / b.employees.length) * teamed(b);
+        const crop = mow(sim, b, out) ? 0 : 0.42 * out * skilled(p, true, cover) * run * sim.seasonMult * Math.min(1, 8 / b.employees.length) * teamed(b);
         b.stockFood += crop;
         sim.reaped += crop;
       }
