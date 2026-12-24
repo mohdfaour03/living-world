@@ -15,7 +15,7 @@ import { borrow } from './economy.ts';
 import { siteOf } from './works.ts';
 import { errand, setOut, type Errand } from './woods.ts';
 import { BREAD, milling, shoulder, type Grist } from './mills.ts';
-import { bagOf, begin, carryOn, decide, leanOn, nearest, owl, pickFriend, runDown, wouldBuy } from './mind.ts';
+import { bagOf, begin, carryOn, decide, leanOn, nearest, owl, pickFriend, rising, runDown, wouldBuy } from './mind.ts';
 
 /**
  * The switches of the head in the towns, all off as the world is played. gates: the old order for the hungry who cannot pay stays a
@@ -72,8 +72,11 @@ const ownNight = (p: Person, age: number, hour: number) => { const late = clamp(
 /** Health with the illness counted in: what it will still take off them by the rule of body() in sim.ts, so that being treated shows at once. */
 const wellness = (sim: Simulation, q: Person, age: number) =>
   (q.sick ? Math.max(0, q.health - q.sick.sev * 0.035 * (age > 60 ? 1.6 : age < 5 ? 1.3 : 1) * Math.max(0, q.sick.days)) : q.health);
-let KIDS = 0; // how many are in the care of whoever was looked at last
-/** How those in one's care are: their own children under sixteen who are in town, by hunger and health alike. 1 with nobody to care for. GUESS: the mean of them all. */
+/**
+ * How those in one's care are: their own children under sixteen who are in town, by hunger and health alike. 1 with nobody to care
+ * for. GUESS: the mean of them all. It is felt, so it counts in how badly off somebody is. But a child eats by its own doing, so
+ * nothing a carer does is credited with it here: what came of a way never names this need (see close()).
+ */
 function careOf(sim: Simulation, p: Person): number {
   let n = 0, s = 0;
   for (const id of p.children) {
@@ -82,7 +85,6 @@ function careOf(sim: Simulation, p: Person): number {
     const age = sim.age(c);
     if (age < 16) { n++; s += (c.hunger + wellness(sim, c, age)) / 2; }
   }
-  KIDS = n;
   return n ? s / n : 1;
 }
 /** The eight levels of a person now, 0 to 1 and 1 fully met. Fills `to` and hands it back. */
@@ -112,7 +114,6 @@ interface Note {
   pack: number; // the bread in their bag then
   bread: number; logs: number; flour: number; // what their own hands have put into a house, or taken out of it, since
   job: boolean; // whether they had a place at work then
-  kids: number; // how many were in their care then
   eve: number[] | null; // health, comfort, care, standing and coin on the last tick of the day
 }
 /** What days with a place at work have brought somebody, and days without, and how long their places have lasted. */
@@ -166,6 +167,7 @@ function old(S: Town, sim: Simulation, p: Person, age: number): void {
 
 // ------------------------------------------------------------------ ten minutes of a life, with the note kept
 let ME: Person | null = null; // whose ten minutes these are
+let NEXT: Note | null = null; // the note of what ME is about to begin, while it is being begun
 let HOME: Building | null = null, HEARTH: Building | null = null, F0 = 0, G0 = 0, L0 = 0; // their pantry and the stack they carry wood to, and what was there before they did anything
 const NOW: number[] = [], THEIRS: number[] = [], W_THEN: number[] = [], W_NOW: number[] = [];
 const OUT: lore.Outcome = { came: 1, ticks: 0, kinds: [], amounts: [] };
@@ -190,11 +192,6 @@ export function lived(sim: Simulation, p: Person): void {
   const h0 = p.hunger, e0 = p.energy, c0 = p.social, f0 = p.fun;
   runDown(sim, p);
   if (n) { n.add[0] += h0 - p.hunger; n.add[1] += e0 - p.energy; n.add[2] += c0 - p.social; n.add[3] += f0 - p.fun; }
-  // a child's body runs down too, and that is no doing of whoever cares for it
-  if (h0 > p.hunger && p.parents.length && sim.day - p.birthDay < 16 * DAYS_PER_YEAR) for (const id of p.parents) {
-    const m = S.notes[id];
-    if (m && m.kids) m.add[NEED.care] += (h0 - p.hunger) / 2 / m.kids;
-  }
   ME = p; HOME = sim.home(p); HEARTH = p.act.kind === 'wood' ? sim.world.buildings[p.act.dest] : HOME;
   F0 = HOME ? HOME.food : 0; G0 = HOME ? HOME.flour ?? 0 : 0; L0 = HEARTH ? HEARTH.logs ?? 0 : 0;
   carryOn(sim, p);
@@ -258,7 +255,7 @@ function daily(S: Town, sim: Simulation, p: Person, h: lore.Head): void {
 /** How they stand now, before anything is begun. The way is written in when it is known. */
 function note(sim: Simulation, p: Person, age: number, hour: number): Note {
   const lv = levelsOf(sim, p);
-  return { deed: -1, what: 0, wth: 0, part: (hour / 4) | 0, tick: sim.tick, seen: sim.tick, lv, add: [0, 0, 0, 0, 0, 0, 0, 0], rest: WEIGHTS[1] * (ownNight(p, age, hour) ? NIGHT : 1), coin: p.money, pack: p.pack, bread: 0, logs: 0, flour: 0, job: p.jobId >= 0, kids: KIDS, eve: null };
+  return { deed: -1, what: 0, wth: 0, part: (hour / 4) | 0, tick: sim.tick, seen: sim.tick, lv, add: [0, 0, 0, 0, 0, 0, 0, 0], rest: WEIGHTS[1] * (ownNight(p, age, hour) ? NIGHT : 1), coin: p.money, pack: p.pack, bread: 0, logs: 0, flour: 0, job: p.jobId >= 0, eve: null };
 }
 function file(S: Town, p: Person, n: Note, deed: number, where: number): void {
   n.deed = deed; n.what = DEEDS[deed].what; n.wth = where;
@@ -293,7 +290,7 @@ function close(S: Town, sim: Simulation, p: Person): void {
   const lv = levelsOf(sim, p, NOW), K = OUT.kinds, A = OUT.amounts, rose: number[] = [];
   K.length = A.length = 0;
   const put = (kind: number, d: number) => { if (d > 1e-9 || d < -1e-9) { K.push(kind); A.push(d); } };
-  for (let j = 0; j < NEEDS; j++) put(lore.need(j), (rose[j] = lv[j] - n.lv[j] + n.add[j]));
+  for (let j = 0; j < NEEDS; j++) if (j !== NEED.care) put(lore.need(j), (rose[j] = lv[j] - n.lv[j] + n.add[j])); // how the children fare is their own doing
   const coin = p.money - n.coin, bread = n.bread + p.pack - n.pack, place = n.deed === DEED.seek && !n.job && p.jobId >= 0 ? 1 : 0;
   put(STUFF.coin, coin); put(STUFF.bread, bread); put(STUFF.flour, n.flour); put(STUFF.place, place);
   if (n.deed !== DEED.wood || n.wth === ROLE.home) put(STUFF.wood, n.logs); // wood carried to another hearth is not theirs
@@ -313,6 +310,32 @@ function onTheSpot(S: Town, sim: Simulation, p: Person, h: lore.Head, n: Note, d
   OUT.came = coin > 1e-9 ? 1 : 0; OUT.ticks = 0;
   learnt(S, sim, p, h, n);
   S.notes[p.id] = was;
+}
+
+/**
+ * A bite without leaving off work, and a bite of what was just bought (lunch and snack in mind.ts), are eating all the same. Where
+ * it came out of the pantry or the bag it is a doing of its own on the spot, and no part of what the work or the errand brought:
+ * or the bread that went into the lunch would be taken for something that went into earning the pay. A bite sent for from the
+ * market stays with the work, as coins that went.
+ */
+export function bite(sim: Simulation, p: Person, lunch: (sim: Simulation, p: Person) => void): void {
+  const S = town(sim), n = S.notes[p.id] ?? (ME === p ? NEXT : null), h = p.head;
+  if (!n || !h || ME !== p) return lunch(sim, p);
+  pour(n);
+  const m = note(sim, p, sim.age(p), sim.hour), fun = p.fun;
+  lunch(sim, p);
+  pour(m);
+  const bread = m.bread + p.pack - m.pack, ate = p.hunger - m.lv[0];
+  if (!(bread < -1e-9)) { n.bread += m.bread; n.flour += m.flour; return; } // nothing eaten, or bought: it stays with the work
+  m.deed = DEED.eat; m.what = STUFF.bread; m.wth = p.act.kind === 'raise' ? ROLE.site : p.act.kind === 'shop' ? ROLE.market : ROLE.job;
+  const K = OUT.kinds, A = OUT.amounts;
+  K.length = A.length = 0;
+  K.push(lore.need(NEED.hunger), STUFF.bread); A.push(ate, bread);
+  if (m.flour < -1e-9) { K.push(STUFF.flour); A.push(m.flour); }
+  if (p.fun - fun < -1e-9) { K.push(lore.need(NEED.fun)); A.push(p.fun - fun); }
+  OUT.came = ate > 1e-9 ? 1 : 0; OUT.ticks = 0;
+  learnt(S, sim, p, h, m);
+  n.add[NEED.hunger] -= ate; n.add[NEED.fun] -= p.fun - fun; n.pack += p.pack - m.pack;
 }
 
 /** Somebody else's choice ended what this person was at: their partner asked them out. What they were at is over, and this is what they do now. */
@@ -368,7 +391,9 @@ export function onward(sim: Simulation, p: Person): void {
   close(S, sim, p);
   if (chooses(S, sim, p, age)) return pick(S, sim, p, h, age);
   const n = note(sim, p, age, sim.hour), last = p.journal[p.journal.length - 1];
+  NEXT = n;
   old(S, sim, p, age);
+  NEXT = null;
   // inside decide() the hungry who cannot pay borrow, or are helped out by a friend, before anything is begun
   for (let i = p.journal.length - 1; i >= 0 && p.journal[i] !== last && p.journal[i].t === tick; i--) {
     const e = p.journal[i];
@@ -444,9 +469,9 @@ const go = (...a: Parameters<typeof begin> extends [Simulation, Person, ...infer
  * with today's place and today's length of stay, so every length here is a RULE that stayed. Call facts() or look() first.
  */
 export const DEEDS: Deed[] = [
-  { // eat, at home or from the bag
+  { // eat, at home or from the bag. A bite at work is the same deed at another place, and nobody can set out for that one (see bite())
     what: STUFF.bread, at: [ROLE.home],
-    can: () => fed(),
+    can: (at) => at === ROLE.home && fed(),
     begin: () => go('eat', C.home ?? C.sim.world.buildings[C.p.inside], 3),
   },
   { // eat out. FACT: the kitchen serves from six
@@ -454,9 +479,9 @@ export const DEEDS: Deed[] = [
     can: () => !!C.tavern && C.hour >= 6 && C.tavern.stockFood >= 1 && C.p.money >= C.tavern.priceFood,
     begin: () => go('eat', C.tavern!, 4),
   },
-  { // sleep
+  { // sleep. FACT, from during() in mind.ts: by day a body that is rested wakes at once, and so does one that is starving at any hour
     what: STUFF.none, at: [ROLE.home],
-    can: () => true,
+    can: () => { const tod = C.sim.tick % TICKS_PER_DAY; return C.p.hunger >= 0.05 && !(C.p.energy >= 1 && tod >= rising(C.sim, C.p) && tod < 126); },
     begin: () => go('sleep', C.base, 48),
   },
   { // stay home
@@ -591,7 +616,10 @@ function pick(S: Town, sim: Simulation, p: Person, h: lore.Head, age: number): v
       if (DEEDS[DEED.borrow].can(ROLE.lender)) { deed = DEED.borrow; at = ROLE.lender; }
       else if (!(C.tried & 2)) { deed = DEED.lean; at = ROLE.friend; }
     }
-    if (DEEDS[deed].begin(at)) return file(S, p, n, deed, at);
+    NEXT = n;
+    const began = DEEDS[deed].begin(at);
+    NEXT = null;
+    if (began) return file(S, p, n, deed, at);
     // done on the spot: that was a doing of its own, and they choose again as they stand now
     C.tried |= deed === DEED.borrow ? 1 : 2;
     onTheSpot(S, sim, p, h, n, deed, at, p.money - n.coin);

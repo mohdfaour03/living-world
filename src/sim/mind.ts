@@ -16,7 +16,7 @@ import { FORCE, SHARE } from './culture.ts';
 import { chop, errand, setOut } from './woods.ts';
 import { bread, grist, milling, millwork, shoulder, unload } from './mills.ts';
 import { mow, teamed } from './herds.ts';
-import { LORE, lived, onward } from './deeds.ts';
+import { LORE, bite, lived, onward } from './deeds.ts';
 
 // ------------------------------------------------------------------ being somewhere
 function placeInside(p: Person, b: Building) {
@@ -81,7 +81,7 @@ export function owl(p: Person, age: number): number {
   return own + stage;
 }
 
-const rising = (sim: Simulation, p: Person) => Math.round(clamp(35 + owl(p, sim.age(p)) * 4.5, 26, 47));
+export const rising = (sim: Simulation, p: Person) => Math.round(clamp(35 + owl(p, sim.age(p)) * 4.5, 26, 47));
 
 /** Good company is worth less to someone who can barely keep their eyes open. Drudgery is drudgery either way. */
 const joy = (k: number, energy: number) => (k > 0 ? k * (0.3 + 0.9 * Math.min(1, energy * 1.3)) : k);
@@ -375,6 +375,16 @@ export function wouldBuy(sim: Simulation, p: Person, b: Building): boolean {
   return loaves(sim, p, b, home, have, size) > 0 || fancies(sim, p, b, size, p.money);
 }
 
+/** Somebody hungry eats of what they have just bought before it is put away. */
+function snack(sim: Simulation, p: Person) {
+  const home = sim.home(p);
+  const part = home ? portion(sim, p, home) : 1;
+  if (home) { home.food -= part; bread(p, home, part); }
+  else p.pack -= 1;
+  p.hunger = Math.min(1, p.hunger + 0.55 * part);
+  sim.log(p, 'snack', part < 1 ? { n: part } : undefined);
+}
+
 function shopAt(sim: Simulation, p: Person, b: Building) {
   const home = sim.home(p);
   const { food: have, size } = larder(sim, p, home);
@@ -391,13 +401,7 @@ function shopAt(sim: Simulation, p: Person, b: Building) {
     if (home) home.food += q;
     else p.pack += q;
     sim.log(p, 'bought', { n: q, m: cost, b: b.id });
-    if (p.hunger < 0.4) {
-      const part = home ? portion(sim, p, home) : 1;
-      if (home) { home.food -= part; bread(p, home, part); }
-      else p.pack -= 1;
-      p.hunger = Math.min(1, p.hunger + 0.55 * part);
-      sim.log(p, 'snack', part < 1 ? { n: part } : undefined);
-    }
+    if (p.hunger < 0.4) (LORE.watch || LORE.choose ? bite(sim, p, snack) : snack(sim, p));
   }
   const gp = b.priceGoods;
   if (fancies(sim, p, b, size, p.money)) {
@@ -481,14 +485,14 @@ function during(sim: Simulation, p: Person) {
         if (!craft(b, out)) b.stockGoods += made; // what has been ordered comes first
       }
       if (p.skill < 1) p.skill += 0.00004 * p.mods.learning * (p.goal === 'craft' ? 1.6 : 1) * (0.7 + p.edu * 0.6);
-      if (p.hunger < 0.3) lunch(sim, p);
+      if (p.hunger < 0.3) (LORE.watch || LORE.choose ? bite(sim, p, lunch) : lunch(sim, p));
       p.fun = Math.max(0, p.fun - p.h[1] * 0.0014); // long hours are paid for somewhere
       maybeInteract(sim, p, b, 0.015);
       break;
     }
     case 'raise':
       if (!stint(sim, p, b)) a.until = sim.tick;
-      if (p.hunger < 0.3) lunch(sim, p);
+      if (p.hunger < 0.3) (LORE.watch || LORE.choose ? bite(sim, p, lunch) : lunch(sim, p));
       maybeInteract(sim, p, b, 0.015); // as among people at work
       break;
     case 'grind':
