@@ -31,8 +31,16 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
 - **Against version 22, with everything but iron, animals and mills** (160 worlds of 20 years, years 6 to 20, commit 59f5e82): deaths +16.4% (13.0 to 20.0), from 19.4 to 22.5 per 1,000 a year;
   hungry days +41% (22 to 65), from 0.64 to 0.91%; bread +10%; 7% fewer people. Real villages had 25 to 33 deaths per 1,000. This is what it costs that houses, tools, carts, fuel and
   roads have to be made, less what shared meals gave back. It is not on the live site.
-- **What is imposed by hand** is listed in [by-hand.md](by-hand.md): an audit of 24 December found 355 separate impositions, 247 of which fix an outcome or shape it strongly. The plan to work
-  the list down is in [dynamic-plan.md](dynamic-plan.md).
+- **What is imposed by hand** is listed in [by-hand.md](by-hand.md): 394 things, 355 of them found by an audit of 24 December, of which 247 fix an outcome or shape it strongly. The plan
+  to work the list down is in [dynamic-plan.md](dynamic-plan.md).
+- **Round one of that plan is in the code and switched off** (branch `dyn`). Every person can carry a list of ways they know how to do, with what they believe
+  comes of each, learned by doing, seeing and being told (`src/sim/lore.ts`), and towns can choose by it in place of the hand-made scoring (`src/sim/deeds.ts`,
+  switches `LORE`). With the switches off the world is the same to the last digit. **With choosing on, towns do not live:** in four small worlds about six times
+  as many people died, because people came to believe that a day's work costs more than it brings. No number was moved to hide it. What was seen, and the seven
+  suspected causes, are in [lore.md](lore.md). By the count of rows the round put more on the list than it took off.
+- **Invention.** An exact count shows that the old experiment with materials could never go far: its rules allow 1,329 different things, and beyond two deeds
+  from raw stuff only six real steps ([frontier.md](frontier.md)). A deeper description of nature is written and not yet proved: 28 stuffs, 19 deeds, one law
+  of work ([nature.md](nature.md)). Nothing in the towns uses either; the list of 16 ideas is still there.
 - **The six corrections of older rules cost nothing that can be shown** (160 worlds: deaths +1.3%, -1.9 to 4.6, with all six against none). Working remembered ways out afresh when something is
   built may cost a little (+2.8%, 0.0 to 5.5): before, people walked through walls that had gone up since.
 - All sets of rules are listed in `src/sim/rules.ts`. With every one of them off, the world is version 22 to the last digit.
