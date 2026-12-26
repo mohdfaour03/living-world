@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const ASK = { ask: true };
 const VARIANTS = {
   base: {}, ask: ASK, alone: { ...ASK, mates: 0 }, mateshalf: { ...ASK, mates: 0.3 }, matesdouble: { ...ASK, mates: 1.2 }, nowound: { ...ASK, wound: 0 },
-  woundhalf: { ...ASK, wound: 0.5 }, wounddouble: { ...ASK, wound: 2 }, easier: { ...ASK, line: 1.15 }, harder: { ...ASK, line: 1.55 },
+  woundhalf: { ...ASK, wound: 0.5 }, wounddouble: { ...ASK, wound: 2 }, easier: { ...ASK, line: 1.07 }, harder: { ...ASK, line: 1.47 },
 };
 const LINE = [0.95, 1.05, 1.15, 1.25, 1.35, 1.45, 1.55, 1.65, 1.75];
 const [mode, ...rest] = process.argv.slice(2);
@@ -25,7 +25,7 @@ if (mode === 'run') {
     const pool = R.towns[a].living.filter((p) => R.fit(R.towns[a], p));
     now = { fit: pool.length, wound: R.remembers(a, b), n: 0 };
     // how many would have come if everybody had been asked, for a row of lines, on dice of its own so that the world goes on as it would have
-    if (variant === 'base') { const was = CALL.line; now.would = LINE.map((l) => { CALL.line = l; return answer(R.towns[a], pool, b, true, new RNG(w.id * 97 + R.day)).length; }); CALL.line = was; }
+    if (variant === 'base') { const was = CALL.line; now.would = LINE.map((l) => { CALL.line = l; return answer(R.towns[a], pool, b, true, new RNG(w.id * 97 + R.day)).length; }); CALL.line = was; const m = CALL.mates; CALL.mates = 0; now.lone = LINE.map((l) => { CALL.line = l; return answer(R.towns[a], pool, b, true, new RNG(w.id * 97 + R.day)).length; }); CALL.mates = m; CALL.line = was; }
     if (!marches.has(w.id)) marches.set(w.id, []); marches.get(w.id).push(now);
     march(w, a, b); now = null;
   };
@@ -60,6 +60,7 @@ if (mode === 'run') {
     if (f.length) console.log(`  share who answered a first call, by tenths of calls: ${[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map((x) => pc(at(f, x))).join(' ')}`);
     const M = A.flatMap((w) => w.wars.map((x) => x.marches[0]).filter((m) => m?.would && m.fit > 5));
     if (M.length) console.log(`  had everybody been asked at the same first calls, share who would have gone, mean and calls with under a fifth, by CALL.line: ${LINE.map((l, i) => `${l}: ${pc(mean(M.map((m) => m.would[i] / m.fit)))}, ${pc(M.filter((m) => m.would[i] / m.fit < 0.2).length / M.length)}`).join('; ')}`);
+    if (M.length && M[0].lone) console.log(`  the same with friends worth nothing: ${LINE.map((l, i) => `${l}: ${pc(mean(M.map((m) => m.lone[i] / m.fit)))}, ${pc(M.filter((m) => m.lone[i] / m.fit < 0.2).length / M.length)}`).join('; ')}`);
     const P = v === 'base' ? [] : base.map((o) => [o, A.find((w) => w.seed === o.seed)]).filter((p) => p[1]);
     for (const [name, g, show] of LINES) {
       const x = g(A); let more = '';

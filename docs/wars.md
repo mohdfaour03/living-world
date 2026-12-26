@@ -21,6 +21,10 @@ average is matched. How unequal the calls are, how wars grow and how deadly they
 
 **What is counted.** Only wars that came to a battle. Calls that nobody answers are counted apart, or a rule could pass by calling wars nobody comes to.
 
+**What the pilot gave.** 40 worlds, 284 wars called: 15% of those fit answered a first call under the old rule. Asked at the same calls, 16% would have
+gone with the line at 1.25 and 11% at 1.35. So the line is 1.27. Under the old rule itself the deadliest fifth took 69% of the lives (64 to 73) in the pilot,
+and 42% marched in later calls.
+
 ## Expectations, written before any world had been run with the switch on and a war in it
 160 new worlds of 20 years, seeds `wars`: the old rule (`base`), the new (`ask`), and the new with friends worth nothing (`alone`).
 1. The deadliest fifth of wars takes 60 to 95% of the lives, as in reality.

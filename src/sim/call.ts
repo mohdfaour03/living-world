@@ -12,7 +12,7 @@ export const CALL = {
   ask: false, // everybody who is fit to fight is asked, and may stay at home
   mates: 0.6, // what it is worth that all of one's friends and kin who could go are going. A guess
   wound: 1, // what it is worth to hold as much against that town as anybody can. A guess
-  line: 1.35, // how much has to speak for going. Set so that as many go to a first battle, on average, as under the old rule
+  line: 1.27, // how much has to speak for going. Set from 40 worlds so that as many go to a first battle, on average, as under the old rule (15%)
 };
 
 /**
