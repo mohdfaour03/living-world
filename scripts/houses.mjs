@@ -173,7 +173,8 @@ if (mode === 'run') {
   const at = (a, q) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(q * a.length))];
   // worlds, not towns or years, are the independent things, so every range comes from drawing whole worlds again
   let q = 7; const draw = () => ((q = (q * 48271) % 2147483647) / 2147483647);
-  const spread = (n, f, show) => { const r = []; for (let k = 0; k < 1000; k++) { const v = f(Array.from({ length: n }, () => Math.floor(draw() * n))); if (Number.isFinite(v)) r.push(v); } r.sort((a, b) => a - b); return n > 1 && r.length ? `(${show(r[Math.floor(r.length * 0.025)])} to ${show(r[Math.floor(r.length * 0.975)])})` : ''; };
+  let ends = [0, 0]; // of the last range, before rounding
+  const spread = (n, f, show) => { const r = []; for (let k = 0; k < 1000; k++) { const v = f(Array.from({ length: n }, () => Math.floor(draw() * n))); if (Number.isFinite(v)) r.push(v); } r.sort((a, b) => a - b); ends = [r[Math.floor(r.length * 0.025)], r[Math.floor(r.length * 0.975)]]; return n > 1 && r.length ? `(${show(r[Math.floor(r.length * 0.025)])} to ${show(r[Math.floor(r.length * 0.975)])})` : ''; };
   const range = (A, f, show = pc) => { const v = f(A); return Number.isFinite(v) ? `${show(v)} ${spread(A.length, (d) => f(d.map((i) => A[i])), show)}`.trim() : 'none'; };
   // a town-year: what stood at the end of it and what happened in it
   const years = (A) => A.flatMap((w) => w.towns.flatMap((t) => t.year.slice(1))), tot = (A, k) => sum(years(A).map((y) => (typeof k === 'string' ? y[k] ?? 0 : k(y)))), per = (k, m) => (A) => tot(A, k) / tot(A, m);
@@ -233,13 +234,16 @@ if (mode === 'run') {
   for (const v of Object.keys(VARIANTS)) {
     const P = old.map((o) => [o, W.find((w) => w.variant === v && w.seed === o.seed)]).filter((p) => p[1]); if (v === BASE || !P.length) continue;
     const pair = (f, d) => [0, 1].map((k) => f(d.map((i) => P[i][k])));
+    let beyond = 0; const clear = () => ends[0] > 0 || ends[1] < 0;
     console.log(`  ${v} (${P.length} pairs)`);
     for (const [name, f, show, how, cause] of LINES) {
-      const [a, b] = pair(f, P.map((_, i) => i)), by = [];
-      if (how.includes('-')) by.push(`${b >= a ? '+' : ''}${show(b - a)} ${spread(P.length, (d) => { const [x, y] = pair(f, d); return y - x; }, show)}`.trim());
-      if (how.includes('%') && a) by.push(`${b >= a ? '+' : ''}${pc(b / a - 1)} ${spread(P.length, (d) => { const [x, y] = pair(f, d); return y / x - 1; }, pc)}`.trim());
+      const [a, b] = pair(f, P.map((_, i) => i)), by = []; let sure = false;
+      if (how.includes('-')) by.push(`${b >= a ? '+' : ''}${show(b - a)} ${spread(P.length, (d) => { const [x, y] = pair(f, d); return y - x; }, show)}`.trim()), sure ||= clear();
+      if (how.includes('%') && a) by.push(`${b >= a ? '+' : ''}${pc(b / a - 1)} ${spread(P.length, (d) => { const [x, y] = pair(f, d); return y / x - 1; }, pc)}`.trim()), sure ||= clear();
       if (cause) by.push(['small children', 'others', 'the old'].map((g) => [g, ...pair((A) => dead(A, (k) => k === `${g}: ${cause}`), P.map((_, i) => i))]).filter((x) => x[1] || x[2]).map((x) => `${x[0]} ${n1(x[1])} to ${n1(x[2])}`).join(', '));
-      console.log(`    ${name.padEnd(32)} ${show(a).padStart(6)} to ${show(b).padStart(6)}   ${by.filter(Boolean).join('; ')}`);
+      console.log(`    ${name.padEnd(32)} ${show(a).padStart(6)} to ${show(b).padStart(6)}   ${by.filter(Boolean).join('; ')}${sure ? '  *' : ''}`);
+      if (sure) beyond++;
     }
+    console.log(`    * a range that leaves none out, before rounding: ${beyond} of ${LINES.length} lines`);
   }
 }

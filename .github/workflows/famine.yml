@@ -64,12 +64,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - uses: actions/download-artifact@v4
-        with:
-          path: out
-          merge-multiple: true
-          run-id: ${{ inputs.from || github.run_id }}
-          github-token: ${{ inputs.from && github.token || '' }}
+      - if: ${{ !inputs.from }}
+        uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      # the action above stops at 100 worlds when they come from another run
+      - if: ${{ inputs.from }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: |
+          gh run download "$FROM" --repo "$GITHUB_REPOSITORY" --dir got
+          mkdir out; mv got/*/*.json out/
+          echo "$(ls got | wc -l) worlds, $(ls out | wc -l) files; the run holds $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FROM/artifacts?per_page=1" --jq .total_count) worlds"
       - env:
           SCRIPT: ${{ inputs.script }}
           AGAINST: ${{ inputs.against }}
