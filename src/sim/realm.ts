@@ -19,6 +19,7 @@ import { KINDS, WORKS, ownHouse, roomIn } from './works.ts';
 import { together } from './hands.ts';
 import { needed } from './care.ts';
 import { MENDED } from './mended.ts';
+import { CALL, answer } from './call.ts';
 import { BACK, TOOLS, askCart, cartAt, hire, leaveCart, lend, roadWear } from './tools.ts';
 import { recall, stepWays, tread } from './ways.ts';
 import { nailsIn, pack, rust, unload } from './iron.ts';
@@ -1316,15 +1317,20 @@ export class Realm {
   private march(w: War, a: number, b: number) {
     const heat = w.heat ?? 0.7;
     const people: Elsewhere[] = [];
+    let came = 0;
     for (const k of this.polity(a)) {
       if (k !== a && (this.tie(k, a).v < -10 || this.rng.chance(0.3))) continue; // reluctant subjects find excuses
-      for (const p of this.muster(k, (k === a ? 0.62 : 0.35) * heat)) {
+      const pool = CALL.ask ? this.towns[k].living.filter((p) => this.fit(this.towns[k], p)) : [];
+      const go = CALL.ask ? answer(this.towns[k], pool, b, k === a, this.rng) : this.muster(k, (k === a ? 0.62 : 0.35) * heat);
+      if (k === a) came = go.length / Math.max(1, pool.length);
+      for (const p of go) {
         people.push({ w: k, id: p.id });
         this.towns[k].milestone(p, 'marched', { s: this.towns[b].townName });
       }
     }
     w.last = this.day;
     if (people.length < 3) return this.endWar(w, 'nobody would march');
+    if (CALL.ask) w.heat = clamp(came / 0.62, 0.08, 1); // counted from who came, against the most a town could send under the old rule
     this.towns[a].note('army_out', { n: people.length, s: this.towns[b].townName });
     this.send({ kind: 'army', from: a, to: b, people, group: [], food: 0, goods: 0, coin: 0, war: w.id }, this.route(a, b).days);
   }
@@ -1440,7 +1446,7 @@ export class Realm {
     const heat = w.heat ?? 0.7;
     const again = clamp(0.25 + bitter * 0.7 + heat * 0.35 + this.ambition(loser) * 0.15 - s.weary * 0.45, 0.05, 0.92);
     if (!this.rng.chance(again)) return true;
-    w.heat = Math.min(1, heat * this.rng.range(1.3, 2.4));
+    if (!CALL.ask) w.heat = Math.min(1, heat * this.rng.range(1.3, 2.4)); // with everybody asked, those who come next time decide it
     return false;
   }
   /** Keep a war moving, or let it burn out. */

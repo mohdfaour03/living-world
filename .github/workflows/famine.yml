@@ -6,7 +6,7 @@ on:
       script:
         description: which of the scripts in scripts/ to run
         type: choice
-        options: [famine, crime, knowhow, villages, houses, cradle, homes, boats, wood, hands, ways, iron, herds, mills, lore, ranges]
+        options: [famine, crime, knowhow, villages, houses, cradle, homes, boats, wood, hands, ways, iron, herds, mills, lore, ranges, wars]
       size:
         description: years,towns,people per town
         default: '20,5,150'
