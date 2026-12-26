@@ -4,7 +4,7 @@ An exam is a list of findings from real societies, each with a pass mark written
 "Sealed" means the version being judged was finished before anyone looked at the results. Exams 5 and 6 were written by an
 independent examiner who was not allowed to read the rules, and whose questions were hidden from the builder.
 
-> Version 20 came after everything below and has had no sealed exam. Its practice results are in [status.md](status.md).
+> Versions 20 to 23 came after the sealed results below and have had no sealed exam. Their practice results are in [status.md](status.md).
 
 ## Sealed results (the ones that count)
 
@@ -51,3 +51,20 @@ Run them: `node scripts/exam5.ts run out.json <seed>`, then `node scripts/exam5.
 ## Before version 23 goes online (written before the run, 26 December 2026)
 Exams 4 and 6 on their ten worlds, without iron, animals and mills, as people play it. Practice, not blind. Version 22 had 8 pass, 8 part and 3 fail of 19.
 Version 23 goes online if the build and all tests pass and no more than 5 questions fail. Two more than before is within what chance did between earlier versions.
+
+### What came out (run 51963801750)
+**10 pass, 7 part, 2 fail.** The condition is met and version 23 goes online. Version 22 had 8, 8 and 3 on the same ten worlds.
+
+| | Version 22 | Version 23 |
+|---|---|---|
+| A small child without its mother is in danger | fail (0.76 times the risk) | **pass** (2.91 times, 35 deaths) |
+| Bigger towns, more crime per head | fail (power 0.63) | part (0.99; real 1.16) |
+| Brothers and sisters end up alike, partly | part (0.10) | **pass** (0.18) |
+| Growth does not depend on size | part (-0.31) | **pass** (-0.00) |
+| A few births outside marriage | pass (1.2%) | part (1.0%) |
+| Farmers' sons farm | part (odds 1.75) | **fail** (1.32; real about 5) |
+
+The other thirteen marks are the same. The first of these has a cause in the rules: small children now live on other people. For the rest no cause has been
+shown, and ten worlds cannot rule out chance. Whether the fall in farmers' sons farming is real is still
+open: it fell over versions 16 to 20, stood higher in version 22 and is down again. Offences rose from 1,452 to 2,347 in these worlds. More hunger may be the
+reason, which has not been tested. Divorce through friendships still fails (0.97 times; real 1.75).

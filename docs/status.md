@@ -1,4 +1,4 @@
-# Status, 23 December 2026 (version 22)
+# Status, 26 December 2026 (version 23)
 
 What the current version does well, what it gets wrong, and what to work on next. Exam history is in [exam-results.md](exam-results.md).
 The figures further down are for version 20. What came after is in [crime-diagnosis.md](crime-diagnosis.md).
@@ -6,13 +6,14 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
 
 ## Run it
 - `npm run dev`, then http://localhost:5183
-- `npm test` (50 tests, about a minute and a half; 5 are marked `todo` and show known faults) and `npm run build`
+- `npm test` (about 290 tests in 22 files; those marked `todo` show known faults) and `npm run build`
 - `node scripts/exam4.ts run out.json <seed>`, then `node scripts/exam4.ts mark out*.json` (same for `exam6.ts`).
   About 13 to 28 minutes for 10 to 12 worlds at once on a 14-thread computer.
 - `node scripts/warbench.mjs . <seed> 1 300`: many wars from one world, about a minute. Armies only, no daily life.
 - `node scripts/couples.mjs . <seed> 270`: couples' likeness and break-ups on a small island, 270 seconds.
 
-## Since version 22, not yet given a version number
+## What changed in version 23
+On the exams' ten worlds: 10 pass, 7 part, 2 fail of 19, against 8, 8 and 3 for version 22 (practice, not blind; [exam-results.md](exam-results.md)).
 - **Things have to be built, and wear out**: houses, farms, workshops, the town's buildings, tools and carts. Settlers come to bare ground. The rules, the
   guesses and what 160 worlds showed are in [houses.md](houses.md). Towns now lose houses as well as gain them. Deaths rose from 19.8 to 23.1 per 1,000 a year.
 - **Small children live on other people** ([small-children.md](small-children.md)).
@@ -30,7 +31,7 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
 - **Sixteen faults where these rules meet were found by tests and mended** (`tests/check.test.ts`). Six were in older rules; those have switches in `src/sim/mended.ts`.
 - **Against version 22, with everything but iron, animals and mills** (160 worlds of 20 years, years 6 to 20, commit 59f5e82): deaths +16.4% (13.0 to 20.0), from 19.4 to 22.5 per 1,000 a year;
   hungry days +41% (22 to 65), from 0.64 to 0.91%; bread +10%; 7% fewer people. Real villages had 25 to 33 deaths per 1,000. This is what it costs that houses, tools, carts, fuel and
-  roads have to be made, less what shared meals gave back. It is not on the live site.
+  roads have to be made, less what shared meals gave back.
 - **What is imposed by hand** is listed in [by-hand.md](by-hand.md): 394 things, 355 of them found by an audit of 24 December, of which 247 fix an outcome or shape it strongly. The plan
   to work the list down is in [dynamic-plan.md](dynamic-plan.md).
 - **Round one of that plan is in the code and switched off** (branch `dyn`). Every person can carry a list of ways they know how to do, with what they believe

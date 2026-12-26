@@ -41,7 +41,7 @@ many stand empty and whether a shrinking town loses houses is not written down a
 in [docs/houses.md](docs/houses.md). In 160 worlds towns lost houses when people left and built when they came, which never happened before. It has a price: bread is a tenth
 dearer and a sixth more people die, about 23 in 1,000 a year against 20. Real villages, which had to pay for their houses too, had about 30. Houses still improve too fast.
 
-**Since then, not yet on the live site.** Wood is felled, carried home and burnt, and a house with no fire is cold ([docs/wood.md](docs/wood.md)). Roads are
+**New in version 23.** Wood is felled, carried home and burnt, and a house with no fire is cold ([docs/wood.md](docs/wood.md)). Roads are
 where people have walked, and a bridge is where towns paid for one ([docs/ways.md](docs/ways.md)). Towns on the water have boats built, sail them and lose
 some ([docs/boats.md](docs/boats.md)). Neighbours help to put up a house and expect the same ([docs/hands.md](docs/hands.md)). Iron is dug where there is ore or bought
 where there is none, and a smith makes it into axes, ploughshares and nails ([docs/iron.md](docs/iron.md)). Oxen pull the plough and the cart, cows give milk, and
@@ -65,7 +65,8 @@ The goal is a whole world. Today it is one island of about six towns and 1,000 p
 - Small towns have too much crime per person, tied to hunger, and bigger towns do not have more, as real cities do
   ([what we found](docs/crime-diagnosis.md)).
 - People's contentment barely changes from year to year.
-- Stone, cloth, pots and tiles are still "goods" that a workshop makes out of nothing in particular. Timber, iron, flour, milk and meat no longer are (not yet on the live site).
+- Stone, cloth, pots and tiles are still "goods" that a workshop makes out of nothing in particular. Timber no longer is, and neither are iron, flour, milk and meat where those rules are switched on (`?all`).
+- More people go hungry than in version 22, by about two fifths, because houses, tools, fuel and roads now have to be made.
 - It is slow: a simulated year of five towns takes from several seconds to most of a minute. Runs of centuries are untested.
 
 ## Finding your way around
