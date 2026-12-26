@@ -55,3 +55,25 @@ The rule is worth keeping if 1, 2, 5 and 6 hold. If 4 fails, it may still be bet
 3. **Held, but by little.** 19% against 16%. The dead do bring more people out, far less than the old dice did (41%).
 4. **Failed.** With friends worth nothing it is the same 62%. **People going because others go is not why most wars are small.** The explanation offered is wrong.
 5. **Held.** Deaths of all causes do not rise. If anything they fall (-0.5 per 1,000, -1.0 to -0.0), because fewer die in war.
+6. **Failed.** On the same 160 worlds (run 51958642775):
+
+| | Deadliest fifth, share of the lives | Lives a war | First calls with under a fifth |
+|---|---|---|---|
+| As tested | 62% (60 to 65) | 4.1 | 78% |
+| Friends worth half / double | 63% (61 to 65) / 68% (65 to 70) | 3.7 / 6.0 | 82% / 65% |
+| A grudge worth half / double | **57% (54 to 60)** / 71% (68 to 73) | 2.8 / 8.6 | 85% / 70% |
+| A grudge worth nothing | 56% (52 to 61) | 2.4 | 87% |
+| The line lower / higher by 0.2 | **58% (56 to 61)** / 62% (58 to 66) | 9.8 / 1.9 | 30% / 95% |
+
+## What follows
+**The rule is not adopted, and `CALL.ask` stays off.** It needed 1, 2, 5 and 6, and 6 failed: two of the six changes fall below the mark. No number was moved to save it.
+
+**What was learned, seen afterwards and so not yet tested:**
+- **The few terrible wars come from grudges.** The more it counts what people hold against a town, the more unequal wars get: 56, 57, 62 and 71%. The dead
+  of one battle bring out the next army. This is the old rule's idea (dead call for more dead), now carried by people and not by dice.
+- **That most wars start small is still not explained.** It follows from the line: move it down by 0.2 and only 30% of first calls bring out under a fifth.
+  The line was set to give the old average, so the small start is still put in, by another door.
+
+**What would explain it:** people who decide from what going costs and brings them: a field left in the busy season, a share of the plunder, what they saw
+happen to those who went before. Then the line is not a number but what somebody stands to lose. That needs new expectations and new worlds, and it touches
+how people choose by what they have learned, where work of 24 December is not yet on GitHub.

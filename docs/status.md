@@ -43,6 +43,8 @@ The same world comes out identical on Windows and on GitHub's Linux machines, ch
   of work ([nature.md](nature.md)). Nothing in the towns uses either; the list of 16 ideas is still there.
 - **The six corrections of older rules cost nothing that can be shown** (160 worlds: deaths +1.3%, -1.9 to 4.6, with all six against none). Working remembered ways out afresh when something is
   built may cost a little (+2.8%, 0.0 to 5.5): before, people walked through walls that had gone up since.
+- **The dice are mended** ([dice.md](dice.md)): in worlds of more than about 130 years the same throws would have come round again. Nothing measured so far was touched by it. The 95% ranges
+  were tested too: right with 160 worlds, slightly too narrow with 40.
 - All sets of rules are listed in `src/sim/rules.ts`. With every one of them off, the world is version 22 to the last digit.
 
 ## What changed in version 22
@@ -97,7 +99,8 @@ Each number was halved and doubled, on two islands (wars) or three (couples).
 2. Let technology grow without a ceiling. Know-how today is a fixed list of 16 ideas in `src/sim/arts.ts`, each worth the same, hit on by
    chance and not out of need. A person who knows all eight of a trade does about a quarter more in a day than one who knows the three common ones.
    Over 80 years every town learns the whole list by about year 50, and then nothing new can happen ([knowhow.md](knowhow.md)).
-3. Find out why most wars start small, instead of assuming it.
+3. Find out why most wars start small, instead of assuming it. Tried on 26 December: everybody decides whether to march (`src/sim/call.ts`, switched off). The pattern stays but
+   hangs on guessed numbers, so the rule was not adopted. Friends drawing friends is not the reason; grudges are what makes a few wars terrible ([wars.md](wars.md)).
 4. Check whether the fall in farmers' sons farming is real, on new seeds.
 5. Contentment barely changes from year to year.
 6. A new sealed exam by an independent examiner who does not read the rules.

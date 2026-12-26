@@ -47,3 +47,7 @@ Changed after the sealed exams showed it, and so no longer evidence: same-sex fr
 dies, children catching more illness, men drinking more, working in old age, births outside marriage.
 
 Run them: `node scripts/exam5.ts run out.json <seed>`, then `node scripts/exam5.ts mark out*.json`. Permanent checks: `npm test`.
+
+## Before version 23 goes online (written before the run, 26 December 2026)
+Exams 4 and 6 on their ten worlds, without iron, animals and mills, as people play it. Practice, not blind. Version 22 had 8 pass, 8 part and 3 fail of 19.
+Version 23 goes online if the build and all tests pass and no more than 5 questions fail. Two more than before is within what chance did between earlier versions.
