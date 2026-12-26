@@ -1,6 +1,6 @@
 // Things have to be built: what does that do to a town? Counts houses, builders, costs and what becomes of people, every town, every year.
 //   node scripts/houses.mjs run <out.json> <seed> <variant> [years,towns,people]
-//   node scripts/houses.mjs report <out*.json>
+//   node scripts/houses.mjs report <out*.json>     (AGAINST=<variant> sets the others beside that one instead of beside 'old')
 // Nothing in the project is changed: variants are the rule's own switches. Numbers in brackets are the expectations in docs/houses.md.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -218,8 +218,9 @@ if (mode === 'run') {
     }
   }
 
-  const old = by('old');
-  if (old.length) console.log('\nAGAINST THE OLD RULES, worlds begun alike: old to new, then the difference (+) and, where it says something, how much more or less that is, each with its 95% range');
+  const BASE = process.env.AGAINST || 'old', old = by(BASE);
+  if (!old.length && process.env.AGAINST) throw new Error(`no worlds of the variant ${BASE} to set the others against`);
+  if (old.length) console.log(`\nAGAINST ${BASE === 'old' ? 'THE OLD RULES' : BASE.toUpperCase()}, worlds begun alike: ${BASE === 'old' ? 'old to new' : `${BASE} to the other`}, then the difference (+) and, where it says something, how much more or less that is, each with its 95% range`);
   const mid = (k, m = 'py') => (A) => tot(A, (y) => (y[k] ?? 0) * y.py) / tot(A, m), mean = (k) => (A) => tot(A, k) / years(A).length;
   const LINES = [ // how the two are set against each other: - for the difference, % for the change
     ['(12) hungry on a given day', hunger, pc2, '-%'], ['(16) deaths a year, per 1,000', (A) => (1000 * tot(A, 'died')) / tot(A, 'py'), n1, '-%'],
@@ -230,7 +231,7 @@ if (mode === 'run') {
     ['     people, a world', (A) => tot(A, 'py') / A.length / A[0].years, n0, '%'], ['     people in a town', mean('pop'), n0, '%'], ['     houses, a world', (A) => tot(A, 'houses') / A.length / A[0].years, n0, '%'],
   ];
   for (const v of Object.keys(VARIANTS)) {
-    const P = old.map((o) => [o, W.find((w) => w.variant === v && w.seed === o.seed)]).filter((p) => p[1]); if (v === 'old' || !P.length) continue;
+    const P = old.map((o) => [o, W.find((w) => w.variant === v && w.seed === o.seed)]).filter((p) => p[1]); if (v === BASE || !P.length) continue;
     const pair = (f, d) => [0, 1].map((k) => f(d.map((i) => P[i][k])));
     console.log(`  ${v} (${P.length} pairs)`);
     for (const [name, f, show, how, cause] of LINES) {
