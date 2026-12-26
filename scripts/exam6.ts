@@ -43,6 +43,7 @@
 //    than in mixed homes; part at least 0.12. At least 60 children of one-creed homes and 25 of mixed ones, aged 20-23.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Realm } from '../src/sim/realm.ts';
+import { HELD_BACK, without } from '../src/sim/rules.ts';
 import type { Person } from '../src/sim/types.ts';
 
 interface Raw {
@@ -80,6 +81,7 @@ function corr(x: number[], y: number[]) { const mx = mean(x), my = mean(y); let 
 const here = (p: Person) => p.alive && p.gone === '';
 
 function run(out: string, seed: string, years: number, towns: number, population: number) {
+  without(...HELD_BACK); // the world that is marked is the one people play
   const R = new Realm({ seed, towns, population });
   type Town = (typeof R.towns)[number];
   const raw: Raw = { seed, net: [], old: {}, births: [0, 0], mood: [], couples: [], work: { mid: [0, 0, 0], old: [0, 0, 0] }, sons: [], home: [0, 0, 0, 0], creed: [] };

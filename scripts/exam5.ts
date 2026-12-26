@@ -33,6 +33,7 @@
 //    work and often skilled. Mean wealth rank, where 0.50 is no difference: pass 0.42-0.70; part 0.34-0.80. At least 40 turnouts.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Realm } from '../src/sim/realm.ts';
+import { HELD_BACK, without } from '../src/sim/rules.ts';
 import type { Building, Person } from '../src/sim/types.ts';
 
 interface Raw {
@@ -71,6 +72,7 @@ function gini(a: number[]) { const s = [...a].sort((x, y) => x - y), n = s.lengt
 const here = (p: Person) => p.alive && p.gone === '';
 
 function run(out: string, seed: string, years: number, towns: number, population: number) {
+  without(...HELD_BACK); // the world that is marked is the one people play
   const R = new Realm({ seed, towns, population });
   const raw: Raw = {
     seed, ties: [0, 0], wives: {}, gapsDead: [], gapsLived: [], ill: {}, gini: [], leave: { new: [0, 0], settled: [0, 0] },

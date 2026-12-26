@@ -9,6 +9,7 @@
 // Figures marked * are from memory of the literature; the others from abstracts and search summaries.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Realm } from '../src/sim/realm.ts';
+import { HELD_BACK, without } from '../src/sim/rules.ts';
 import type { Person } from '../src/sim/types.ts';
 
 type Two = [number, number]; // years at risk, events
@@ -29,6 +30,7 @@ const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 function corr(x: number[], y: number[]) { const mx = mean(x), my = mean(y); let a = 0, b = 0, c = 0; for (let i = 0; i < x.length; i++) { a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) ** 2; c += (y[i] - my) ** 2; } return a / Math.sqrt(b * c); }
 
 function run(out: string, seed: string, years: number, towns: number, population: number) {
+  without(...HELD_BACK); // the world that is marked is the one people play
   const R = new Realm({ seed, towns, population });
   const raw: Raw = { seed, wars: [], split: { near: [0, 0], far: [0, 0] }, orphan: { both: [0, 0], noMother: [0, 0], noFather: [0, 0] }, siblings: [], moods: [], size: [], growth: [], births: [0, 0, 0, 0], wedlock: {} };
   const splitDay = new Map<Person, number>(), wed = new Map<Person, Person>(), crimes = new Map<Person, number>(), sized = new Map<object, { row: [number, number][]; pop: number; days: number; c: number }>();
