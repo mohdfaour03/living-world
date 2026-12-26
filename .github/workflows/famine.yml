@@ -59,7 +59,7 @@ jobs:
     needs: world
     if: ${{ !cancelled() && (inputs.from || needs.world.result == 'success') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
