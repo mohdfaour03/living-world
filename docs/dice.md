@@ -40,4 +40,34 @@ the runs into something else that is worth having: two sets of worlds that diffe
 4. **Speed: no change** beyond a few in a hundred.
 
 ## What it showed
-Nothing yet.
+Read on 26 December. The report had only a comparison against the variant `old`, which these runs did not have, so it had to be given one first
+(`AGAINST=threedice`, `scripts/houses.mjs`). Old dice, then mended, with the 95% range of the change:
+
+| | 160 worlds of 20 years | 40 worlds of 40 years |
+|---|---|---|
+| Deaths | -0.3% (-2.3 to 1.9) | +1.5% (-1.0 to 3.9) |
+| Hungry days | -3.0% (-11.7 to 7.6) | +11.0% (-6.0 to 29.9) |
+| Price of bread | -0.7% (-2.6 to 1.3) | +2.7% (-0.3 to 6.1) |
+| Births | **-0.9% (-1.8 to -0.0)** | -0.5% (-2.2 to 1.1) |
+| People, a world | +0.1% (-0.5 to 0.6) | -1.6% (-3.6 to 0.3) |
+| Lines whose range leaves none out | 1 of 19 | 3 of 19 |
+
+1. **Missed by a hair, for births alone.** Their range just leaves none out. The other four hold.
+2. **Held** for all five. The three lines that moved are others: the price of goods (+2.8%, 0.4 to 5.2), comfort (-0.01) and deaths at sea (0.1 per 1,000 either way).
+3. **The 40-year run reached three, the number named beforehand as reason to doubt the ranges.** (It was named for fourteen lines. The report prints
+   nineteen when every cause of death occurs.) So the ranges were tested themselves, below.
+4. **Held.** The same small world run four times with each: 12.2 s and 12.1 s.
+
+**Are the ranges too narrow?** `scripts/ranges.mjs` takes these pairs of worlds, which differ in nothing but their dice, and lets a coin decide for each
+pair which one is called old. Whatever then looks like a finding is chance. An honest 95% range is wrong in 5 of 100 trials; 1,000 trials gave:
+
+| | wrong, over all lines | three or more lines of nineteen |
+|---|---|---|
+| 160 worlds | 5.4% | in 11.7% of trials |
+| 40 worlds | 6.3 to 6.4% | in 14.0% of trials |
+
+**The ranges are as wide as they say with 160 worlds, and slightly too narrow with 40.** Lines move together (hunger, deaths and prices), so three at once is
+nothing rare. The findings of 24 December stand as far as this goes. What to take from it: with 40 worlds a range that only just leaves none out is no
+finding, and one line out of nineteen never is.
+
+**The mended dice stay on.** No change was found that chance does not explain.
