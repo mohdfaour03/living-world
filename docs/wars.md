@@ -35,3 +35,23 @@ and 42% marched in later calls.
 6. With each of the three numbers halved and doubled (the line moved by 0.2 either way), on 160 worlds, 1 still holds.
 
 The rule is worth keeping if 1, 2, 5 and 6 hold. If 4 fails, it may still be better than the old one, but the reason it works is another.
+
+## What it showed
+160 worlds of 20 years, five towns of about 150 people, each run three ways (run 51956412317).
+
+| | Old rule | Everybody asked | Friends worth nothing |
+|---|---|---|---|
+| Deadliest fifth of wars, share of the lives | 69% (67 to 71) | 62% (60 to 65) | 62% (59 to 64) |
+| First calls where under a fifth went | 87% | 78% (75 to 81) | 87% |
+| Went at a first call, mean | 15% | 16% (15 to 17) | 13% |
+| Went at later calls, mean | 41% | 19% (18 to 21) | 16% |
+| Wars fought, a world in 100 years | 27.7 | 27.0 | 27.1 |
+| Calls that came to no battle | 14 of 910 | 128 of 1,009 | 145 of 1,035 |
+| Lives a war | 6.7 | 4.1 (3.7 to 4.5) | 3.3 |
+| All deaths, per 1,000 people a year | 22.1 | 21.5 (21.0 to 22.1) | 21.2 |
+
+1. **Held, near the line.** 62%. Without the low start and the growth by dice the pattern is weaker (-7 points, -10 to -3), and it is still there.
+2. **Held.** In 78% of first calls under a fifth went.
+3. **Held, but by little.** 19% against 16%. The dead do bring more people out, far less than the old dice did (41%).
+4. **Failed.** With friends worth nothing it is the same 62%. **People going because others go is not why most wars are small.** The explanation offered is wrong.
+5. **Held.** Deaths of all causes do not rise. If anything they fall (-0.5 per 1,000, -1.0 to -0.0), because fewer die in war.
